@@ -22,6 +22,7 @@ const programs = [
   { id: "language-symbolic", edition: "genesis", source: symbolicExample, output: "12\n" },
   { id: "setup-mixed", edition: "genesis", source: mixedExample, output: "12\n" },
   { id: "language-factorial", edition: "evolution", source: factorialExample, output: "120\n" },
+  { id: "architecture-pipeline", edition: "genesis", source: "Yield 7 plus 5", output: "12\n" },
 ];
 const readme = await readFile(join(root, "README.md"), "utf8");
 const snippet = /~~~syle\r?\n([\s\S]+?)~~~/.exec(readme);

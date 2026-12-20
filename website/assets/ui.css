@@ -126,6 +126,14 @@ code, pre { font-family: var(--mono); }
 .pipeline-mark { display: block; width: 19px; height: 19px; background: #171717; border: 1px solid #858585; margin: 3px 0 10px; transform: rotate(45deg) scale(.8); transition: background .2s; }
 .pipeline [aria-pressed="true"] .pipeline-mark { background: #eee; border-color: #eee; box-shadow: 0 0 14px #fff5; }
 .pipeline p { min-height: 46px; margin-top: 15px; border-top: 1px solid #303030; padding-top: 13px; color: #bdbdbd; }
+.stage-preview { border-top: 1px solid #303030; margin-top: 12px; padding-top: 14px; }
+.stage-preview span { font-size: 13px; color: #c6c6c6; }
+.stage-preview div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.stage-preview code { border: 1px solid #484848; border-radius: 5px; background: #1b1b1b; padding: 5px 8px; font-size: 12px; }
+.generations { margin-top: 36px; }
+.generations > p { color: #bcbcbc; margin-top: 6px; }
+.generations .pipeline { margin-top: 16px; }
+.generations .pipeline ol { grid-template-columns: repeat(4, 1fr); }
 .figures { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 30px; border-block: 1px solid #454545; }
 .figure { display: grid; gap: 4px; padding: 22px 18px; }
 .figure + .figure { border-left: 1px solid #383838; }

@@ -106,7 +106,9 @@ try {
   assert(await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.activeElement === document.querySelector('.menu-toggle')"));
   assert(await js("document.getElementById('tab-english').focus(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', bubbles:true })); document.activeElement.id === 'tab-symbolic' && document.getElementById('code-english').hidden && !document.getElementById('code-symbolic').hidden"));
   await navigate("architecture/");
-  assert(await js("document.querySelector('[data-pipeline] button:last-child')?.click(); Array.from(document.querySelectorAll('[data-pipeline] button')).at(-1).click(); document.getElementById('pipeline-detail').textContent.includes('Cranelift')"));
+  assert(await js("const pipeline = document.querySelector('[data-pipeline]'); pipeline.querySelectorAll('button')[1].click(); pipeline.querySelector('[data-stage-values]').textContent.includes('plus 8–12')"));
+  assert(await js("pipeline.querySelectorAll('button')[4].click(); document.getElementById('pipeline-detail').textContent.includes('Cranelift') && pipeline.querySelector('[data-stage-values]').textContent.includes('exit: 0')"));
+  assert(await js("const generations = document.querySelector('.generations'); generations.querySelectorAll('button')[3].click(); document.getElementById('generations-detail').textContent.includes('reproduced') && generations.querySelector('[data-stage-values]').textContent.includes('P32 and P64')"));
   await navigate("docs/");
   await js("const box = document.getElementById('doc-search'); box.value = 'ownership'; box.dispatchEvent(new Event('input'))");
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -125,7 +127,7 @@ try {
   assert.deepEqual(errors, []);
   assert(requests.every(({ status, route }) => status === 200 || route === "/favicon.ico"), JSON.stringify(requests.filter(({ status }) => status !== 200)));
   const receipt = { home, screenshots: ["home-desktop", "home-tablet", "home-mobile", "documentation-mobile", "playground-mobile", "architecture-desktop"],
-    checked: ["mobile navigation", "keyboard tabs", "pipeline details", "documentation search", "playground edit and reset", "reduced motion"],
+    checked: ["mobile navigation", "keyboard tabs", "token and native pipeline details", "successive generation transitions", "documentation search", "playground edit and reset", "reduced motion"],
     metrics, requests, errors };
   await writeFile(join(output, "browser-receipt.json"), JSON.stringify(receipt, null, 2) + "\n");
   console.log("Verified " + metrics.length + " route/viewport combinations and " + receipt.checked.length + " interactive checks.");

@@ -111,12 +111,37 @@ const pipeline = [
   ["Native", "Validate the IR, generate machine code with Cranelift, and link the Windows x64 runtime."],
 ];
 
-function pipelineDiagram() {
-  return '<div class="pipeline" data-pipeline><ol>' + pipeline.map(([name, detail], index) =>
-    '<li><button type="button" aria-controls="pipeline-detail" aria-pressed="' + (index === 0) +
-    '" data-detail="' + h(detail) + '"><span class="pipeline-mark" aria-hidden="true"></span>' +
+const stageExamples = [
+  ["Source", ["Yield 7 plus 5"]],
+  ["Tokens and source byte ranges", ["Yield 0–5", "7 6–7", "plus 8–12", "5 13–14"]],
+  ["Checked types", ["7 : Int", "5 : Int", "7 plus 5 : Int"]],
+  ["Canonical operations", ["Int(7)", "Int(5)", "Add", "Yield"]],
+  ["Recorded Windows P64 observation", ["stdout: 12 + LF", "stderr: empty", "exit: 0"]],
+];
+const generations = [
+  ["G0", "The frozen starting toolchain produced the first scoped successor.", ["Starting cohort", ["G0 compiler", "G1 typed IR"]]],
+  ["G1", "Fresh G1 executables processed the compiler sources to produce G2 inputs.", ["First successor", ["G1 compiler", "G2 typed IR"]]],
+  ["G2", "Fresh G2 executables produced the scoped G3 inputs.", ["Second successor", ["G2 compiler", "G3 typed IR"]]],
+  ["G3", "G3 reprocessed the complete scoped compiler sources and reproduced its own typed IR at both semantic widths.", ["Verified fixed point", ["G3 compiler", "Exact typed IR", "P32 and P64"]]],
+];
+
+function pipelineDiagram({ steps = pipeline, id = "pipeline", details } = {}) {
+  const first = details?.[0];
+  return '<div class="pipeline" data-pipeline><ol>' + steps.map(([name, detail], index) =>
+    '<li><button type="button" aria-controls="' + id + '-detail" aria-pressed="' + (index === 0) +
+    '" data-detail="' + h(detail) + '"' + (details ? ' data-stage="' + h(JSON.stringify(details[index])) + '"' : "") +
+    '><span class="pipeline-mark" aria-hidden="true"></span>' +
     h(name) + "</button></li>"
-  ).join("") + '</ol><p id="pipeline-detail" aria-live="polite">' + h(pipeline[0][1]) + "</p></div>";
+  ).join("") + '</ol><p id="' + id + '-detail" aria-live="polite">' + h(steps[0][1]) + "</p>" +
+    (first ? '<div class="stage-preview" aria-live="polite"><span data-stage-title>' + h(first[0]) +
+      '</span><div data-stage-values>' + first[1].map((item) => "<code>" + h(item) + "</code>").join("") + "</div></div>" : "") + "</div>";
+}
+
+function architectureDemos() {
+  return pipelineDiagram({ details: stageExamples }) +
+    '<section class="generations" aria-labelledby="generation-title"><h2 id="generation-title">Successive self-rebuilds</h2>' +
+    '<p>Step through the bounded SYL-045 generation chain. Each successor used the preceding compiler cohort.</p>' +
+    pipelineDiagram({ steps: generations, id: "generations", details: generations.map((stage) => stage[2]) }) + "</section>";
 }
 
 function home() {
@@ -180,7 +205,7 @@ function progressDetails() {
       h(row[0]) + '</time></li>').join("") + "</ol></section>";
 }
 function article(page) {
-  const extras = ({ architecture: pipelineDiagram, playground, docs: docsSearch, progress: progressDetails })[page.slug];
+  const extras = ({ architecture: architectureDemos, playground, docs: docsSearch, progress: progressDetails })[page.slug];
   const paths = sectionPaths(page);
   const body = page.sections.map((section, index) =>
     '<section id="' + h(paths[index][0]) + '" class="article-section"><h2>' + h(section.heading) + "</h2>" +

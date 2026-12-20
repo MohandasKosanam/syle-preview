@@ -44,10 +44,21 @@ for (const widget of document.querySelectorAll("[data-tabs]")) {
 for (const widget of document.querySelectorAll("[data-pipeline]")) {
   const buttons = widget.querySelectorAll("button[data-detail]");
   const description = widget.querySelector("p");
+  const title = widget.querySelector("[data-stage-title]");
+  const values = widget.querySelector("[data-stage-values]");
   for (const button of buttons) {
     button.addEventListener("click", () => {
       for (const step of buttons) step.setAttribute("aria-pressed", String(step === button));
       description.textContent = button.dataset.detail;
+      if (title && values) {
+        const [caption, items] = JSON.parse(button.dataset.stage);
+        title.textContent = caption;
+        values.replaceChildren(...items.map((item) => {
+          const code = document.createElement("code");
+          code.textContent = item;
+          return code;
+        }));
+      }
     });
   }
 }

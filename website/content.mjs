@@ -88,7 +88,7 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
       },
       {
         heading: 'Decimal checkpoint',
-        text: 'The SYL-047 development checkpoint uses a fixed scale of six, exact plain arithmetic and explicit rounding or conversion. Both compiler paths have P32 and P64 semantic evidence. Artifact-specific native acceptance and release qualification remain open.',
+        text: 'The SYL-047 development checkpoint uses a fixed scale of six, exact plain arithmetic and explicit rounding or conversion. Both compiler paths have P32 and P64 semantic evidence. Native Decimal acceptance is deferred to SYL-047N, and release qualification remains open.',
         links: [{ label: 'Check project progress', href: '../progress/' }],
       },
     ],
@@ -190,9 +190,12 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
         ],
       },
       {
-        heading: 'SYL-047 remains partial',
-        text: 'The engineering branch integrated the authored subscript and aggregate depth repairs. Both semantic widths reproduced the four compiler images and passed exact capacity checks. The integrated checkpoint passed all six offline Cargo gates with 303 tests per configuration and all ten Mission fixtures. Broader authored parity, native Decimal acceptance, V23 native ownership, separate conformance and independent Windows qualification remain open.',
-        links: [source('Release critical path', 'docs/progress/SYLE-RELEASE-CRITICAL-PATH.md')],
+        heading: 'SYL-047 engineering verified',
+        text: 'The engineering checkpoint matched 504 parser comparisons, 904 V23 observations, and 1,280 seeded Decimal arithmetic observations. All four compiler stages reproduced their typed IR at both semantic widths. All six offline gates passed, with 306 tests each in debug and release, and all ten Mission fixtures passed. Native Decimal and V23 ownership acceptance are deferred to SYL-047N. Independent Windows qualification remains open.',
+        links: [
+          source('Development Preview evidence', 'docs/PREVIEW-EVIDENCE.md'),
+          source('Release critical path', 'docs/progress/SYLE-RELEASE-CRITICAL-PATH.md'),
+        ],
       },
       {
         heading: 'How to read the evidence',
@@ -211,7 +214,7 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
     sections: [
       {
         heading: 'Current milestone',
-        text: 'Complete the outstanding SYL-047 conformance, self-hosted parity, native acceptance and release qualification work. January 10, 2027 is the engineering target, with Sankranti as the qualification fallback. Delivery depends on the acceptance gates.',
+        text: 'SYL-047 engineering verification is complete. The remaining gates include Decimal and V23 ownership native acceptance in SYL-047N and independent release qualification. January 10, 2027 is the engineering target, with Sankranti as the qualification fallback. Delivery depends on the acceptance gates.',
         links: [
           source('Project roadmap', 'ROADMAP.md'),
           source('Mission Sankranti checklist', 'docs/progress/MISSION-SANKRANTI.md'),
@@ -242,15 +245,15 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
     sections: [
       {
         heading: 'Development Preview changelog',
-        text: 'Genesis v0.0.1 supplies the frozen scalar edition and the Windows x64 P64 native baseline. Opt-in Evolution v0.0.2 includes scoped language additions and bounded self-hosting evidence. The current project checkpoint also records partial SYL-047 Decimal development.',
+        text: 'Genesis v0.0.1 supplies the frozen scalar edition and the Windows x64 P64 native baseline. Opt-in Evolution v0.0.2 includes scoped language additions and bounded self-hosting evidence. The public compiler source covers Genesis and Evolution through SYL-046. The preview records SYL-047 engineering verification for Decimal and V23. Native acceptance is deferred to SYL-047N.',
         links: [
-          source('Project changelog and evidence', 'docs/progress/SYLE-PROJECT-PROGRESS.md'),
+          source('Development Preview evidence', 'docs/PREVIEW-EVIDENCE.md'),
           { label: 'Read the language overview', href: '../language/' },
         ],
       },
       {
         heading: 'Target and qualification status',
-        text: 'The reference compiler builds Windows x64 P64 executables. P32 has source-checking and semantic evidence. Review GitHub Releases for any separately authorized distribution. The source guide covers the local build path.',
+        text: 'The reference compiler builds Windows x64 P64 executables. P32 has source-checking and semantic evidence. The conditional M09 release scope keeps Genesis as the default and Evolution as an opt-in. Decimal v1 may be offered as a separate opt-in after qualification. M09 qualification remains open. Review GitHub Releases for any separately authorized distribution. The source guide covers the local build path.',
         links: [
           { label: 'GitHub Releases', href: `${repository}/releases` },
           { label: 'Build from source', href: '../get-started/' },

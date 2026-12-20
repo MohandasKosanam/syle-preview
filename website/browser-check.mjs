@@ -300,7 +300,7 @@ try {
     ({ status: document.querySelector("[data-status]").textContent,
       stop: document.querySelector("[data-stop]").getAttribute("aria-disabled") });
   }`);
-  assert.match(busy.status, /^Checking and running/);
+  assert.match(busy.status, /^(?:Loading browser compiler|Checking and running)/);
   assert.equal(busy.stop, "false");
   await press("Enter", 13);
   runs.desktopStopped = await outcome("Stop button", "Stopped.");

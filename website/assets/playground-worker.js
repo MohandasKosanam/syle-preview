@@ -118,6 +118,8 @@ self.addEventListener("message", async ({ data: request }) => {
   busy = true;
   try {
     const wasm = await (modulePromise ??= load());
+    // The page separately bounds loading and actual compilation/execution.
+    self.postMessage({ id, type: "ready" });
     const length = text.length + input.length;
     const address = wasm.syle_alloc(length);
     if (!address) throw new Error("Compiler allocation failed.");

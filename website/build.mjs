@@ -70,7 +70,7 @@ function shell(slug, title, description, inner) {
     '<meta name="twitter:card" content="summary_large_image">' +
     '<link rel="stylesheet" href="' + prefix + 'assets/ui.css"><script src="' + prefix + 'assets/ui.js" defer></script>' +
     (slug === "playground" ? '<link rel="stylesheet" href="' + prefix + 'assets/playground.css">' +
-      '<script type="module" src="' + prefix + 'assets/playground.js"></script>' : "") +
+      '<script type="module" src="' + prefix + 'assets/playground.js?protocol=2"></script>' : "") +
     '</head><body><a class="skip" href="#main">Skip to content</a><header class="site-header">' +
     '<div class="wrap masthead"><a class="wordmark" href="' + prefix + '" aria-label="Syle home">syle.</a>' +
     '<button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false">Menu</button>' +

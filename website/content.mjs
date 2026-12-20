@@ -191,7 +191,7 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
       },
       {
         heading: 'SYL-047 remains partial',
-        text: 'The retained Decimal checkpoint reached an authored fixed point at both semantic widths. Six locked offline Cargo gates and ten historical Mission fixtures passed at the recorded checkpoint. Successor parser integration, exact native acceptance, separate conformance implementation and independent Windows qualification remain open.',
+        text: 'The engineering branch integrated the authored subscript and aggregate depth repairs. Both semantic widths reproduced the four compiler images and passed exact capacity checks. The integrated checkpoint passed all six offline Cargo gates with 303 tests per configuration and all ten Mission fixtures. Broader authored parity, native Decimal acceptance, V23 native ownership, separate conformance and independent Windows qualification remain open.',
         links: [source('Release critical path', 'docs/progress/SYLE-RELEASE-CRITICAL-PATH.md')],
       },
       {

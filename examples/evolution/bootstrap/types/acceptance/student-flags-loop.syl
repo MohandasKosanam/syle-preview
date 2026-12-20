@@ -1,0 +1,31 @@
+Function select(marks: borrow Array<Int>, cutoff: Int) returns Array<Bool>
+    flags = newBoolArray(length(marks), false)
+    For each mark at slot in marks do
+        Set flags[slot] to mark >= cutoff
+    End for
+    Return flags
+End function
+
+Function approveVerified(flags: borrow mutable Array<Bool>, verified: borrow Array<Bool>) returns Int
+    approved = 0
+    For each mutable passing at slot in flags do
+        Set passing to passing and verified[slot]
+        If passing then Increase approved by 1 End if
+    End for
+    Return approved
+End function
+
+Function release(flags: Array<Bool>) returns Array<Bool>
+    Return flags
+End function
+
+marks = [84, 39, 76, 54, 25]
+verified = [true, true, false, true, true]
+eligible = select(marks, 50)
+Display approveVerified(eligible, verified)
+released = release(eligible)
+points = 0
+For each passing at position in released do
+    If passing then Increase points by position End if
+End for
+Yield points

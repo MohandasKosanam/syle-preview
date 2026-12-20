@@ -1,0 +1,14 @@
+Function passes(value: Int) returns Bool
+    Display value
+    Return value % 2 == 0
+End function
+
+Function project(value: Int) returns Int
+    Display value * 100
+    Return value * value
+End function
+
+values = [1, 2, 3, 4]
+result = Collect of project(value) for value in values where passes(value) End collect
+Display Sum of value for value in result End sum
+Yield Count elements for value in values where passes(value) End count

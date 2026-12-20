@@ -1,0 +1,8 @@
+Define expression combination version 1 "the combined total of {left} with {right}" using combine(left, right) End expression
+Use expression combination version 1
+Function note(value: Int) returns Int
+    Display value
+    Return value
+End function
+Function combine(left: Int, right: Int) returns Int Return left * 10 + right End function
+Yield the combined total of note(2) with note(5)

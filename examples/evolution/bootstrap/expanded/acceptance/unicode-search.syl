@@ -1,0 +1,18 @@
+phrase = "été🙂été"
+needle = "🙂"
+
+position = Match option textIndexOf(phrase, needle) with
+    Some found then found
+    None then -1
+End match
+code = Match option codePointAt(phrase, position) with
+    Some scalar then scalar
+    None then -1
+End match
+
+Display "First match ", position
+Display "Code point ", code
+Display "Palindrome ", isPalindrome(phrase)
+Display "UTF-8 bytes ", byteLength(phrase)
+Display reverseText(phrase)
+Yield scalarLength(phrase)

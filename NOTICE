@@ -1,0 +1,11 @@
+Syle Development Preview
+
+Syle project-owned compiler, runtime, standard library, language
+specification, documentation and website source code are licensed
+under the Apache License, Version 2.0.
+
+Third-party works retain their respective license and notice terms.
+See THIRD-PARTY.md for the source preview's dependency boundary.
+
+The Syle name, logo and brand identity are governed separately.
+The project license grants no additional trademark rights.

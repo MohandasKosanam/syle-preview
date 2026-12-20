@@ -1,0 +1,14 @@
+Function combine(first: Text, second: Result<Text>) returns Int
+    Display first
+    Return Match result second with Ok text then byteLength(text) Error code then code End match
+End function
+
+Function make(divisor: Int) returns Text
+    owned = "temporary"
+    Display "constructor"
+    number = 1 / divisor
+    Return owned
+End function
+
+Display "before"
+Yield combine("prepared", Success of (make(0)))

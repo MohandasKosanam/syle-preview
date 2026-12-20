@@ -1,0 +1,6 @@
+values = [10, 20, 30]
+total = 0
+For each value in values do
+    Set total to total + value
+End for
+Yield total

@@ -1,0 +1,6 @@
+amounts = [299, -125, 1500, -300, 550]
+charges = Collect of cents for cents in amounts where cents > 0 End collect
+rebates = Collect of -cents for cents in amounts where cents < 0 End collect
+Display Sum of cents for cents in charges End sum
+Display Sum of cents for cents in rebates End sum
+Yield Count elements for cents in amounts where cents >= 500 End count

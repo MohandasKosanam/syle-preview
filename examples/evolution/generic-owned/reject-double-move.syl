@@ -1,0 +1,3 @@
+original = Some of ("owner")
+moved = original
+Yield Match option original with Some text then byteLength(text) None then 0 End match

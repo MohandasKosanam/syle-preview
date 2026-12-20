@@ -1,0 +1,7 @@
+composed = "é"
+decomposed = "é"
+joined = concat(composed, decomposed)
+Display byteLength(composed)
+Display textEquals(composed, decomposed)
+Display joined
+Yield byteLength(joined)

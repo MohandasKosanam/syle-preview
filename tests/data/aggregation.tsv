@@ -1,0 +1,84 @@
+id	edition	source	input	p32	p64	drops	fail
+SM-001	evolution	@sum-basic	-	ok:36300a	ok:36300a	1	0
+SM-002	evolution	@sum-filtered	-	ok:31320a	ok:31320a	1	0
+SM-003	evolution	@sum-squares	-	ok:35350a	ok:35350a	1	0
+SM-004	evolution	@sum-empty	-	ok:300a	ok:300a	1	0
+SM-005	evolution	@sum-booleans	-	ok:320a	ok:320a	1	0
+SM-006	evolution	@sum-skipped-fault	-	ok:31350a	ok:31350a	1	0
+SM-007	evolution	@sum-fault	-	R002:320a300a	R002:320a300a	2,3,1	0
+SM-008	evolution	@sum-effects	-	ok:320a32300a300a310a31300a31350a	ok:320a32300a300a310a31300a31350a	1	0
+SM-009	evolution	@sum-nested	-	ok:32310a	ok:32310a	2,1	0
+SM-010	evolution	@sum-borrowed	-	ok:31310a330a	ok:31310a330a	1	0
+SM-011	evolution	a=newIntArray(4096,-2) Yield Sum of x for x in a End sum	-	ok:2d383139320a	ok:2d383139320a	1	0
+SM-012	evolution	a=newBoolArray(4096,true) Yield Sum of 1 for x in a where x End sum	-	ok:343039360a	ok:343039360a	1	0
+SM-013	evolution	a=newBoolArray(0,true) Yield Sum of 1/0 for x in a where x End sum	-	ok:300a	ok:300a	1	0
+SM-014	evolution	a=[0,1] Yield Sum of 1/0 for x in a where false End sum	-	ok:300a	ok:300a	1	0
+SM-015	evolution	a=[0] Yield Sum of 1/0 for x in a where false and 1/x==0 End sum	-	ok:300a	ok:300a	1	0
+SM-016	evolution	a=[0] Yield if true then 12 else Sum of 1/x for x in a End sum	-	ok:31320a	ok:31320a	1	0
+SM-017	evolution	a=[0] Yield if true or Sum of 1/x for x in a End sum>0 then 7 else 0	-	ok:370a	ok:370a	1	0
+SM-018	evolution	a=[2147483647,1] Yield Sum of x for x in a End sum	-	R001:-	ok:323134373438333634380a	1	0
+SM-019	evolution	a=[-2147483648,-1] Yield Sum of x for x in a End sum	-	R001:-	ok:2d323134373438333634390a	1	0
+SM-020	evolution	a=[9223372036854775807,1,-1] Yield Sum of x for x in a End sum	-	G008@3..22	R001:-	1	0
+SM-021	evolution	a=[-9223372036854775808,-1,1] Yield Sum of x for x in a End sum	-	G008@3..23	R001:-	1	0
+SM-022	evolution	a=[9223372036854775807,0,0] Yield Sum of x for x in a End sum	-	G008@3..22	ok:393232333337323033363835343737353830370a	1	0
+SM-023	evolution	a=[1,2] Yield 2*Sum of x+1 for x in a End sum+3	-	ok:31330a	ok:31330a	1	0
+SM-024	evolution	a=[1,2] Yield Sum of (x+1) for x in a End sum	-	ok:350a	ok:350a	1	0
+SM-025	evolution	a=[false,true,false,true] Yield Sum of 4 for flag in a where flag End sum	-	ok:380a	ok:380a	1	0
+SM-026	evolution	a=[1,2] Yield Sum of Sum of x*y for y in a End sum for x in a End sum	-	ok:390a	ok:390a	1	0
+SM-027	evolution	a=[1,2,3] b=[2,5] Yield Sum of x for x in a where Sum of if y>x then 1 else 0 for y in b End sum==2 End sum	-	ok:310a	ok:310a	2,1	0
+SM-028	evolution	a=[1,2] n=Sum of x for x in a End sum+Sum of x*2 for x in a End sum x=10 Yield n+x	-	ok:31390a	ok:31390a	1	0
+SM-029	evolution	Function Sum(n:Int) returns Int Return n+1 End function Sum=9 where=4 of=1 sum=2 a=[1] Display Sum(2) Display Sum - 1 Yield Sum of x+where+of+sum for x in a End sum	-	ok:330a380a380a	ok:330a380a380a	1	0
+SM-030	evolution	Sum=8 Display Sum of=4 Yield Sum+of	-	ok:380a31320a	ok:380a31320a	-	0
+SM-031	evolution	Function of(n:Int) returns Int Return n*2 End function a=[2] Yield Sum of of(x) for x in a End sum	-	ok:340a	ok:340a	1	0
+SM-032	evolution	Function total(a:borrow mutable Array<Int>) returns Int n=Sum of x for x in a End sum Set a[0] to n Return n End function a=[3,5] Display total(a) Yield a[0]	-	ok:380a380a	ok:380a380a	1	0
+SM-033	evolution	a=[2,5] Set a[0] to Sum of x for x in a End sum Yield a[0]	-	ok:370a	ok:370a	1	0
+SM-034	evolution	Function total(a:borrow mutable Array<Int>) returns Int Set a[0] to Sum of x for x in a End sum Return a[0] End function a=[3,5] Yield total(a)	-	ok:380a	ok:380a	1	0
+SM-035	evolution	a=[1,2] b=[Sum of x for x in a End sum,Sum of x*2 for x in a End sum] Yield b[0]+b[1]	-	ok:390a	ok:390a	2,1	0
+SM-036	evolution	a=[7,9] b=[0,1] Yield a[Sum of x for x in b End sum]	-	ok:390a	ok:390a	2,1	0
+SM-037	evolution	a=[1,2] n=0 While n<Sum of x for x in a End sum do Set n to n+1 End while Yield n	-	ok:330a	ok:330a	1	0
+SM-038	evolution	Function f(t:Text,n:Int) returns Int Display t Return n End function a=[1,2] Yield f("keep",Sum of x for x in a End sum)	-	ok:6b6565700a330a	ok:6b6565700a330a	2,1	0
+SM-039	evolution	Function f(a:borrow Array<Int>,n:Int) returns Int Return n+a[0] End function a=[2,4] Yield f(a,Sum of x for x in a End sum)	-	ok:380a	ok:380a	1	0
+SM-040	evolution	Function f(n:Int,a:borrow mutable Array<Int>) returns Int Set a[0] to n Return n End function a=[2,4] Display f(Sum of x for x in a End sum,a) Yield a[0]	-	ok:360a360a	ok:360a360a	1	0
+SM-041	evolution	Function more(n:Int) returns Int s="input" Display n Read n Return n End function a=[1,2] Yield Sum of more(x) for x in a End sum	360a3f0a	R003:310a320a	R003:310a320a	2,3,1	0
+SM-042	evolution	Function more(n:Int) returns Int Display n s="owned" Return n End function a=[1,2,3] Yield Sum of more(x) for x in a End sum	-	R006:310a320a	R006:310a320a	2,1	3
+SM-043	evolution	Function keep(n:Int) returns Bool Display n s="owned" Return n>0 End function a=[1,2,3] Yield Sum of x for x in a where keep(x) End sum	-	R006:310a320a	R006:310a320a	2,1	3
+SM-044	evolution	Function keep(n:Int) returns Bool Display n Return 10/n>0 End function a=[1,0,3] Yield Sum of 2*x for x in a where keep(x) End sum	-	R002:310a300a	R002:310a300a	1	0
+SM-045	evolution	a=[1,2] b=[0,1] Display 7 Yield Sum of Sum of x/y for y in b End sum for x in a End sum	-	R002:370a	R002:370a	2,1	0
+SM-046	evolution	a=[0,1] b=[7] Display 5 Yield Sum of b[x] for x in a End sum	-	R007:350a	R007:350a	2,1	0
+SM-047	evolution	a=[2147483647] Yield Sum of x*2147483647*3 for x in a End sum	-	R001:-	R001:-	1	0
+SM-048	evolution	a=[1,2] Yield Sum of x for x in a where 2147483647*2147483647*3>x End sum	-	R001:-	R001:-	1	0
+SM-049	evolution	Function total(a:borrow Array<Int>,n:Int) returns Int Return Sum of (if n==0 then x else total(a,n-1)+x) for x in a End sum End function a=[1] Yield total(a,127)	-	ok:3132380a	ok:3132380a	1	0
+SM-050	evolution	Function total(a:borrow Array<Int>,n:Int) returns Int Return Sum of (if n==0 then x else total(a,n-1)+x) for x in a End sum End function a=[1] Yield total(a,128)	-	R005:-	R005:-	1	0
+SM-051	evolution	a=[2] Yield Sum  of x for x in a where true End sum.	-	ok:320a	ok:320a	1	0
+SM-052	evolution	a=[5] Yield Sum of ((if x>0 then x else 0)) for x in a End sum	-	ok:350a	ok:350a	1	0
+SM-053	evolution	a=[3,1,4] For each x in a do Display Sum of x*y for y in a End sum End for Yield length(a)	-	ok:32340a380a33320a330a	ok:32340a380a33320a330a	1	0
+SM-054	evolution	a=[1,2] b=[0] Set b[Sum of x for x in a where false End sum] to Sum of y for y in a End sum Yield b[0]	-	ok:330a	ok:330a	2,1	0
+SM-055	evolution	a=[1,2] Yield Sum of 10/x for x in a where not (x==1) End sum	-	ok:350a	ok:350a	1	0
+SM-056	evolution	a=[true] Yield Sum of x for x in a End sum	-	G005@22..23	G005@22..23	-	0
+SM-057	evolution	a=[1] Yield Sum of x for x in a where x End sum	-	G005@38..39	G005@38..39	-	0
+SM-058	evolution	a=newBoolArray(0,false) Yield Sum of x for x in a where false End sum	-	G005@37..38	G005@37..38	-	0
+SM-059	evolution	a=[1] Yield Sum of "bad" for x in a where false End sum	-	G005@19..24	G005@19..24	-	0
+SM-060	evolution	a=[1] x=4 Yield Sum of x for x in a End sum	-	G009@29..30/6..7	G009@29..30/6..7	-	0
+SM-061	evolution	a=[1] Yield Sum of x for x in a End sum+x	-	G001@40..41/25..26	G001@40..41/25..26	-	0
+SM-062	evolution	Yield Sum of x for x in x End sum	-	G001@24..25	G001@24..25	-	0
+SM-063	evolution	a=1 Yield Sum of x for x in a End sum	-	G005@28..29	G005@28..29	-	0
+SM-064	evolution	a=[1] b=a Yield Sum of x for x in a End sum	-	G017@34..35/8..9	G017@34..35/8..9	-	0
+SM-065	evolution	Function take(v:Array<Int>) returns Int Return length(v) End function a=[1] Yield Sum of take(a) for x in a End sum	-	G017@94..95/106..107	G017@94..95/106..107	-	0
+SM-066	evolution	Function take(v:Array<Int>) returns Bool Return length(v)>0 End function a=[1] Yield Sum of x for x in a where take(a) End sum	-	G017@116..117/103..104	G017@116..117/103..104	-	0
+SM-067	evolution	Function write(a:borrow mutable Array<Int>) returns Int Set a[0] to 9 Return 1 End function a=[1] Yield Sum of write(a) for x in a End sum	-	G017@117..118/129..130	G017@117..118/129..130	-	0
+SM-068	evolution	Function f(a:borrow mutable Array<Int>,n:Int) returns Int Return n End function a=[2,4] Yield f(a,Sum of x for x in a End sum)	-	G017@116..117/96..97	G017@116..117/96..97	-	0
+SM-069	evolution	Function take(v:Text) returns Int Return byteLength(v) End function a=[1] t="held" Yield Sum of take(t) for x in a End sum	-	G016@101..102/113..114	G016@101..102/113..114	-	0
+SM-070	evolution	Function take(v:Text) returns Bool Return byteLength(v)>0 End function a=[1] t="held" Yield Sum of x for x in a where take(t) End sum	-	G016@123..124/110..111	G016@123..124/110..111	-	0
+SM-071	evolution	a=[1] Yield Sum x for x in a End sum	-	G006@16..17	G006@16..17	-	0
+SM-072	evolution	a=[1] Yield Sum of x x in a End sum	-	G006@21..22	G006@21..22	-	0
+SM-073	evolution	a=[1] Yield Sum of x for x a End sum	-	G006@27..28	G006@27..28	-	0
+SM-074	evolution	a=[1] Yield Sum of x for x in [1] End sum	-	G006@30..31	G006@30..31	-	0
+SM-075	evolution	a=[1] Yield Sum of x for x in a End for	-	G006@36..39	G006@36..39	-	0
+SM-076	evolution	a=[1] Yield Sum of x for x in a End	-	G006@35..35	G006@35..35	-	0
+SM-077	evolution	a=[1] Yield Sum of x for x in a	-	G006@31..31	G006@31..31	-	0
+SM-078	evolution	a=[1] Yield Sum of x for x in a. End sum	-	G006@31..32	G006@31..32	-	0
+SM-079	evolution	a=[1] Yield Sum of x for x in a End sum..	-	G010@40..41	G010@40..41	-	0
+SM-080	evolution	a=[1] Yield Sum of x for x in a where (true End sum	-	G006@44..47	G006@44..47	-	0
+SM-081	evolution	a=[1] Yield Sum of x for x in a where true End while	-	G006@47..52	G006@47..52	-	0
+SM-082	evolution	a=[1] Yield Sum of Sum of x for x in a End sum for x in a End sum	-	G009@32..33/51..52	G009@32..33/51..52	-	0
+SM-083	genesis	Yield Sum of x for x in a End sum	-	G011@10..12	G011@10..12	-	0

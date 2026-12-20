@@ -1,0 +1,1 @@
+Yield if false and (10 / 0 > 1) then 1 else 0

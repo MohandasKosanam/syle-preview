@@ -1,0 +1,16 @@
+values = [1, 2, 3, 4, 5, 6]
+total = 0
+
+For each value in values do
+    If value is greater than 4 then
+        Exit loop
+    End if
+
+    If value % 2 is not equal to 0 then
+        Continue loop
+    End if
+
+    Increase total by value
+End for
+
+Yield total

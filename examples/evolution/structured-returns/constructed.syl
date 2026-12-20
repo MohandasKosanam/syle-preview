@@ -1,0 +1,29 @@
+Function firstPair(values: borrow mutable Array<Int>, minimum: Int) returns Array<Int>
+    For each value at position in values do
+        If the current element is at least minimum then
+            scratch = "found"
+            Display scratch
+            Return [the current element, the current index]
+        End if
+    End for
+    Return newIntArray(0, 0)
+End function
+
+Function flags(enabled: Bool) returns Array<Bool>
+    Repeat 1 do
+        If enabled then Return [true, false] End if
+    End repeat
+    Return [false]
+End function
+
+values = [9, 14, 20]
+pair = firstPair(values, 12)
+Set values[1] to 15
+bits = flags(true)
+Display pair[0]
+Display pair[1]
+Display values[1]
+Display bits[0]
+Display bits[1]
+empty = firstPair(values, 100)
+Yield length(empty)

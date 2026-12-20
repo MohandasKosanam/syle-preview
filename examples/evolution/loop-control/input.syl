@@ -1,0 +1,12 @@
+total = 0
+accepted = 0
+Repeat 5 do
+    mark = 0
+    Read mark
+    If mark is equal to 999 then Exit loop End if
+    If mark is less than 0 or mark is greater than 100 then Continue loop End if
+    Increase accepted by 1
+    Increase total by mark
+End repeat
+Display accepted
+Yield total

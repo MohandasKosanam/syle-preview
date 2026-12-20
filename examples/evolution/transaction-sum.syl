@@ -1,0 +1,2 @@
+amounts = [480, -20, 600, 99, 100, 150]
+Yield Sum of amount for amount in amounts where amount >= 100 and amount <= 500 End sum

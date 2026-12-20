@@ -1,0 +1,103 @@
+id	edition	p32	p64	primary	group	source
+E-001	evolution	15	15	-	-	Let x be 10\nSet x to x plus 5\nYield x
+E-002	evolution	30	30	-	-	x = 10 Set x to x + 5 Set x to x * 2 Yield x
+E-003	evolution	1800	1800	-	price	Let price be 500\nLet quantity be 4\nLet total be price times quantity\nSet total to total minus 200\nYield total
+E-004	evolution	1800	1800	-	price	price = 500 quantity = 4 total = price * quantity Set total to total - 200 Yield total
+E-005	evolution	23	23	-	-	Yield 10 + 5 * 3 - 2
+E-006	evolution	-1	-1	-	-	Yield -7 % 3
+E-007	evolution	1	1	-	-	x = 10\nYield if x > 5 and x < 20 then 1 else 0
+E-008	evolution	0	0	-	-	Yield if false and (10 / 0 > 1) then 1 else 0
+E-009	evolution	1	1	-	-	Yield if true or (10 / 0 > 1) then 1 else 0
+E-010	evolution	R002	R002	-	-	Yield if true and (10 / 0 > 1) then 1 else 0
+E-011	evolution	G009	G009	7..8	-	x = 10 x = 20 Yield x
+E-012	evolution	G001	G001	4..11	-	Set unknown to 10 Yield unknown
+E-013	evolution	G005	G005	19..20	-	Yield if false and 3 then 1 else 0
+E-014	evolution	G002	G002	0..8	-	Increase salary a little.
+E-015	evolution	G009	G009	4..5	-	x=1 x=2 Yield x
+E-016	evolution	G001	G001	4..11	-	Set missing to 0 Yield 0
+E-017	evolution	G001	G001	-	-	x=x Yield x
+E-018	evolution	G005	G005	-	-	x=true Set x to 2 Yield 0
+E-019	evolution	9	9	-	-	b=false Set b to not b Yield if b then 9 else 4
+E-020	evolution	8	8	-	-	x=2 Set x to x*x Set x to x+x Yield x
+E-021	evolution	3	3	-	-	a=3 b=a Set a to 7 Yield b
+E-022	evolution	4	4	-	-	Yield 9-3-2
+E-023	evolution	4	4	-	-	Yield 24 / 3 / 2
+E-024	evolution	7	7	-	-	Yield 5--2
+E-025	evolution	-10	-10	-	-	Yield -(2+3)*2
+E-026	evolution	3	3	-	-	Yield - -3
+E-027	evolution	0	0	-	-	Yield -0
+E-028	evolution	R001	2147483648	-	-	Yield 2147483647+1
+E-029	evolution	R001	-2147483649	-	-	Yield -2147483648-1
+E-030	evolution	R001	2500000000	-	-	Yield 50000*50000
+E-031	evolution	R001	2147483648	-	-	Yield -(-2147483648)
+E-032	evolution	R001	2147483648	-	-	Yield -2147483648/-1
+E-033	evolution	0	0	-	-	Yield -2147483648%-1
+E-034	evolution	G008	0	-	-	Yield -9223372036854775808%-1
+E-035	evolution	G008	R001	-	-	Yield -9223372036854775808/-1
+E-036	evolution	G008	R001	-	-	Yield -(-9223372036854775808)
+E-037	evolution	G008	R001	-	-	Yield 9223372036854775807*2
+E-038	evolution	G008	R001	-	-	Yield -9223372036854775808-1
+E-039	evolution	G008	G008	-	-	Yield -9223372036854775809
+E-040	evolution	G008	G008	-	-	Yield 9223372036854775808
+E-041	evolution	1	1	-	-	Yield 7 modulo -3
+E-042	evolution	-2	-2	-	-	Yield -7 divided by 3
+E-043	evolution	R002	R002	-	-	Yield 8%0
+E-044	evolution	R002	R002	-	-	Yield 8/0
+E-045	evolution	0	0	-	-	Yield if true equals false then 1 else 0
+E-046	evolution	1	1	-	-	Yield if false != true then 1 else 0
+E-047	evolution	1	1	-	-	Yield if 2<=2 then 1 else 0
+E-048	evolution	0	0	-	-	Yield if 3>=4 then 1 else 0
+E-049	evolution	0	0	-	-	Yield if 3<2 then 1 else 0
+E-050	evolution	1	1	-	-	Yield if 3 exceeds 2 then 1 else 0
+E-051	evolution	0	0	-	-	Yield if not 2>1 then 1 else 0
+E-052	evolution	0	0	-	-	Yield if !2>1 then 1 else 0
+E-053	evolution	1	1	-	-	Yield if true or false and false then 1 else 0
+E-054	evolution	8	8	-	-	Yield if ! ! true && false || true then 8 else 3
+E-055	evolution	R002	R002	-	-	Yield if false || (1%0==0) then 1 else 0
+E-056	evolution	G001	G001	17..24	-	Yield if true or missing then 1 else 0
+E-057	evolution	G005	G005	17..19	-	Yield if true or 10 then 1 else 0
+E-058	evolution	G005	G005	-	-	Yield if 1 and true then 1 else 0
+E-059	evolution	G005	G005	13..14	-	Yield if true<false then 0 else 1
+E-060	evolution	G005	G005	-	-	Yield if true==1 then 0 else 1
+E-061	evolution	G005	G005	-	-	Yield true*1
+E-062	evolution	G005	G005	-	-	Yield -true
+E-063	evolution	G005	G005	-	-	Yield if not 0 then 1 else 0
+E-064	evolution	G006	G006	-	-	Yield if 1<2<3 then 1 else 0
+E-065	evolution	R002	R002	-	-	Yield (1/0)+(2147483647+1)
+E-066	evolution	R001	R002	-	-	Yield (2147483647+1)+(1/0)
+E-067	evolution	R002	R002	-	-	x=10 Set x to x%0 Yield 99
+E-068	evolution	3	3	-	-	Let x be 9.\nSet x to x divided\nby 3. Yield x.
+E-069	evolution	G006	G006	-	-	Yield 3 divided 2
+E-070	evolution	G006	G006	-	-	Set x 4 Yield 0
+E-071	evolution	G004	G004	-	-	Set x to Yield 1
+E-072	evolution	G004	G004	-	-	Yield 3 ** 2
+E-073	evolution	G004	G004	-	-	Yield 2 &&
+E-074	evolution	G006	G006	-	-	Yield 1 & 1
+E-075	evolution	G004	G004	-	-	Yield not
+E-076	evolution	G004	G004	-	-	x=1 and Set x to 2 Yield x
+E-077	evolution	G013	G013	-	-	Let modulo be 3 Yield modulo
+E-078	evolution	G013	G013	-	-	to=1 Yield to
+E-079	evolution	G005	G005	6..22	-	Yield 2 is less than 3
+E-080	evolution	G012	G012	-	-	Yield it
+E-081	evolution	G006	G006	-	-	Yield the result
+E-082	evolution	G008	G008	-	-	Yield 01
+E-083	evolution	G010	G010	-	-	Yield 1..
+E-084	evolution	C001	C001	-	-	Yield !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!true
+E-085	evolution	C001	C001	-	-	Yield -----------------------------------------------------------------1
+E-086	evolution	C001	C001	-	-	Yield (((((((((((((((((((((((((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))))))))))))))))))))))))
+E-087	evolution	42	42	-	-	Yield 40--2
+E-088	evolution	G008	-2147483648	-	-	Yield - 2147483648
+E-089	genesis	7	7	-	-	Set=7 Yield Set
+E-090	genesis	2	2	-	-	and=2 Yield and
+E-091	genesis	G002	G002	-	-	x=1 Set x to 2 Yield x
+E-092	genesis	G006	G006	-	-	Yield 2*3
+E-093	genesis	G006	G006	-	-	Yield !true
+E-094	genesis	G006	G006	-	-	Yield 8%3
+E-095	evolution	7	7	-	logic	Yield if not (1 equals 2) and 3 exceeds 2 or false then 7 else 0
+E-096	evolution	7	7	-	logic	Yield if !(1==2) && 3>2 || false then 7 else 0
+E-097	evolution	8	8	-	arith	Yield 20 divided by 2 modulo 4 times 5 minus 3 plus 1
+E-098	evolution	8	8	-	arith	Yield 20 / 2 % 4 * 5 - 3 + 1
+E-099	evolution	-1	-1	-	-	Yield (((((((((((((((((((((((((((((((((((((((((((((((-1)))))))))))))))))))))))))))))))))))))))))))))))
+E-100	evolution	C001	C001	-	-	Yield ((((((((((((((((((((((((((((((((((((((((((((((((-1))))))))))))))))))))))))))))))))))))))))))))))))
+E-101	evolution	0	0	-	-	Yield if false && (2147483647*2147483647*3>2) then 1 else 0
+E-102	evolution	G008	R001	-	-	Yield (9223372036854775807+1)+(1/0)

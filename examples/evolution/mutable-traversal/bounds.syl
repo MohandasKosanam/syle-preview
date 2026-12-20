@@ -1,0 +1,13 @@
+empty = newIntArray(0, 0)
+For each mutable value in empty do
+    Display 99
+    Increase value by 1
+End for
+Display length(empty)
+
+full = newIntArray(4096, 1)
+For each mutable value in full do
+    Increase value by 1
+End for
+Display full[4095]
+Yield Sum of value for value in full End sum

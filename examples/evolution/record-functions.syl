@@ -1,0 +1,11 @@
+Record Point(x: Int, y: Int)
+Function translate(point: Point) returns Point
+    Return New record Point(
+        Field named x of point + 10,
+        Field named y of point + 20
+    )
+End function
+
+original = New record Point(5, 5)
+translated = translate(original)
+Yield Field named y of translated

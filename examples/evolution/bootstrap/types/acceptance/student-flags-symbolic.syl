@@ -1,0 +1,22 @@
+Function select(marks: borrow Array<Int>, cutoff: Int) returns Array<Bool>
+    Return Collect of the current element >= cutoff for mark in marks End collect
+End function
+
+Function approveVerified(flags: borrow mutable Array<Bool>, verified: borrow Array<Bool>) returns Int
+    For each mutable passing at slot in flags do
+        Set passing to the current element and verified[the current index]
+    End for
+    Return Count elements for passing in flags where passing End count
+End function
+
+Function release(flags: Array<Bool>) returns Array<Bool>
+    Return flags
+End function
+
+marks = [84, 39, 76, 54, 25]
+verified = [true, true, false, true, true]
+eligible = select(marks, 50)
+Display approveVerified(eligible, verified)
+released = release(eligible)
+points = Collect of position for passing at position in released where passing End collect
+Yield Sum of point for point in points End sum

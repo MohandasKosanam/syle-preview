@@ -1,0 +1,13 @@
+Export Function passing(values: borrow Array<Int>, minimum: Int) returns Array<Int>
+    Return Collect of mark for mark in values where mark >= minimum End collect
+End function
+
+Export Function verifyTotal(values: borrow Array<Int>) returns Result<Int>
+    count = Count elements for mark in values where mark >= 0 End count
+    total = Sum of mark for mark in values End sum
+    Return if count > 0 then Success of (total) else Failure of Int(17)
+End function
+
+Export Function score(values: Array<Int>) returns Int
+    Return Sum of mark for mark in values End sum
+End function

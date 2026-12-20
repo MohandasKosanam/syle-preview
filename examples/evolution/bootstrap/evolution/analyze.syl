@@ -1,0 +1,530 @@
+Require input file source
+Require input file parsed
+Require input file target
+Require output file resolved
+
+Record AnalysisError(code: Int, first: Int, last: Int, relatedFirst: Int, relatedLast: Int)
+
+Function readU16(bytes: borrow Array<Int>, at: Int) returns Int
+    Return bytes[at] + 256 * bytes[at + 1]
+End function
+
+Function noError() returns AnalysisError
+    Return New record AnalysisError(0, 0, 0, 65535, 65535)
+End function
+
+Function malformed() returns AnalysisError
+    Return New record AnalysisError(109, 0, 0, 65535, 65535)
+End function
+
+Function errorAt(code: Int, wire: borrow Array<Int>, at: Int) returns AnalysisError
+    Return New record AnalysisError(code, readU16(wire, at + 2), readU16(wire, at + 4),
+        readU16(wire, at + 6), readU16(wire, at + 8))
+End function
+
+Function duplicate(wire: borrow Array<Int>, at: Int, previous: Int) returns AnalysisError
+    Return New record AnalysisError(9, readU16(wire, at + 2), readU16(wire, at + 4),
+        readU16(wire, previous + 2), readU16(wire, previous + 4))
+End function
+
+Function isDigit(byte: Int) returns Bool
+    Return byte >= 48 and byte <= 57
+End function
+
+Function isNameStart(byte: Int) returns Bool
+    Return byte == 95 or (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122)
+End function
+
+Function isNamePart(byte: Int) returns Bool
+    Return isNameStart(byte) or isDigit(byte)
+End function
+
+Function validName(bytes: borrow Array<Int>, first: Int, last: Int) returns Bool
+    If not isNameStart(bytes[first]) then Return false End if
+    If first > 0 and isNamePart(bytes[first - 1]) then Return false End if
+    If last < length(bytes) and isNamePart(bytes[last]) then Return false End if
+    index = first + 1
+    While index < last do
+        If not isNamePart(bytes[index]) then Return false End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Function validLiteral(bytes: borrow Array<Int>, first: Int, last: Int) returns Bool
+    digit = if bytes[first] == 45 then first + 1 else first
+    If digit == last then Return false End if
+    If bytes[digit] == 48 and digit + 1 != last then Return false End if
+    If last < length(bytes) and isNamePart(bytes[last]) then Return false End if
+    If last + 1 < length(bytes) and bytes[last] == 46 and isDigit(bytes[last + 1]) then Return false End if
+    While digit < last do
+        If not isDigit(bytes[digit]) then Return false End if
+        Increase digit by 1
+    End while
+    Return true
+End function
+
+Function checkedCount(wire: borrow Array<Int>) returns Int
+    If length(wire) < 34 then Return 0 End if
+    If wire[0] != 83 or wire[1] != 89 or wire[2] != 69 or wire[3] != 80 then Return 0 End if
+    If wire[4] != 1 or wire[5] != 1 or wire[6] != 0 or wire[7] != 1 then Return 0 End if
+    count = readU16(wire, 10)
+    If count < 2 or count > 224 then Return 0 End if
+    mark = 12 + 18 * count
+    If length(wire) != mark + 4 then Return 0 End if
+    If wire[mark] != 68 or wire[mark + 1] != 79 or wire[mark + 2] != 78 or wire[mark + 3] != 69 then
+        Return 0
+    End if
+    size = readU16(wire, 8)
+    Return if size >= 1 and size <= 2048 then count else 0
+End function
+
+Function validRow(wire: borrow Array<Int>, bytes: borrow Array<Int>, at: Int) returns Bool
+    operation = wire[at]
+    ty = wire[at + 1]
+    first = readU16(wire, at + 2)
+    last = readU16(wire, at + 4)
+    If operation < 1 or operation > 27 or first >= last or last > length(bytes) then Return false End if
+    If operation == 25 or operation == 26 then
+        If ty != 1 and ty != 2 then Return false End if
+    else
+        If ty != 0 then Return false End if
+    End if
+
+    relatedFirst = readU16(wire, at + 6)
+    relatedLast = readU16(wire, at + 8)
+    If relatedFirst != 65535 or relatedLast != 65535 then
+        If operation != 17 and operation != 19 then Return false End if
+        If relatedFirst >= relatedLast or relatedLast > length(bytes) then Return false End if
+    End if
+
+    If operation == 1 and not validLiteral(bytes, first, last) then Return false End if
+    If operation == 3 or operation == 20 or operation == 21 or operation == 22 or operation == 25 or operation == 26 then
+        If not validName(bytes, first, last) then Return false End if
+    End if
+
+    payload = at + 10
+    If operation == 2 then
+        If readU16(wire, payload) > 1 then Return false End if
+        Increase payload by 2
+    End if
+    If operation == 20 then
+        Increase payload by 2
+    End if
+    While payload < at + 18 do
+        If wire[payload] != 0 then Return false End if
+        Increase payload by 1
+    End while
+    Return true
+End function
+
+Function collectFunctions(wire: borrow Array<Int>, bytes: borrow Array<Int>, count: Int,
+    starts: borrow mutable Array<Int>, params: borrow mutable Array<Int>) returns Int
+    at = 12
+    state = 0
+    functions = 0
+    current = 0
+    Repeat count do
+        If not validRow(wire, bytes, at) then Return -1 End if
+        operation = wire[at]
+        If operation == 25 then
+            If state != 0 then Return -1 End if
+            Set current to functions
+            Set starts[current] to at
+            Increase functions by 1
+            Set state to 1
+        else
+            If operation == 26 then
+                If state != 1 or params[current] == 64 then Return -1 End if
+                Set params[current] to params[current] + 1
+            else
+                If operation == 27 then
+                    If state != 3 then Return -1 End if
+                    Set state to 0
+                else
+                    If state == 0 then Set state to 4 End if
+                    If state == 1 then Set state to 2 End if
+                    If state != 2 and state != 4 then Return -1 End if
+                    If operation == 23 then
+                        If state != 2 then Return -1 End if
+                        Set state to 3
+                    End if
+                    If operation == 24 then
+                        If state != 4 then Return -1 End if
+                        Set state to 5
+                    End if
+                End if
+            End if
+        End if
+        Increase at by 18
+    End repeat
+    Return if state == 5 then functions else -1
+End function
+
+Function sameName(bytes: borrow Array<Int>, wire: borrow Array<Int>, at: Int, other: Int) returns Bool
+    first = readU16(wire, at + 2)
+    last = readU16(wire, at + 4)
+    prior = readU16(wire, other + 2)
+    If last - first != readU16(wire, other + 4) - prior then Return false End if
+    While first < last do
+        If bytes[first] != bytes[prior] then Return false End if
+        Increase first by 1
+        Increase prior by 1
+    End while
+    Return true
+End function
+
+Function lookup(bytes: borrow Array<Int>, wire: borrow Array<Int>,
+    declarations: borrow Array<Int>, count: Int, at: Int) returns Int
+    index = 0
+    While index < count do
+        If sameName(bytes, wire, at, declarations[index]) then Return index End if
+        Increase index by 1
+    End while
+    Return -1
+End function
+
+Function checkDeclarations(bytes: borrow Array<Int>, wire: borrow Array<Int>,
+    starts: borrow Array<Int>, counts: borrow Array<Int>, functions: Int) returns AnalysisError
+    current = 0
+    While current < functions do
+        at = starts[current]
+        previous = lookup(bytes, wire, starts, current, at)
+        If previous >= 0 then Return duplicate(wire, at, starts[previous]) End if
+        Increase current by 1
+    End while
+
+    Set current to 0
+    While current < functions do
+        first = starts[current] + 18
+        finish = first + 18 * counts[current]
+        at = first
+        While at < finish do
+            previous = first
+            While previous < at do
+                If sameName(bytes, wire, at, previous) then Return duplicate(wire, at, previous) End if
+                Increase previous by 18
+            End while
+            Increase at by 18
+        End while
+        Increase current by 1
+    End while
+    Return noError()
+End function
+
+Function resolveNames(bytes: borrow Array<Int>, wire: borrow mutable Array<Int>, count: Int,
+    starts: borrow Array<Int>, functions: Int) returns AnalysisError
+    declarations = newIntArray(count, 0)
+    available = 0
+    at = 12
+    Repeat count do
+        operation = wire[at]
+        identity = -1
+        If operation == 25 or operation == 27 then Set available to 0 End if
+        If operation == 26 or operation == 21 then
+            previous = lookup(bytes, wire, declarations, available, at)
+            If previous >= 0 then Return duplicate(wire, at, declarations[previous]) End if
+            If operation == 21 then Set identity to available End if
+            Set declarations[available] to at
+            Increase available by 1
+        End if
+        If operation == 3 or operation == 22 then
+            Set identity to lookup(bytes, wire, declarations, available, at)
+            If identity < 0 then Return errorAt(1, wire, at) End if
+        End if
+        If operation == 20 then
+            Set identity to lookup(bytes, wire, starts, functions, at)
+            If identity < 0 then Return errorAt(1, wire, at) End if
+            Set wire[at + 12] to wire[at + 10]
+            Set wire[at + 13] to wire[at + 11]
+        End if
+        If identity >= 0 then
+            Set wire[at + 10] to identity % 256
+            Set wire[at + 11] to identity / 256
+        End if
+        Increase at by 18
+    End repeat
+    Return noError()
+End function
+
+Function encodeLiteral(bytes: borrow Array<Int>, first: Int, last: Int, width: Int,
+    wire: borrow mutable Array<Int>, payload: Int) returns Bool
+    negative = bytes[first] == 45
+    digit = if negative then first + 1 else first
+    While digit < last do
+        carry = bytes[digit] - 48
+        limb = 0
+        While limb < 8 do
+            value = 10 * wire[payload + limb] + carry
+            Set wire[payload + limb] to value % 256
+            Set carry to value / 256
+            Increase limb by 1
+        End while
+        If carry != 0 then Return false End if
+        Increase digit by 1
+    End while
+
+    targetLimbs = width / 8
+    limb = targetLimbs
+    While limb < 8 do
+        If wire[payload + limb] != 0 then Return false End if
+        Increase limb by 1
+    End while
+    high = wire[payload + targetLimbs - 1]
+    If high >= 128 then
+        If not negative or high > 128 then Return false End if
+        Set limb to 0
+        While limb < targetLimbs - 1 do
+            If wire[payload + limb] != 0 then Return false End if
+            Increase limb by 1
+        End while
+    End if
+
+    If negative then
+        carry = 1
+        Set limb to 0
+        While limb < 8 do
+            value = 255 - wire[payload + limb] + carry
+            Set wire[payload + limb] to value % 256
+            Set carry to value / 256
+            Increase limb by 1
+        End while
+    End if
+    Return true
+End function
+
+Function validJoin(bytes: borrow Array<Int>, wire: borrow Array<Int>,
+    opener: Int, alternative: Int, join: Int) returns Bool
+    relatedFirst = readU16(wire, opener + 6)
+    relatedLast = readU16(wire, opener + 8)
+    otherFirst = readU16(wire, alternative + 2)
+    otherLast = readU16(wire, alternative + 4)
+    If relatedFirst != 65535 then
+        Return readU16(wire, join + 6) == 65535 and readU16(wire, join + 2) == relatedFirst
+            and readU16(wire, join + 4) == relatedLast and relatedFirst < readU16(wire, opener + 2)
+            and readU16(wire, opener + 4) <= otherFirst and otherLast < relatedLast
+    End if
+
+    If readU16(wire, join + 6) != otherFirst or readU16(wire, join + 8) != otherLast then
+        Return false
+    End if
+    If readU16(wire, opener + 4) > otherFirst or otherLast > readU16(wire, join + 2) then Return false End if
+
+    width = otherLast - otherFirst
+    If width == 2 and ((bytes[otherFirst] == 111 and bytes[otherFirst + 1] == 114)
+        or (bytes[otherFirst] == 124 and bytes[otherFirst + 1] == 124)) then
+        Return alternative == opener + 36 and wire[opener + 18] == 2 and wire[opener + 28] == 1
+            and readU16(wire, opener + 20) == otherFirst and readU16(wire, opener + 22) == otherLast
+    End if
+    If not ((width == 2 and bytes[otherFirst] == 38 and bytes[otherFirst + 1] == 38)
+        or (width == 3 and bytes[otherFirst] == 97 and bytes[otherFirst + 1] == 110
+            and bytes[otherFirst + 2] == 100)) then Return false End if
+    Return join == alternative + 36 and wire[alternative + 18] == 2 and wire[alternative + 28] == 0
+        and readU16(wire, alternative + 20) == otherFirst and readU16(wire, alternative + 22) == otherLast
+End function
+
+Function validStructure(bytes: borrow Array<Int>, wire: borrow Array<Int>, count: Int) returns Bool
+    bases = newIntArray(count, 0)
+    openers = newIntArray(count, 0)
+    alternatives = newIntArray(count, 0)
+    arms = 0
+    depth = 0
+    floor = 0
+    at = 12
+    Repeat count do
+        operation = wire[at]
+        If operation <= 3 then Increase depth by 1 End if
+        If operation >= 4 and operation <= 16 then
+            operands = if operation == 9 or operation == 16 then 1 else 2
+            If depth - floor < operands then Return false End if
+            Decrease depth by operands - 1
+        End if
+        If operation == 17 then
+            If depth == floor then Return false End if
+            Decrease depth by 1
+            Set bases[arms] to depth
+            Set openers[arms] to at
+            Set alternatives[arms] to 0
+            Increase arms by 1
+            Set floor to depth
+        End if
+        If operation == 18 then
+            If arms == 0 or depth != floor + 1 then Return false End if
+            arm = arms - 1
+            If alternatives[arm] != 0 then Return false End if
+            Set alternatives[arm] to at
+            Set depth to floor
+        End if
+        If operation == 19 then
+            If arms == 0 or depth != floor + 1 then Return false End if
+            arm = arms - 1
+            If alternatives[arm] == 0 then Return false End if
+            If not validJoin(bytes, wire, openers[arm], alternatives[arm], at) then Return false End if
+            Set arms to arm
+            Set floor to if arms == 0 then 0 else bases[arms - 1]
+        End if
+        If operation == 20 then
+            arguments = readU16(wire, at + 10)
+            If arguments > depth - floor then Return false End if
+            Set depth to depth - arguments + 1
+        End if
+        If operation >= 21 and operation <= 24 then
+            If arms != 0 or depth != 1 then Return false End if
+            Set depth to 0
+        End if
+        Increase at by 18
+    End repeat
+    Return true
+End function
+
+Function checkTypes(bytes: borrow Array<Int>, wire: borrow mutable Array<Int>, count: Int, width: Int,
+    starts: borrow Array<Int>, counts: borrow Array<Int>) returns AnalysisError
+    values = newIntArray(count, 0)
+    bindings = newIntArray(count, 0)
+    bases = newIntArray(count, 0)
+    firstTypes = newIntArray(count, 0)
+    depth = 0
+    arms = 0
+    available = 0
+    returnType = 0
+    at = 12
+    Repeat count do
+        operation = wire[at]
+        result = 0
+        If operation == 1 then
+            If not encodeLiteral(bytes, readU16(wire, at + 2), readU16(wire, at + 4), width, wire, at + 10) then
+                Return errorAt(8, wire, at)
+            End if
+            Set result to 1
+        End if
+        If operation == 2 then Set result to 2 End if
+        If operation == 3 then
+            identity = readU16(wire, at + 10)
+            Set result to bindings[identity]
+        End if
+        If operation >= 4 and operation <= 16 then
+            unary = operation == 9 or operation == 16
+            operands = if unary then 1 else 2
+            Decrease depth by operands
+            left = values[depth]
+            If unary then
+                expected = if operation == 16 then 2 else 1
+                If left != expected then Return errorAt(5, wire, at) End if
+            else
+                right = values[depth + 1]
+                If left != right or (operation != 14 and operation != 15 and left != 1) then
+                    Return errorAt(5, wire, at)
+                End if
+            End if
+            Set result to if operation >= 10 then 2 else 1
+        End if
+        If operation == 17 then
+            Decrease depth by 1
+            If values[depth] != 2 then Return errorAt(5, wire, at) End if
+            Set bases[arms] to depth
+            Increase arms by 1
+        End if
+        If operation == 18 then
+            arm = arms - 1
+            Set depth to bases[arm]
+            Set firstTypes[arm] to values[depth]
+        End if
+        If operation == 19 then
+            arm = arms - 1
+            Set depth to bases[arm]
+            If firstTypes[arm] != values[depth] then Return errorAt(5, wire, at) End if
+            Set result to values[depth]
+            Set arms to arm
+        End if
+        If operation == 20 then
+            callee = readU16(wire, at + 10)
+            arguments = readU16(wire, at + 12)
+            If arguments != counts[callee] then Return errorAt(5, wire, at) End if
+            Decrease depth by arguments
+            parameter = starts[callee] + 18
+            argument = arguments
+            While argument > 0 do
+                Decrease argument by 1
+                If values[depth + argument] != wire[parameter + 18 * argument + 1] then
+                    Return errorAt(5, wire, at)
+                End if
+            End while
+            Set result to wire[starts[callee] + 1]
+        End if
+        If operation >= 21 and operation <= 24 then
+            valueType = values[0]
+            If operation <= 22 then
+                identity = readU16(wire, at + 10)
+                If operation == 21 then
+                    Set bindings[available] to valueType
+                    Increase available by 1
+                else
+                    If bindings[identity] != valueType then Return errorAt(5, wire, at) End if
+                End if
+            else
+                expected = if operation == 23 then returnType else 1
+                If valueType != expected then Return errorAt(5, wire, at) End if
+            End if
+            Set depth to 0
+        End if
+        If operation == 25 then
+            Set returnType to wire[at + 1]
+            Set available to 0
+        End if
+        If operation == 26 then
+            Set bindings[available] to wire[at + 1]
+            Increase available by 1
+        End if
+        If operation == 27 then
+            Set returnType to 0
+            Set available to 0
+        End if
+        If result != 0 then
+            Set wire[at + 1] to result
+            Set values[depth] to result
+            Increase depth by 1
+        End if
+        Increase at by 18
+    End repeat
+    Return noError()
+End function
+
+Function runAnalysis() returns AnalysisError
+    targetBytes = Read bytes from target at offset 0 up to 2 End read
+    If length(targetBytes) != 1 then Return malformed() End if
+    width = targetBytes[0]
+    If width != 32 and width != 64 then Return malformed() End if
+
+    wire = Read bytes from parsed at offset 0 up to 4049 End read
+    count = checkedCount(wire)
+    If count == 0 then Return malformed() End if
+    size = readU16(wire, 8)
+    sourceBytes = Read bytes from source at offset 0 up to size + 1 End read
+    If length(sourceBytes) != size then Return malformed() End if
+
+    starts = newIntArray(count, 0)
+    counts = newIntArray(count, 0)
+    functions = collectFunctions(wire, sourceBytes, count, starts, counts)
+    If functions < 0 or not validStructure(sourceBytes, wire, count) then Return malformed() End if
+    headerStatus = checkDeclarations(sourceBytes, wire, starts, counts, functions)
+    If Field named code of headerStatus != 0 then Return headerStatus End if
+    nameStatus = resolveNames(sourceBytes, wire, count, starts, functions)
+    If Field named code of nameStatus != 0 then Return nameStatus End if
+    typeStatus = checkTypes(sourceBytes, wire, count, width, starts, counts)
+    If Field named code of typeStatus != 0 then Return typeStatus End if
+
+    Set wire[3] to 82
+    Set wire[6] to width
+    Write bytes from wire to resolved End write
+    Return noError()
+End function
+
+status = runAnalysis()
+code = Field named code of status
+If code != 0 then
+    prefix = "ERROR G00"
+    If code >= 100 then Set prefix to "ERROR B" End if
+    Display prefix, code, " ", Field named first of status, " ", Field named last of status,
+        " ", Field named relatedFirst of status, " ", Field named relatedLast of status
+End if
+Yield if code == 0 then 0 else 1

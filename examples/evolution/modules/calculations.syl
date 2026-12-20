@@ -1,0 +1,3 @@
+Export Function total(values: borrow Array<Int>) returns Int
+    Return Sum of value for value in values End sum
+End function

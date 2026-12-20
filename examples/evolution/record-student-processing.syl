@@ -1,0 +1,11 @@
+Record Student(id: Int, marks: Int, passed: Bool)
+Function evaluate(student: Student, passMark: Int) returns Student
+    Set Field named passed of student to Field named marks of student >= passMark
+    Return student
+End function
+
+original = New record Student(101, 85, false)
+graded = evaluate(original, 60)
+Display Field named passed of graded
+Display Field named passed of original
+Yield Field named marks of graded

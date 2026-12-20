@@ -1,0 +1,10 @@
+n = 29
+divisor = 2
+prime = true
+While divisor <= n / divisor and prime do
+    If n % divisor == 0 then
+        Set prime to false
+    End if
+    Set divisor to divisor + 1
+End while
+Yield if n >= 2 and prime then 1 else 0

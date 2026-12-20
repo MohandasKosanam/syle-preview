@@ -1,0 +1,19 @@
+Function fault(values: borrow Array<Int>, divisor: Int) returns Text
+    helper = "entry"
+    For each value in values do
+        inner = "inside"
+        Display inner
+        Return ifFault(the current element / divisor)
+    End for
+    Return helper
+End function
+
+Function ifFault(n: Int) returns Text
+    Display n
+    Return "returned"
+End function
+
+values = [7, 8]
+buffer = fault(values, 0)
+Display buffer
+Yield 0

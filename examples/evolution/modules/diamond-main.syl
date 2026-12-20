@@ -1,0 +1,6 @@
+Import "left.syl" as left
+Import "right.syl" as right
+
+values = [2, 3, 4]
+Display left::score(values)
+Yield right::score(values)

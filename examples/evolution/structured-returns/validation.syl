@@ -1,0 +1,14 @@
+Function validate(score: Int) returns Result<Int>
+    If score is less than 0 or score is greater than 100 then
+        Return Failure of Int(17)
+    End if
+    If score is at least 80 then
+        Return Success of (2)
+    End if
+    Return Success of (if score >= 50 then 1 else 0)
+End function
+
+mark = 0
+Read mark
+Display Match result validate(mark) with Ok level then level Error code then -code End match
+Yield 0

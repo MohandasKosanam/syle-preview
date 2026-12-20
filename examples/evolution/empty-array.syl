@@ -1,0 +1,2 @@
+values = newIntArray(0, 0)
+Yield length(values)

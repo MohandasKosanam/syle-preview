@@ -1,0 +1,9 @@
+Function passes(value: Int) returns Bool
+    Display value
+    Return true
+End function
+
+values = [7, 8]
+Display "before"
+result = Collect of value for value in values where passes(value) End collect
+Yield length(result)

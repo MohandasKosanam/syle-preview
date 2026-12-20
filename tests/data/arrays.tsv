@@ -1,0 +1,118 @@
+id	edition	source	input	p32	p64	drops	fail
+AR-001	evolution	@array-index	-	ok:32300a	ok:32300a	1	0
+AR-002	evolution	@array-mutate	-	ok:39390a	ok:39390a	1	0
+AR-003	evolution	@array-sum	-	ok:3135300a	ok:3135300a	1	0
+AR-004	evolution	@array-maximum	-	ok:350a	ok:350a	1	0
+AR-005	evolution	@array-search	-	ok:320a2d310a	ok:320a2d310a	1	0
+AR-006	evolution	@array-bubble-sort	-	ok:2d310a300a340a340a380a300a	ok:2d310a300a340a340a380a300a	1	0
+AR-007	evolution	@array-borrow	-	ok:350a35300a	ok:350a35300a	1	0
+AR-008	evolution	@array-bool	-	ok:747275650a330a	ok:747275650a330a	1	0
+AR-009	evolution	@array-return	-	ok:33300a	ok:33300a	1	0
+AR-010	evolution	a=[1] Yield length(a)	-	ok:310a	ok:310a	1	0
+AR-011	evolution	a=[false] Display a[0] Yield length(a)	-	ok:66616c73650a310a	ok:66616c73650a310a	1	0
+AR-012	evolution	Let a be [7, 5]. Yield (a[0]+a[1]).	-	ok:31320a	ok:31320a	1	0
+AR-013	evolution	a=[8, 2+3, if false then 1/0 else 9] Display a[1] Yield a[2]	-	ok:350a390a	ok:350a390a	1	0
+AR-014	evolution	a=[1, 0, 4] Yield a[a[0]+1]	-	ok:340a	ok:340a	1	0
+AR-015	evolution	a=[5,10] Set a[0] to a[0]+1 Yield a[0]+a[1]	-	ok:31360a	ok:31360a	1	0
+AR-016	evolution	flags=[true,false] Set flags[0] to not flags[0] Display flags[0] Yield if flags[1] then 1 else 0	-	ok:66616c73650a300a	ok:66616c73650a300a	1	0
+AR-017	evolution	a=[3] b=a Yield b[0]	-	ok:330a	ok:330a	1	0
+AR-018	evolution	a=[4] b=a Set a to [5,6] Display a[1] Yield b[0]	-	ok:360a340a	ok:360a340a	2,1	0
+AR-019	evolution	a=[4] Set a to a Yield a[0]	-	ok:340a	ok:340a	1	0
+AR-020	evolution	a=[4] Set a to [7,8,9] Display length(a) Yield a[2]	-	ok:330a390a	ok:330a390a	1,2	0
+AR-021	evolution	a=[false] Set a to [true,true] Display a[1] Yield length(a)	-	ok:747275650a320a	ok:747275650a320a	1,2	0
+AR-022	evolution	Function first(a:Array<Int>) returns Int Return a[0] End function a=[7] Yield first(a)	-	ok:370a	ok:370a	1	0
+AR-023	evolution	Function pass(a:Array<Bool>) returns Array<Bool> Return a End function a=[true] b=pass(a) Display b[0] Yield length(b)	-	ok:747275650a310a	ok:747275650a310a	1	0
+AR-024	evolution	Function make() returns Array<Bool> Return [false,true] End function a=make() Display a[1] Yield length(a)	-	ok:747275650a320a	ok:747275650a320a	1	0
+AR-025	evolution	Function first(a:borrow Array<Int>) returns Int Return a[0] End function Function next(y:borrow Array<Int>) returns Int Return first(y) End function a=[12] Display next(a) Yield a[0]	-	ok:31320a31320a	ok:31320a31320a	1	0
+AR-026	evolution	Function both(a:borrow Array<Int>,b:borrow Array<Int>) returns Int Return a[0]+b[0] End function a=[13] Yield both(a,a)	-	ok:32360a	ok:32360a	1	0
+AR-027	evolution	Function f(a:borrow Array<Bool>) returns Bool Return a[0] End function a=[true] Yield if f(a) then length(a) else 0	-	ok:310a	ok:310a	1	0
+AR-028	evolution	Function f(a:borrow Array<Int>) returns Array<Int> Return [a[0],a[0]+1] End function a=[13] b=f(a) Display b[1] Yield a[0]	-	ok:31340a31330a	ok:31340a31330a	2,1	0
+AR-029	evolution	Function f(a:Array<Int>) returns Int Return a[0] End function a=[f([4]),f([5])] Yield a[1]	-	ok:350a	ok:350a	2,3,1	0
+AR-030	evolution	Function mark(n:Int) returns Int Display n Return n End function a=[mark(1),mark(2),mark(3)] Yield a[2]	-	ok:310a320a330a330a	ok:310a320a330a330a	1	0
+AR-031	evolution	Function ix() returns Int Display "index" Return 0 End function Function rhs() returns Int Display "rhs" Return 8 End function a=[3] Set a[ix()] to rhs() Yield a[0]	-	ok:696e6465780a7268730a380a	ok:696e6465780a7268730a380a	1	0
+AR-032	evolution	Function ix() returns Int Display "index" Return 4 End function Function rhs() returns Int Display "rhs" Return 8 End function a=[3] Set a[ix()] to rhs() Yield 0	-	R007:696e6465780a	R007:696e6465780a	1	0
+AR-033	evolution	a=[1] Display "prior" Yield a[-1]	-	R007:7072696f720a	R007:7072696f720a	1	0
+AR-034	evolution	a=[1] Yield a[1]	-	R007:-	R007:-	1	0
+AR-035	evolution	a=[1] Yield a[2147483647]	-	R007:-	R007:-	1	0
+AR-036	evolution	a=[1] Yield a[9223372036854775807]	-	G008@14..33	R007:-	1	0
+AR-037	evolution	a=[1] Set a[-1] to 1/0 Yield 0	-	R007:-	R007:-	1	0
+AR-038	evolution	a=[1] Set a[0] to 1/0 Yield 0	-	R002:-	R002:-	1	0
+AR-039	evolution	a=[1] Yield if true then a[0] else a[-1]	-	ok:310a	ok:310a	1	0
+AR-040	evolution	a=[1] Display true or a[9]>0 Display false and a[-1]>0 Yield 0	-	ok:747275650a66616c73650a300a	ok:747275650a66616c73650a300a	1	0
+AR-041	evolution	a=[1] If false then Set a[-1] to 99 End if Yield a[0]	-	ok:310a	ok:310a	1	0
+AR-042	evolution	a=[3] If false then b=a End if Set a to [9] Yield a[0]	-	ok:390a	ok:390a	1,2	0
+AR-043	evolution	a=[3] If true then b=a End if Set a to [9] Yield a[0]	-	ok:390a	ok:390a	1,2	0
+AR-044	evolution	a=[5] i=0 While i<2 do b=a Display b[0] Set a to [6] Set i to i+1 End while Yield a[0]	-	ok:350a360a360a	ok:350a360a360a	1,2,3	0
+AR-045	evolution	a=[5] i=0 While i<3 do b=[i] Display b[0] Set i to i+1 End while Yield length(a)	-	ok:300a310a320a310a	ok:300a310a320a310a	2,3,4,1	0
+AR-046	evolution	a=[5] b=[2] Set a[0] to b[0]+a[0] Yield a[0]	-	ok:370a	ok:370a	2,1	0
+AR-047	evolution	Function use(a:Array<Int>) returns Int Return a[0] End function a=[4] b=[2] Set a[0] to use(b) Yield a[0]	-	ok:320a	ok:320a	2,1	0
+AR-048	evolution	Function use(a:borrow Array<Int>) returns Int Return a[0] End function a=[4] Set a[0] to use(a)+1 Yield a[0]	-	ok:350a	ok:350a	1	0
+AR-049	evolution	Function f(a:borrow Array<Int>,b:borrow Array<Int>) returns Int Return a[0]+b[1] End function a=[4,5] b=[7,8] Yield f(a,b)	-	ok:31320a	ok:31320a	2,1	0
+AR-050	evolution	Function pick(v:borrow Array<Int>,s:borrow Text) returns Int Display s Return v[0] End function msg="hello" values=[5] Yield pick(values,msg)	-	ok:68656c6c6f0a350a	ok:68656c6c6f0a350a	2,1	0
+AR-051	evolution	Function f(a:Array<Int>,t:Text,n:Int) returns Int Return n End function a=[7] t="held" Display t Yield f(a,clone(t),1/0)	-	R002:68656c640a	R002:68656c640a	3,1,2	0
+AR-052	evolution	Function f(a:borrow Array<Int>,t:borrow Text,n:Int) returns Int Return n End function a=[7] t="held" Display t Yield f(a,t,a[4])	-	R007:68656c640a	R007:68656c640a	2,1	0
+AR-053	evolution	Function ordinary() returns Int Display "element" Return 1 End function t="before" Display t a=[ordinary(),ordinary()] Yield 0	-	R006:6265666f72650a	R006:6265666f72650a	1	2
+AR-054	evolution	Function e(x:Int) returns Int Display x Return x End function t="live" a=[e(1),1/0,e(3)] Yield 0	-	R002:310a	R002:310a	2,1	0
+AR-055	evolution	Function f(a:borrow Array<Int>) returns Int t="local" Display t b=[7] Return b[0] End function a=[6] Yield f(a)	-	R006:6c6f63616c0a	R006:6c6f63616c0a	2,1	3
+AR-056	evolution	a=[1,2] x=0 Read x Set a[x] to 8 Yield a[x]	310a	ok:380a	ok:380a	1	0
+AR-057	evolution	a=[1] x=0 Read x Set a[x] to 8 Yield a[0]	2d310a	R007:-	R007:-	1	0
+AR-058	evolution	a=[1] Display "prior" x=0 Read x Yield a[x]	780a	R003:7072696f720a	R003:7072696f720a	1	0
+AR-059	evolution	a=[1] Display "kept" Set a to [1/0] Yield a[0]	-	R002:6b6570740a	R002:6b6570740a	2,1	0
+AR-060	evolution	Array=[5] Yield Array[0]	-	ok:350a	ok:350a	1	0
+AR-061	evolution	Function Array(values:Array < Int >) returns Int Return values[0] End function Array=[3] Yield Array(Array)	-	ok:330a	ok:330a	1	0
+AR-062	evolution	Function length(x:Int) returns Int Return x+3 End function length=4 Yield length(length)	-	ok:370a	ok:370a	-	0
+AR-063	genesis	Array=4 length=7 Yield Array+length	-	ok:31310a	ok:31310a	-	0
+AR-064	evolution	a=[1] length=5 Yield length(a)+length	-	ok:360a	ok:360a	1	0
+AR-065	evolution	a=[] Yield 0	-	G004@3..4	G004@3..4	-	0
+AR-066	evolution	a=[1,true,2] Yield 0	-	G005@5..9	G005@5..9	-	0
+AR-067	evolution	a=[true,2] Yield 0	-	G005@8..9	G005@8..9	-	0
+AR-068	evolution	a=["text"] Yield 0	-	G005@3..9	G005@3..9	-	0
+AR-069	evolution	a=[[1]] Yield 0	-	G005@3..6	G005@3..6	-	0
+AR-070	evolution	a=[1,] Yield 0	-	G004@5..6	G004@5..6	-	0
+AR-071	evolution	a=[1 Yield 0	-	G006@5..10	G006@5..10	-	0
+AR-072	evolution	a=[1] Yield a[true]	-	G005@14..18	G005@14..18	-	0
+AR-073	evolution	a=[1] Set a[false] to 5 Yield 0	-	G005@12..17	G005@12..17	-	0
+AR-074	evolution	a=[1] Set a[0] to false Yield 0	-	G005@18..23	G005@18..23	-	0
+AR-075	evolution	a=[false] Set a[0] to 7 Yield 0	-	G005@22..23	G005@22..23	-	0
+AR-076	evolution	a=1 Yield a[0]	-	G005@12..13	G005@12..13	-	0
+AR-077	evolution	a="text" Yield a[0]	-	G005@17..18	G005@17..18	-	0
+AR-078	evolution	a=[1] Display a Yield 0	-	G005@14..15	G005@14..15	-	0
+AR-079	evolution	a=[1] Read a Yield 0	-	G005@11..12	G005@11..12	-	0
+AR-080	evolution	a=[1] Yield a	-	G005@12..13	G005@12..13	-	0
+AR-081	evolution	a=[1] Yield a + a	-	G005@14..15	G005@14..15	-	0
+AR-082	evolution	a=[1] Yield if a == a then 1 else 0	-	G005@17..19	G005@17..19	-	0
+AR-083	evolution	a=[1] Set a to [true] Yield 0	-	G005@10..11	G005@10..11	-	0
+AR-084	evolution	a=[1] b=if true then a else a Yield 0	-	G005@8..29	G005@8..29	-	0
+AR-085	evolution	a="text" Yield length(a)	-	G005@15..21	G005@15..21	-	0
+AR-086	evolution	a=[1] Yield byteLength(a)	-	G005@12..22	G005@12..22	-	0
+AR-087	evolution	Yield length()	-	G005@6..12	G005@6..12	-	0
+AR-088	evolution	a=[1] Yield length(a,a)	-	G005@12..18	G005@12..18	-	0
+AR-089	evolution	Yield length([1,2])	-	G017@13..18	G017@13..18	-	0
+AR-090	evolution	Function f() returns Array<Int> Return [1] End function Yield length(f())	-	G017@69..70	G017@69..70	-	0
+AR-091	evolution	a=[1] b=a Yield length(a)	-	G017@23..24/8..9	G017@23..24/8..9	-	0
+AR-092	evolution	a=[1] b=a Yield a[0]	-	G017@16..17/8..9	G017@16..17/8..9	-	0
+AR-093	evolution	a=[1] b=a Set a[0] to 5 Yield 0	-	G017@14..15	G017@14..15	-	0
+AR-094	evolution	a=[1] If true then b=a End if Yield a[0]	-	G017@36..37	G017@36..37	-	0
+AR-095	evolution	Function f(a:borrow Array<Int>) returns Int Set a[0] to 88 Return 0 End function Yield 0	-	G017@48..49	G017@48..49	-	0
+AR-096	evolution	Function f(a:borrow Array<Int>) returns Int Set a to [8] Return 0 End function Yield 0	-	G017@48..49	G017@48..49	-	0
+AR-097	evolution	Function f(a:borrow Array<Bool>) returns Array<Bool> Return a End function Yield 0	-	G017@60..61	G017@60..61	-	0
+AR-098	evolution	Function f(a:borrow Array<Int>) returns Int a2=a Return 0 End function Yield 0	-	G017@47..48	G017@47..48	-	0
+AR-099	evolution	Function own(a:Array<Int>) returns Int Return 0 End function Function f(a:borrow Array<Int>) returns Int Return own(a) End function Yield 0	-	G017@116..117	G017@116..117	-	0
+AR-100	evolution	Function take(a:Array<Int>) returns Int Return 0 End function a=[1] Yield a[take(a)]	-	G017@81..82	G017@81..82	-	0
+AR-101	evolution	Function take(a:Array<Int>) returns Int Return 0 End function a=[1] Set a[take(a)] to 0 Yield 0	-	G017@79..80	G017@79..80	-	0
+AR-102	evolution	Function take(a:Array<Int>) returns Int Return 0 End function a=[1] Set a[0] to take(a) Yield 0	-	G017@85..86	G017@85..86	-	0
+AR-103	evolution	Function take(a:Array<Int>) returns Int Return 0 End function a=[1] Set a[0] to if true then 8 else take(a) Yield 0	-	G017@105..106	G017@105..106	-	0
+AR-104	evolution	Function f(a:borrow Array<Int>,b:Array<Int>) returns Int Return 0 End function a=[1] Yield f(a,a)	-	G017@95..96	G017@95..96	-	0
+AR-105	evolution	Function f(a:Array<Int>,b:borrow Array<Int>) returns Int Return 0 End function a=[1] Yield f(a,a)	-	G017@95..96	G017@95..96	-	0
+AR-106	evolution	Function f(a:borrow Array<Bool>) returns Int Return 0 End function a=[1] Yield f(a)	-	G005@79..80	G005@79..80	-	0
+AR-107	evolution	Function f(a:Array<Text>) returns Int Return 0 End function Yield 0	-	G006@19..23	G006@19..23	-	0
+AR-108	evolution	Function f(a:Array<Array<Int>>) returns Int Return 0 End function Yield 0	-	G006@19..24	G006@19..24	-	0
+AR-109	evolution	Function f(a:borrow Array<borrow Int>) returns Int Return 0 End function Yield 0	-	G006@26..32	G006@26..32	-	0
+AR-110	evolution	Function f(a:Array<Int) returns Int Return 0 End function Yield 0	-	G006@22..23	G006@22..23	-	0
+AR-111	evolution	Function f(a:Array<Int>) returns borrow Array<Int> Return a End function Yield 0	-	G006@33..39	G006@33..39	-	0
+AR-112	evolution	Function f(a:Array<Bool>) returns Array<Int> Return a End function Yield 0	-	G005@52..53	G005@52..53	-	0
+AR-113	genesis	a=[1] Yield 0	-	G006@2..3	G006@2..3	-	0
+AR-114	evolution	Function f() returns Array<Int> Return [1] End function Yield f()[0]	-	G006@65..66	G006@65..66	-	0
+AR-115	evolution	a=[1] Yield a[x]	-	G001@14..15	G001@14..15	-	0
+AR-116	evolution	a=[2] If true then a2=[7] End if Yield a2[0]	-	G001@39..41	G001@39..41	-	0
+AR-117	evolution	a=[1] While true do b=a End while Yield 0	-	G016@22..23	G016@22..23	-	0

@@ -1,0 +1,22 @@
+Display "Enter one source line"
+Read source as Text
+size = scalarLength(source)
+runs = 0
+If size > 256 then
+    Display "Source line exceeds 256 scalars"
+    Set runs to -1
+else
+    offset = 0
+    inDigits = false
+    Repeat size do
+        point = Match option codePointAt(source, offset) with Some scalar then scalar None then -1 End match
+        digit = point >= 48 and point <= 57
+        If digit and not inDigits then
+            Increase runs by 1
+        End if
+        Set inDigits to digit
+        Increase offset by 1
+    End repeat
+    Display "Decimal token runs: ", runs
+End if
+Yield runs

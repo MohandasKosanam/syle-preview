@@ -1,0 +1,17 @@
+Function inspectLeaf(value: borrow Text) returns Int
+    Display value
+    Return 0
+End function
+
+Function inspectMiddle(value: borrow Text) returns Int
+    Return inspectLeaf(value)
+End function
+
+Function inspectRoot(value: borrow Text) returns Int
+    Return inspectMiddle(value)
+End function
+
+message = "Forwarded"
+status = inspectRoot(message)
+Display message
+Yield status

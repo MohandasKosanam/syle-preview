@@ -1,0 +1,10 @@
+values = [2, 5, 8, 11]
+word = "été"
+Display whether word is a palindrome is equal to true
+Display 5 is not equal to 4 and 8 >= 8
+Display 1 + 2 is less than 2 * 3
+Display 8 is greater than 5 or 1 / 0 == 0
+selected = Collect of value * 2 for value in values where value is at least 5 and value is at most 8 End collect
+Display Count elements for value in selected where value is greater than 10 End count
+Display Sum of value for value in selected where value is not equal to 0 End sum
+Yield 0

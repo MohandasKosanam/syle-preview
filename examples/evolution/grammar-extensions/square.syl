@@ -1,0 +1,6 @@
+Define expression square_phrase version 1 "the square of {value}" using square(value) End expression
+Use expression square_phrase version 1
+Function square(value: Int) returns Int
+    Return value * value
+End function
+Yield the square of 12

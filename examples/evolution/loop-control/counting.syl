@@ -1,0 +1,22 @@
+step = 0
+oddTotal = 0
+While step is less than 10 do
+    Increase step by 1
+    If step is equal to 7 then Exit loop End if
+    If step % 2 is equal to 0 then Continue loop End if
+    Increase oddTotal by step
+End while
+
+turn = 0
+counted = 0
+Repeat 6 do
+    Increase turn by 1
+    If turn is equal to 5 then Exit loop End if
+    If turn % 2 is equal to 0 then Continue loop End if
+    Increase counted by turn
+End repeat
+
+Display oddTotal
+Display counted
+Display turn
+Yield oddTotal + counted

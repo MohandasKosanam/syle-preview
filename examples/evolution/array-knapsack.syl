@@ -1,0 +1,36 @@
+Function knapsack(weights: borrow Array<Int>, rewards: borrow Array<Int>, capacity: Int) returns Int
+    scores = newIntArray(capacity + 1, 0)
+    item = 0
+    While item < length(weights) do
+        weight = weights[item]
+        reward = rewards[item]
+        cell = capacity
+        While cell >= weight do
+            candidate = scores[cell - weight] + reward
+            If candidate > scores[cell] then
+                Set scores[cell] to candidate
+            End if
+            Set cell to cell - 1
+        End while
+        Set item to item + 1
+    End while
+    Return scores[capacity]
+End function
+
+count = 0
+capacity = 0
+Read count
+Read capacity
+weights = newIntArray(count, 0)
+rewards = newIntArray(count, 0)
+i = 0
+While i < count do
+    weight = 0
+    reward = 0
+    Read weight
+    Read reward
+    Set weights[i] to weight
+    Set rewards[i] to reward
+    Set i to i + 1
+End while
+Yield knapsack(weights, rewards, capacity)

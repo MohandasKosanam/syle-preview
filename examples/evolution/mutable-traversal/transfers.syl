@@ -1,0 +1,12 @@
+values = [2, 3, 4, 5]
+For each mutable value at position in values do
+    Set position to 99
+    scratch = "visit"
+    If the current element % 2 is not equal to 0 then Continue loop End if
+    Increase value by 10
+    If value is at least 14 then
+        Display the current element
+        Exit loop
+    End if
+End for
+Yield Sum of value for value in values End sum

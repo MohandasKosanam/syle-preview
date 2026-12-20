@@ -1,0 +1,3 @@
+Export Function choose<T>(left: T, right: T, takeLeft: Bool) returns T
+    Return if takeLeft then left else right
+End function

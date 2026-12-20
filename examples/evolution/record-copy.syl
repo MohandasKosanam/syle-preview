@@ -1,0 +1,4 @@
+Record Point(x: Int, y: Int)
+first = New record Point(10, 20)
+second = first
+Yield Field named x of first + Field named y of second

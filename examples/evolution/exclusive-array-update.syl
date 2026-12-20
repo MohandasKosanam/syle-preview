@@ -1,0 +1,9 @@
+Function update(values: borrow mutable Array<Int>) returns Int
+    Set values[0] to 100
+    Return 0
+End function
+
+numbers = [10, 20, 30]
+status = update(numbers)
+Display numbers[0]
+Yield status

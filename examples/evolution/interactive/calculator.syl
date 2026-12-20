@@ -1,0 +1,26 @@
+Display "Enter an integer, an operator (+ - * /), and an integer"
+Read left as Int
+Read operator as Text
+Read right as Int
+addSign = "+"
+subtractSign = "-"
+multiplySign = "*"
+divideSign = "/"
+If textEquals(operator, addSign) then
+    Display left, " + ", right, " = ", left + right
+else
+    If textEquals(operator, subtractSign) then
+        Display left, " - ", right, " = ", left - right
+    else
+        If textEquals(operator, multiplySign) then
+            Display left, " * ", right, " = ", left * right
+        else
+            If textEquals(operator, divideSign) and right != 0 then
+                Display left, " / ", right, " = ", left / right
+            else
+                Display "Unknown operator or division by zero"
+            End if
+        End if
+    End if
+End if
+Yield 0

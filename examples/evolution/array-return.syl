@@ -1,0 +1,6 @@
+Function create() returns Array<Int>
+    Return [10, 20, 30]
+End function
+
+numbers = create()
+Yield numbers[2]

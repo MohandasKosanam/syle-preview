@@ -1,0 +1,3 @@
+first = "Syle"
+second = "Syle"
+Yield if textEquals(first, second) then 1 else 0

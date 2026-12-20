@@ -1,0 +1,5 @@
+Function answer() returns Int
+    Return 42
+End function
+
+Yield answer()

@@ -1,0 +1,6 @@
+values = [3, 5, 7]
+For each mutable value at index in values do
+    Increase value by the current index
+    Display the current element
+End for
+Yield Sum of value for value in values End sum

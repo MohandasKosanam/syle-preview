@@ -1,0 +1,968 @@
+Import "code-pages.syl" as codePages
+Import "source-pages.syl" as sourcePages
+Require input file tokens
+Require output file parsed
+
+Record SyntaxSpan(first: Int, last: Int)
+
+Function tokenKind(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, index: Int) returns Int
+    Return sourcePages::get(firstTape, secondTape, thirdTape, 12 + 5 * index)
+End function
+
+Function tokenSpan(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, index: Int) returns SyntaxSpan
+    offset = 12 + 5 * index
+    Return New record SyntaxSpan(sourcePages::readU16(firstTape, secondTape, thirdTape, offset + 1), sourcePages::readU16(firstTape, secondTape, thirdTape, offset + 3))
+End function
+
+Function through(first: SyntaxSpan, last: SyntaxSpan) returns SyntaxSpan
+    Return New record SyntaxSpan(Field named first of first, Field named last of last)
+End function
+
+Function absentSpan() returns SyntaxSpan
+    Return New record SyntaxSpan(65535, 65535)
+End function
+
+Function validTokenWidth(kind: Int, width: Int, widths: borrow Array<Int>) returns Bool
+    If kind == 1 or kind == 2 or kind == 40 then Return width > 0 End if
+    If kind == 53 then Return width >= 2 End if
+    If kind == 8 then Return width == 1 or width == 4 End if
+    If kind == 14 then Return width == 1 or width == 7 End if
+    If kind == 23 then Return width == 1 or width == 3 End if
+    If kind == 25 or kind == 42 then Return width == 2 End if
+    If kind == 24 then Return width == 2 or width == 3 End if
+    Return width == widths[kind]
+End function
+
+Function validTape(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>) returns Bool
+    size = sourcePages::snapshotLength(firstTape, secondTape, thirdTape)
+    If size < 21 or size > 20496 then Return false End if
+    If sourcePages::get(firstTape, secondTape, thirdTape, 0) != 83 or sourcePages::get(firstTape, secondTape, thirdTape, 1) != 89 or sourcePages::get(firstTape, secondTape, thirdTape, 2) != 69 or sourcePages::get(firstTape, secondTape, thirdTape, 3) != 84 then Return false End if
+    version = sourcePages::get(firstTape, secondTape, thirdTape, 4)
+    If (version != 2 and version != 3 and version != 4) or sourcePages::get(firstTape, secondTape, thirdTape, 5) != 2 or sourcePages::get(firstTape, secondTape, thirdTape, 6) != 0 or sourcePages::get(firstTape, secondTape, thirdTape, 7) != 1 then Return false End if
+    sourceLength = sourcePages::readU16(firstTape, secondTape, thirdTape, 8)
+    count = sourcePages::readU16(firstTape, secondTape, thirdTape, 10)
+    sourceLimit = if version == 2 then 12288 else sourcePages::capacity()
+    tokenLimit = if version == 2 then 2048 else 4096
+    kindLimit = if version == 4 then 85 else 83
+    If sourceLength < 0 or sourceLength > sourceLimit or count < 1 or count > tokenLimit then Return false End if
+    If size != 16 + 5 * count then Return false End if
+    If sourcePages::get(firstTape, secondTape, thirdTape, size - 4) != 68 or sourcePages::get(firstTape, secondTape, thirdTape, size - 3) != 79 or sourcePages::get(firstTape, secondTape, thirdTape, size - 2) != 78 or sourcePages::get(firstTape, secondTape, thirdTape, size - 1) != 69 then Return false End if
+    widths = [0, 0, 0, 1, 3, 2, 5, 1, 0, 1, 1, 1, 1, 2, 0, 1, 2, 2, 2, 1, 1,
+        4, 5, 0, 0, 0, 2, 4, 4, 8, 8, 6, 7, 3, 3, 4, 1, 1, 3, 2, 0, 2, 2,
+        7, 5, 6, 4, 6, 6, 7, 5, 1, 1, 0, 2, 5, 2, 5, 6, 6, 3, 4, 2, 3, 3, 6, 5, 5, 2, 4, 5, 4, 2, 6, 2, 4, 5, 5, 8, 2, 4, 8, 4, 7, 8, 4]
+    priorEnd = 0
+    index = 0
+    While index < count do
+        kind = tokenKind(firstTape, secondTape, thirdTape, index)
+        span = tokenSpan(firstTape, secondTape, thirdTape, index)
+        first = Field named first of span
+        last = Field named last of span
+        If index == count - 1 then
+            Return kind == 0 and first == sourceLength and last == sourceLength
+        End if
+        If kind < 1 or kind > kindLimit or first < priorEnd or last <= first or last > sourceLength then Return false End if
+        If not validTokenWidth(kind, last - first, widths) then Return false End if
+        If ((kind >= 29 and kind <= 35) or kind == 84 or kind == 85) and tokenKind(firstTape, secondTape, thirdTape, index + 1) == 3 then Return false End if
+        Set priorEnd to last
+        Increase index by 1
+    End while
+    Return false
+End function
+
+Function captureTape(firstTape: borrow mutable Array<Int>, secondTape: borrow mutable Array<Int>, thirdTape: borrow mutable Array<Int>) returns Bool
+    size = 0
+    While true do
+        remaining = 20496 - size
+        request = if remaining < 4096 then remaining + 1 else 4096
+        chunk = Read bytes from tokens at offset size up to request End read
+        count = length(chunk)
+        If count > remaining then Return false End if
+        If count == 0 then Return true End if
+        Set size to sourcePages::append(firstTape, secondTape, thirdTape, size, chunk)
+        If size < 0 then Return false End if
+        If count < request then Return true End if
+    End while
+    Return false
+End function
+
+Function failAt(state: borrow mutable Array<Int>, code: Int, span: SyntaxSpan) returns SyntaxSpan
+    If state[2] == 0 then
+        Set state[2] to code
+        Set state[3] to Field named first of span
+        Set state[4] to Field named last of span
+    End if
+    Return span
+End function
+
+Function currentKind(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow Array<Int>) returns Int
+    Return tokenKind(firstTape, secondTape, thirdTape, state[0])
+End function
+
+Function consume(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>) returns SyntaxSpan
+    index = state[0]
+    Set state[0] to index + 1
+    Return tokenSpan(firstTape, secondTape, thirdTape, index)
+End function
+
+Function expect(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, kind: Int) returns Bool
+    If state[2] != 0 then Return false End if
+    index = state[0]
+    found = tokenKind(firstTape, secondTape, thirdTape, index)
+    If found != kind then
+        failure = failAt(state, if found == 40 then 108 else 6, tokenSpan(firstTape, secondTape, thirdTape, index))
+        Return false
+    End if
+    Set state[0] to index + 1
+    Return true
+End function
+
+Function identifierKind(kind: Int) returns Bool
+    Return kind == 1 or (kind >= 29 and kind <= 35)
+        or (kind >= 43 and kind <= 50) or (kind >= 54 and kind <= 85)
+End function
+
+Function reservedKind(kind: Int, span: SyntaxSpan) returns Bool
+    If kind == 8 or kind == 14 or kind == 23 or kind == 24 then
+        Return Field named last of span - Field named first of span > 2
+    End if
+    Return kind == 4 or kind == 5 or kind == 6 or (kind >= 21 and kind <= 22) or
+        (kind >= 25 and kind <= 28) or kind == 38 or kind == 39 or kind == 41
+End function
+
+Function nameAt(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, binding: Bool) returns SyntaxSpan
+    index = state[0]
+    kind = tokenKind(firstTape, secondTape, thirdTape, index)
+    span = tokenSpan(firstTape, secondTape, thirdTape, index)
+    If kind == 40 then Return failAt(state, 108, span) End if
+    If binding and reservedKind(kind, span) then Return failAt(state, 13, span) End if
+    If not identifierKind(kind) then Return failAt(state, 6, span) End if
+    Set state[0] to index + 1
+    Return span
+End function
+
+Function emitRow(state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, op: Int, ty: Int, span: SyntaxSpan, related: SyntaxSpan, payload: Int) returns SyntaxSpan
+    If state[2] != 0 then Return span End if
+    count = state[1]
+    If count == state[102] then Return failAt(state, 108, span) End if
+    offset = 12 + 18 * count
+    headerOp = codePages::packedSet(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset, op)
+    headerType = codePages::packedSet(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 1, ty)
+    firstField = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 2, Field named first of span)
+    lastField = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 4, Field named last of span)
+    relatedFirst = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 6, Field named first of related)
+    relatedLast = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 8, Field named last of related)
+    firstValue = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 10, payload)
+    Assert headerOp and headerType and firstField and lastField and relatedFirst and relatedLast and firstValue
+    Set state[1] to count + 1
+    Return span
+End function
+
+Function emit(state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, op: Int, span: SyntaxSpan) returns SyntaxSpan
+    Return emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, op, 0, span, absentSpan(), 0)
+End function
+
+Function withPayload(state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, op: Int,
+    ty: Int, span: SyntaxSpan, argument: SyntaxSpan) returns SyntaxSpan
+    offset = 12 + 18 * state[1]
+    emitted = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, op, ty, span, absentSpan(), Field named first of argument)
+    If state[2] == 0 then
+        last = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 12, Field named last of argument)
+        Assert last
+    End if
+    Return emitted
+End function
+
+Function arguments(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    If not expect(firstTape, secondTape, thirdTape, state, 11) then Return tokenSpan(firstTape, secondTape, thirdTape, state[0]) End if
+    arity = 0
+    If currentKind(firstTape, secondTape, thirdTape, state) != 12 then
+        While state[2] == 0 do
+            argument = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + 1)
+            Increase arity by 1
+            If currentKind(firstTape, secondTape, thirdTape, state) != 37 then Exit loop End if
+            Set state[0] to state[0] + 1
+        End while
+    End if
+    closing = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+    accepted = expect(firstTape, secondTape, thirdTape, state, 12)
+    Return New record SyntaxSpan(arity, Field named last of closing)
+End function
+
+Function capabilityName(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>) returns SyntaxSpan
+    index = state[0]
+    kind = tokenKind(firstTape, secondTape, thirdTape, index)
+    span = tokenSpan(firstTape, secondTape, thirdTape, index)
+    If kind <= 0 or kind == 2 or kind == 53 then Return failAt(state, 6, span) End if
+    Set state[0] to index + 1
+    Return span
+End function
+
+Function readBytesExpression(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    opening = consume(firstTape, secondTape, thirdTape, state)
+    If not expect(firstTape, secondTape, thirdTape, state, 70) or not expect(firstTape, secondTape, thirdTape, state, 71) then Return opening End if
+    key = capabilityName(firstTape, secondTape, thirdTape, state)
+    If not expect(firstTape, secondTape, thirdTape, state, 72) or not expect(firstTape, secondTape, thirdTape, state, 73) then Return opening End if
+    position = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + 1)
+    If not expect(firstTape, secondTape, thirdTape, state, 74) or not expect(firstTape, secondTape, thirdTape, state, 39) then Return opening End if
+    lengthExpr = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + 1)
+    If not expect(firstTape, secondTape, thirdTape, state, 33) then Return opening End if
+    ending = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+    If not expect(firstTape, secondTape, thirdTape, state, 75) then Return opening End if
+    Return withPayload(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 53, 0, through(opening, ending), key)
+End function
+
+Function subscript(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, name: SyntaxSpan, writing: Bool, depth: Int) returns SyntaxSpan
+    If not expect(firstTape, secondTape, thirdTape, state, 51) then Return name End if
+    array = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, if writing then 34 else 3, name)
+    indexExpr = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + 1)
+    closing = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+    If not expect(firstTape, secondTape, thirdTape, state, 52) then Return name End if
+    indexing = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, if writing then 35 else 33, indexExpr)
+    Return through(name, closing)
+End function
+
+Function arrayLiteral(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    opening = consume(firstTape, secondTape, thirdTape, state)
+    offset = 12 + 18 * state[1]
+    started = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 62, opening)
+    count = 0
+    While state[2] == 0 do
+        element = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + 1)
+        stored = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 63, 0, element, absentSpan(), count)
+        Increase count by 1
+        If state[2] != 0 or currentKind(firstTape, secondTape, thirdTape, state) != 37 then Exit loop End if
+        Set state[0] to state[0] + 1
+    End while
+    closing = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+    If not expect(firstTape, secondTape, thirdTape, state, 52) then Return opening End if
+    patched = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 10, count)
+    Assert patched
+    Return emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 64, through(opening, closing))
+End function
+
+Function parseAtom(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    index = state[0]
+    kind = tokenKind(firstTape, secondTape, thirdTape, index)
+    span = tokenSpan(firstTape, secondTape, thirdTape, index)
+    If kind == 2 then
+        Set state[0] to index + 1
+        Return emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 1, span)
+    End if
+    If kind == 21 or kind == 22 then
+        Set state[0] to index + 1
+        Return emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 2, 0, span, absentSpan(), if kind == 21 then 1 else 0)
+    End if
+    If kind == 11 then
+        Set state[0] to index + 1
+        inner = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + 1)
+        closing = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+        closed = expect(firstTape, secondTape, thirdTape, state, 12)
+        Return through(span, closing)
+    End if
+    If kind == 53 and sourcePages::get(firstTape, secondTape, thirdTape, 4) == 4 then
+        Set state[0] to index + 1
+        Return emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 68, span)
+    End if
+    If kind == 51 and sourcePages::get(firstTape, secondTape, thirdTape, 4) == 4 then
+        Return arrayLiteral(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+    End if
+    If kind == 69 and tokenKind(firstTape, secondTape, thirdTape, index + 1) == 70 then Return readBytesExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth) End if
+    If kind == 64 and tokenKind(firstTape, secondTape, thirdTape, index + 1) == 65 then
+        Set state[0] to index + 2
+        name = nameAt(firstTape, secondTape, thirdTape, state, false)
+        args = arguments(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+        emitted = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 39, 0, name, absentSpan(), Field named first of args)
+        Return New record SyntaxSpan(Field named first of span, Field named last of args)
+    End if
+    If kind == 66 and tokenKind(firstTape, secondTape, thirdTape, index + 1) == 67 then
+        Set state[0] to index + 2
+        member = nameAt(firstTape, secondTape, thirdTape, state, false)
+        If not expect(firstTape, secondTape, thirdTape, state, 68) then Return span End if
+        receiver = nameAt(firstTape, secondTape, thirdTape, state, false)
+        emitted = withPayload(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 40, 0, member, receiver)
+        Return through(span, receiver)
+    End if
+    If identifierKind(kind) then
+        Set state[0] to index + 1
+        following = currentKind(firstTape, secondTape, thirdTape, state)
+        If following == 51 then Return subscript(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, span, false, depth) End if
+        If following != 11 then Return emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 3, span) End if
+        args = arguments(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+        emitted = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 20, 0, span, absentSpan(), Field named first of args)
+        Return New record SyntaxSpan(Field named first of span, Field named last of args)
+    End if
+    If kind == 40 then Return failAt(state, 108, span) End if
+    If kind == 41 then Return failAt(state, 12, span) End if
+    Return failAt(state, 4, span)
+End function
+
+Function parseUnary(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    first = state[0]
+    prefixEnd = first
+    value = tokenSpan(firstTape, secondTape, thirdTape, first)
+    signed = false
+    While currentKind(firstTape, secondTape, thirdTape, state) == 9 do
+        Set prefixEnd to state[0]
+        sign = consume(firstTape, secondTape, thirdTape, state)
+        next = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+        If currentKind(firstTape, secondTape, thirdTape, state) == 2 and Field named last of sign == Field named first of next then
+            Set state[0] to state[0] + 1
+            Set value to emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 1, through(sign, next))
+            Set signed to true
+            Exit loop
+        End if
+        If depth + prefixEnd - first >= 47 then Return failAt(state, 108, sign) End if
+    End while
+    If not signed then
+        Set prefixEnd to state[0]
+        Set value to parseAtom(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + prefixEnd - first)
+    End if
+    While prefixEnd > first and state[2] == 0 do
+        Decrease prefixEnd by 1
+        sign = tokenSpan(firstTape, secondTape, thirdTape, prefixEnd)
+        unary = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 9, sign)
+        Set value to through(sign, value)
+    End while
+    Return value
+End function
+
+Function parseProduct(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    span = parseUnary(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+    While state[2] == 0 do
+        kind = currentKind(firstTape, secondTape, thirdTape, state)
+        If kind != 10 and kind != 19 and kind != 20 then Exit loop End if
+        operator = consume(firstTape, secondTape, thirdTape, state)
+        rhs = parseUnary(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+        op = if kind == 10 then 7 else if kind == 19 then 6 else 8
+        product = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, op, operator)
+        Set span to through(span, rhs)
+    End while
+    Return span
+End function
+
+Function parseSum(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    span = parseProduct(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+    While state[2] == 0 do
+        kind = currentKind(firstTape, secondTape, thirdTape, state)
+        If kind != 8 and kind != 9 then Exit loop End if
+        operator = consume(firstTape, secondTape, thirdTape, state)
+        rhs = parseProduct(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+        sum = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, if kind == 8 then 4 else 5, operator)
+        Set span to through(span, rhs)
+    End while
+    Return span
+End function
+
+Function parseComparison(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    span = parseSum(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+    If state[2] != 0 then Return span End if
+    kind = currentKind(firstTape, secondTape, thirdTape, state)
+    If kind < 13 or kind > 18 then Return span End if
+    operator = consume(firstTape, secondTape, thirdTape, state)
+    rhs = parseSum(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+    codes = [14, 12, 10, 13, 11, 15]
+    comparison = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, codes[kind - 13], operator)
+    Return through(span, rhs)
+End function
+
+Function parseNot(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    first = state[0]
+    While currentKind(firstTape, secondTape, thirdTape, state) == 23 do
+        cursor = state[0]
+        If depth + cursor - first >= 47 then Return failAt(state, 108, tokenSpan(firstTape, secondTape, thirdTape, cursor)) End if
+        Set state[0] to state[0] + 1
+    End while
+    prefixEnd = state[0]
+    span = parseComparison(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + prefixEnd - first)
+    While prefixEnd > first and state[2] == 0 do
+        Decrease prefixEnd by 1
+        operator = tokenSpan(firstTape, secondTape, thirdTape, prefixEnd)
+        inversion = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 16, operator)
+        Set span to through(operator, span)
+    End while
+    Return span
+End function
+
+Function parseAnd(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    span = parseNot(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+    While state[2] == 0 and currentKind(firstTape, secondTape, thirdTape, state) == 24 do
+        operator = consume(firstTape, secondTape, thirdTape, state)
+        branch = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 17, span)
+        If state[2] != 0 then Return span End if
+        rhs = parseNot(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+        alternative = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 18, operator)
+        fallback = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 2, operator)
+        joined = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 19, 0, rhs, operator, 0)
+        Set span to through(span, rhs)
+    End while
+    Return span
+End function
+
+Function parseOr(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    span = parseAnd(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+    While state[2] == 0 do
+        kind = currentKind(firstTape, secondTape, thirdTape, state)
+        If kind != 25 and kind != 42 then Exit loop End if
+        operator = consume(firstTape, secondTape, thirdTape, state)
+        branch = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 17, span)
+        fallback = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 2, 0, operator, absentSpan(), 1)
+        alternative = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 18, operator)
+        If state[2] != 0 then Return span End if
+        rhs = parseAnd(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+        joined = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 19, 0, rhs, operator, 0)
+        Set span to through(span, rhs)
+    End while
+    Return span
+End function
+
+Function parseExpression(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, depth: Int) returns SyntaxSpan
+    start = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+    If state[2] != 0 then Return start End if
+    If depth >= 12 then Return failAt(state, 108, start) End if
+    If currentKind(firstTape, secondTape, thirdTape, state) != 26 then Return parseOr(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth) End if
+    Set state[0] to state[0] + 1
+    guard = parseOr(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth)
+    If not expect(firstTape, secondTape, thirdTape, state, 27) then Return start End if
+    branchOffset = 12 + 18 * state[1]
+    branch = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 17, guard)
+    If state[2] != 0 then Return start End if
+    selected = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + 1)
+    delimiter = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+    If not expect(firstTape, secondTape, thirdTape, state, 28) then Return start End if
+    alternative = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 18, delimiter)
+    rejected = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, depth + 1)
+    If state[2] != 0 then Return start End if
+    whole = through(start, rejected)
+    relatedFirst = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, branchOffset + 6, Field named first of whole)
+    relatedLast = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, branchOffset + 8, Field named last of whole)
+    Assert relatedFirst and relatedLast
+    Return emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 19, whole)
+End function
+
+Function period(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>) returns Bool
+    If state[2] != 0 then Return false End if
+    If currentKind(firstTape, secondTape, thirdTape, state) == 7 then
+        Set state[0] to state[0] + 1
+        If currentKind(firstTape, secondTape, thirdTape, state) == 7 then
+            index = state[0]
+            failure = failAt(state, 10, tokenSpan(firstTape, secondTape, thirdTape, index))
+            Return false
+        End if
+    End if
+    Return true
+End function
+
+Function fieldUpdate(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>) returns Bool
+    Set state[0] to state[0] + 2
+    member = nameAt(firstTape, secondTape, thirdTape, state, false)
+    If not expect(firstTape, secondTape, thirdTape, state, 68) then Return false End if
+    receiver = nameAt(firstTape, secondTape, thirdTape, state, false)
+    If not expect(firstTape, secondTape, thirdTape, state, 39) then Return false End if
+    value = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 0)
+    offset = 12 + 18 * state[1]
+    written = withPayload(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 61, 0, value, receiver)
+    If state[2] != 0 then Return false End if
+    memberStart = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 14, Field named first of member)
+    memberEnd = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 16, Field named last of member)
+    Assert memberStart and memberEnd
+    Return period(firstTape, secondTape, thirdTape, state)
+End function
+
+Function binding(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, kind: Int) returns Bool
+    explicit = kind == 4
+    update = kind == 38
+    If explicit or update then Set state[0] to state[0] + 1 End if
+    If update and sourcePages::get(firstTape, secondTape, thirdTape, 4) == 4 and
+        currentKind(firstTape, secondTape, thirdTape, state) == 66 and tokenKind(firstTape, secondTape, thirdTape, state[0] + 1) == 67 then
+        Return fieldUpdate(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows)
+    End if
+    name = nameAt(firstTape, secondTape, thirdTape, state, explicit or update)
+    If state[2] != 0 then Return false End if
+    delimiter = currentKind(firstTape, secondTape, thirdTape, state)
+    If update and delimiter == 51 then
+        target = subscript(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, name, true, 0)
+        If not expect(firstTape, secondTape, thirdTape, state, 39) then Return false End if
+        value = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 0)
+        written = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 36, value)
+        Return period(firstTape, secondTape, thirdTape, state)
+    End if
+    If update then
+        If not expect(firstTape, secondTape, thirdTape, state, 39) then Return false End if
+    else
+        If delimiter == 3 or (explicit and delimiter == 5) then
+            Set state[0] to state[0] + 1
+        else
+            index = state[0]
+            span = tokenSpan(firstTape, secondTape, thirdTape, index)
+            code = if delimiter == 40 then 108 else if not explicit and delimiter != 13 then 2 else 6
+            If code == 2 then
+                failure = failAt(state, code, name)
+                Return false
+            End if
+            failure = failAt(state, code, span)
+            Return false
+        End if
+    End if
+    value = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 0)
+    emitted = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, if update then 22 else 21, name)
+    Return period(firstTape, secondTape, thirdTape, state)
+End function
+
+Function pushBlock(state: borrow mutable Array<Int>, kind: Int, opener: Int, span: SyntaxSpan) returns Bool
+    depth = state[5]
+    If depth == 48 then
+        failure = failAt(state, 108, span)
+        Return false
+    End if
+    Set state[6 + 2 * depth] to kind
+    Set state[7 + 2 * depth] to opener
+    Set state[5] to depth + 1
+    Return true
+End function
+
+Function openBlock(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, kind: Int) returns Bool
+    opening = consume(firstTape, secondTape, thirdTape, state)
+    ordinal = state[1]
+    If kind == 60 then
+        If not expect(firstTape, secondTape, thirdTape, state, 61) then Return false End if
+        binder = nameAt(firstTape, secondTape, thirdTape, state, true)
+        If not expect(firstTape, secondTape, thirdTape, state, 62) then Return false End if
+        source = nameAt(firstTape, secondTape, thirdTape, state, false)
+        If not expect(firstTape, secondTape, thirdTape, state, 56) then Return false End if
+        produced = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 3, source)
+        ordinalEach = state[1]
+        stored = pushBlock(state, kind, ordinalEach, opening)
+        started = withPayload(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 49, 0, source, binder)
+        Return stored and state[2] == 0
+    End if
+    If kind == 55 then guardHead = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 44, opening) End if
+    value = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 0)
+    If not expect(firstTape, secondTape, thirdTape, state, if kind == 54 then 27 else 56) then Return false End if
+    stored = pushBlock(state, kind, ordinal, opening)
+    started = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, if kind == 54 then 41 else if kind == 55 then 45 else 47, value)
+    Return stored and state[2] == 0
+End function
+
+Function closeBlock(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>) returns Bool
+    opening = consume(firstTape, secondTape, thirdTape, state)
+    If state[5] == 0 then
+        failure = failAt(state, 6, opening)
+        Return false
+    End if
+    level = state[5] - 1
+    block = state[6 + 2 * level]
+    last = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+    needed = if block == 55 then 57 else if block == 58 then 59 else if block == 60 then 63 else 26
+    If not expect(firstTape, secondTape, thirdTape, state, needed) then Return false End if
+    Set state[5] to level
+    span = through(opening, last)
+    If block == 54 then alternate = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 42, span) End if
+    closed = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, if block == 55 then 46 else if block == 58 then 48 else if block == 60 then 50 else 43, span)
+    Return period(firstTape, secondTape, thirdTape, state)
+End function
+
+Function loopTransfer(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, kind: Int) returns Bool
+    start = consume(firstTape, secondTape, thirdTape, state)
+    ending = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+    If not expect(firstTape, secondTape, thirdTape, state, 82) then Return false End if
+    span = through(start, ending)
+    level = state[5]
+    While level > 0 do
+        Decrease level by 1
+        block = state[6 + 2 * level]
+        If block == 55 or block == 58 or block == 60 then
+            loopOpener = state[7 + 2 * level]
+            moved = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, if kind == 80 then 51 else 52, 0, span, absentSpan(), loopOpener)
+            Return period(firstTape, secondTape, thirdTape, state)
+        End if
+    End while
+    failure = failAt(state, 11, span)
+    Return false
+End function
+
+Function displayOperands(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>) returns Bool
+    While state[2] == 0 do
+        firstToken = state[0]
+        ordinal = state[1]
+        operand = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 0)
+        If state[2] != 0 then Return false End if
+        literal = tokenKind(firstTape, secondTape, thirdTape, firstToken) == 53 and state[0] == firstToken + 1
+        more = currentKind(firstTape, secondTape, thirdTape, state) == 37
+        If literal then Set state[1] to ordinal End if
+        op = if literal then if more then 65 else 55 else if more then 66 else 67
+        displayed = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, op, operand)
+        If not more then Return period(firstTape, secondTape, thirdTape, state) End if
+        Set state[0] to state[0] + 1
+    End while
+    Return false
+End function
+
+Function simpleStatement(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, kind: Int) returns Bool
+    start = consume(firstTape, secondTape, thirdTape, state)
+    If kind == 78 or kind == 84 then
+        slot = nameAt(firstTape, secondTape, thirdTape, state, true)
+        If not expect(firstTape, secondTape, thirdTape, state, 79) then Return false End if
+        read = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 3, slot)
+        value = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 0)
+        computed = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, if kind == 78 then 4 else 5, start)
+        updated = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 22, slot)
+    else
+        If kind == 83 then
+            If sourcePages::get(firstTape, secondTape, thirdTape, 4) == 4 then
+                Return displayOperands(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows)
+            End if
+            text = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+            If not expect(firstTape, secondTape, thirdTape, state, 53) then Return false End if
+            displayed = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 55, text)
+        else
+            If not expect(firstTape, secondTape, thirdTape, state, 70) or not expect(firstTape, secondTape, thirdTape, state, 71) then Return false End if
+            source = nameAt(firstTape, secondTape, thirdTape, state, false)
+            If not expect(firstTape, secondTape, thirdTape, state, 39) then Return false End if
+            destination = capabilityName(firstTape, secondTape, thirdTape, state)
+            If not expect(firstTape, secondTape, thirdTape, state, 33) then Return false End if
+            ending = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+            If not expect(firstTape, secondTape, thirdTape, state, 77) then Return false End if
+            prepared = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 3, source)
+            written = withPayload(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 54, 0, through(start, ending), destination)
+        End if
+    End if
+    Return period(firstTape, secondTape, thirdTape, state)
+End function
+
+Function body(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>, withinFunction: Bool) returns Bool
+    While state[2] == 0 do
+        index = state[0]
+        kind = tokenKind(firstTape, secondTape, thirdTape, index)
+        span = tokenSpan(firstTape, secondTape, thirdTape, index)
+        If identifierKind(kind) and tokenKind(firstTape, secondTape, thirdTape, index + 1) == 3 then
+            direct = binding(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, kind)
+            Continue loop
+        End if
+        If kind == 40 or kind == 0 or kind == 29 or kind == 43 or kind == 47 then
+            code = if kind == 40 then 108 else if kind == 0 and state[5] == 0 then 11 else 6
+            failure = failAt(state, code, span)
+            Return false
+        End if
+        If reservedKind(kind, span) and tokenKind(firstTape, secondTape, thirdTape, index + 1) == 3 then
+            failure = failAt(state, 13, span)
+            Return false
+        End if
+        If kind == 54 or kind == 55 or kind == 58 or kind == 60 then
+            opened = openBlock(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, kind)
+            Continue loop
+        End if
+        If kind == 28 then
+            If state[5] == 0 or state[6 + 2 * (state[5] - 1)] != 54 then
+                failure = failAt(state, 6, span)
+                Return false
+            End if
+            Set state[6 + 2 * (state[5] - 1)] to 28
+            consumed = consume(firstTape, secondTape, thirdTape, state)
+            alternate = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 42, span)
+            Continue loop
+        End if
+        If kind == 33 then
+            closed = closeBlock(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows)
+            Continue loop
+        End if
+        If kind == 80 or kind == 81 then
+            moved = loopTransfer(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, kind)
+            Continue loop
+        End if
+        If kind == 78 or kind == 76 or kind == 83 or (kind == 84 and tokenKind(firstTape, secondTape, thirdTape, index + 2) == 79) then
+            accepted = simpleStatement(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, kind)
+            Continue loop
+        End if
+        If kind == 6 or kind == 31 then
+            If withinFunction != (kind == 31) or (kind == 6 and state[5] != 0) then
+                failure = failAt(state, 11, span)
+                Return false
+            End if
+            Set state[0] to state[0] + 1
+            value = parseExpression(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 0)
+            emitted = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, if withinFunction then 23 else 24, value)
+            If not period(firstTape, secondTape, thirdTape, state) then Return false End if
+            If state[5] > 0 then Continue loop End if
+            If withinFunction then
+                opening = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+                If not expect(firstTape, secondTape, thirdTape, state, 33) then Return false End if
+                closing = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+                If not expect(firstTape, secondTape, thirdTape, state, 30) then Return false End if
+                ended = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 27, through(opening, closing))
+                Return period(firstTape, secondTape, thirdTape, state)
+            End if
+            next = state[0]
+            trailing = tokenKind(firstTape, secondTape, thirdTape, next)
+            If trailing == 0 then Return true End if
+            code = if trailing == 40 then 108 else if trailing == 4 or trailing == 6 or trailing == 38 or tokenKind(firstTape, secondTape, thirdTape, next + 1) == 3 then 11 else 6
+            failure = failAt(state, code, tokenSpan(firstTape, secondTape, thirdTape, next))
+            Return false
+        End if
+        parsedBinding = binding(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, kind)
+    End while
+    Return false
+End function
+
+Function scalarType(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>) returns Int
+    index = state[0]
+    kind = tokenKind(firstTape, secondTape, thirdTape, index)
+    If kind != 34 and kind != 35 then
+        failure = failAt(state, if kind == 40 then 108 else 6, tokenSpan(firstTape, secondTape, thirdTape, index))
+        Return 0
+    End if
+    Set state[0] to index + 1
+    Return kind - 33
+End function
+
+Function parameterType(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>) returns Int
+    If currentKind(firstTape, secondTape, thirdTape, state) != 48 then Return scalarType(firstTape, secondTape, thirdTape, state) End if
+    Set state[0] to state[0] + 1
+    exclusive = currentKind(firstTape, secondTape, thirdTape, state) == 49
+    If exclusive then Set state[0] to state[0] + 1 End if
+    If not expect(firstTape, secondTape, thirdTape, state, 50) or not expect(firstTape, secondTape, thirdTape, state, 15)
+        or not expect(firstTape, secondTape, thirdTape, state, 34) or not expect(firstTape, secondTape, thirdTape, state, 14) then Return 0 End if
+    Return if exclusive then 6 else 5
+End function
+
+Function declaration(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>) returns Bool
+    nominalSignatures = sourcePages::get(firstTape, secondTape, thirdTape, 4) == 4
+    Set state[0] to state[0] + 1
+    name = nameAt(firstTape, secondTape, thirdTape, state, false)
+    If not expect(firstTape, secondTape, thirdTape, state, 11) then Return false End if
+    offset = 12 + 18 * state[1]
+    declared = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 25, name)
+    count = 0
+    If state[2] == 0 and currentKind(firstTape, secondTape, thirdTape, state) != 12 then
+        While state[2] == 0 do
+            parameter = nameAt(firstTape, secondTape, thirdTape, state, false)
+            If count == 64 then
+                failure = failAt(state, 108, parameter)
+                Return false
+            End if
+            If not expect(firstTape, secondTape, thirdTape, state, 36) then Return false End if
+            typeKind = currentKind(firstTape, secondTape, thirdTape, state)
+            If nominalSignatures and typeKind == 50 then
+                typeSpan = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+                failure = failAt(state, 108, typeSpan)
+                Return false
+            End if
+            If nominalSignatures and identifierKind(typeKind) and typeKind != 34 and typeKind != 35 and typeKind != 48 then
+                nominal = nameAt(firstTape, secondTape, thirdTape, state, false)
+                emitted = withPayload(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 26, 4, parameter, nominal)
+            else
+                ty = parameterType(firstTape, secondTape, thirdTape, state)
+                emitted = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 26, ty, parameter, absentSpan(), 0)
+            End if
+            Increase count by 1
+            If state[2] != 0 or currentKind(firstTape, secondTape, thirdTape, state) != 37 then Exit loop End if
+            Set state[0] to state[0] + 1
+        End while
+    End if
+    If not expect(firstTape, secondTape, thirdTape, state, 12) or not expect(firstTape, secondTape, thirdTape, state, 32) then Return false End if
+    result = currentKind(firstTape, secondTape, thirdTape, state)
+    If nominalSignatures and result == 48 then
+        typeSpan = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+        failure = failAt(state, 6, typeSpan)
+        Return false
+    End if
+    If nominalSignatures and result == 50 then
+        Set state[0] to state[0] + 1
+        If not expect(firstTape, secondTape, thirdTape, state, 15) then Return false End if
+        If currentKind(firstTape, secondTape, thirdTape, state) == 35 then
+            unsupported = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+            failure = failAt(state, 108, unsupported)
+            Return false
+        End if
+        If not expect(firstTape, secondTape, thirdTape, state, 34) or not expect(firstTape, secondTape, thirdTape, state, 14) then Return false End if
+        stored = codePages::packedSet(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 1, 3)
+        Assert stored
+    else
+        If result == 34 or result == 35 then
+            resultType = scalarType(firstTape, secondTape, thirdTape, state)
+            stored = codePages::packedSet(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 1, resultType)
+            Assert stored
+        else
+            nominal = nameAt(firstTape, secondTape, thirdTape, state, false)
+            If state[2] != 0 then Return false End if
+            storedType = codePages::packedSet(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 1, 4)
+            storedStart = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 10, Field named first of nominal)
+            storedEnd = codePages::packedWriteU16(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, offset + 12, Field named last of nominal)
+            Assert storedType and storedStart and storedEnd
+        End if
+    End if
+    Return body(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, true)
+End function
+
+Function capability(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>) returns Bool
+    marker = consume(firstTape, secondTape, thirdTape, state)
+    mode = currentKind(firstTape, secondTape, thirdTape, state)
+    If mode != 44 and mode != 45 then
+        misplaced = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+        failure = failAt(state, 6, misplaced)
+        Return false
+    End if
+    Set state[0] to state[0] + 1
+    If not expect(firstTape, secondTape, thirdTape, state, 46) then Return false End if
+    name = capabilityName(firstTape, secondTape, thirdTape, state)
+    declared = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, mode - 16, name)
+    Return period(firstTape, secondTape, thirdTape, state)
+End function
+
+Function recordDeclaration(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>,
+    firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>) returns Bool
+    keyword = consume(firstTape, secondTape, thirdTape, state)
+    kind = currentKind(firstTape, secondTape, thirdTape, state)
+    If sourcePages::get(firstTape, secondTape, thirdTape, 4) == 4 and
+        (kind == 34 or kind == 35 or kind == 48 or kind == 50 or kind == 85) then
+        nameSpan = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+        failure = failAt(state, 6, nameSpan)
+        Return false
+    End if
+    name = nameAt(firstTape, secondTape, thirdTape, state, false)
+    If not expect(firstTape, secondTape, thirdTape, state, 11) then Return false End if
+    declared = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 30, name)
+    fields = 0
+    While state[2] == 0 do
+        member = nameAt(firstTape, secondTape, thirdTape, state, false)
+        If fields >= 8 then
+            failure = failAt(state, 108, member)
+            Return false
+        End if
+        If not expect(firstTape, secondTape, thirdTape, state, 36) then Return false End if
+        ty = scalarType(firstTape, secondTape, thirdTape, state)
+        emitted = emitRow(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 31, ty, member, absentSpan(), 0)
+        Increase fields by 1
+        If currentKind(firstTape, secondTape, thirdTape, state) != 37 then Exit loop End if
+        Set state[0] to state[0] + 1
+    End while
+    ending = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+    If not expect(firstTape, secondTape, thirdTape, state, 12) then Return false End if
+    closed = emit(state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 32, ending)
+    Return period(firstTape, secondTape, thirdTape, state)
+End function
+
+Function parseUnit(firstTape: borrow Array<Int>, secondTape: borrow Array<Int>, thirdTape: borrow Array<Int>, state: borrow mutable Array<Int>, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>) returns Bool
+    version = sourcePages::get(firstTape, secondTape, thirdTape, 4)
+    While state[2] == 0 and currentKind(firstTape, secondTape, thirdTape, state) == 43 and
+        tokenKind(firstTape, secondTape, thirdTape, state[0] + 1) != 3 do
+        claimed = capability(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows)
+    End while
+    While state[2] == 0 and currentKind(firstTape, secondTape, thirdTape, state) == 47 do
+        If version == 4 and tokenKind(firstTape, secondTape, thirdTape, state[0] + 1) == 3 then Exit loop End if
+        declaredRecord = recordDeclaration(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows)
+        If version != 4 then
+            If state[2] == 0 and version == 3 and currentKind(firstTape, secondTape, thirdTape, state) == 47 and
+                tokenKind(firstTape, secondTape, thirdTape, state[0] + 1) != 3 then
+                span = tokenSpan(firstTape, secondTape, thirdTape, state[0])
+                unsupported = failAt(state, 108, span)
+                Return false
+            End if
+            Exit loop
+        End if
+    End while
+    While state[2] == 0 and currentKind(firstTape, secondTape, thirdTape, state) == 29 do
+        declared = declaration(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows)
+    End while
+    Return body(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, false)
+End function
+
+Function publishParsed(version: Int, lengthSource: Int, count: Int, firstRows: borrow mutable Array<Int>, secondRows: borrow mutable Array<Int>, thirdRows: borrow mutable Array<Int>,
+    fourthRows: borrow mutable Array<Int>, fifthRows: borrow mutable Array<Int>, sixthRows: borrow mutable Array<Int>) returns Int
+    heading = [83, 89, 69, 80, version, 2, 0, 1, lengthSource % 256, lengthSource / 256, count % 256, count / 256]
+    Write bytes from heading to parsed End write
+    lengthRows = 18 * count
+    offset = 0
+    While offset < lengthRows do
+        take = if lengthRows - offset < 4096 then lengthRows - offset else 4096
+        chunk = newIntArray(take, 0)
+        local = 0
+        Repeat take do
+            Set chunk[local] to codePages::packedGet(firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows, 12 + offset + local)
+            Increase local by 1
+        End repeat
+        Write bytes from chunk to parsed End write
+        Increase offset by take
+    End while
+    footer = [68, 79, 78, 69]
+    Write bytes from footer to parsed End write
+    Return 0
+End function
+
+firstTape = newIntArray(4096, 0)
+secondTape = newIntArray(4096, 0)
+thirdTape = newIntArray(4096, 0)
+state = newIntArray(103, 0)
+If captureTape(firstTape, secondTape, thirdTape) and validTape(firstTape, secondTape, thirdTape) then
+    firstRows = newIntArray(4096, 0)
+    secondRows = newIntArray(4096, 0)
+    thirdRows = newIntArray(4096, 0)
+    version = sourcePages::get(firstTape, secondTape, thirdTape, 4)
+    Set state[102] to codePages::rowCapacity(version)
+    extraCells = codePages::secondBankCells(version)
+    fourthRows = newIntArray(extraCells, 0)
+    fifthRows = newIntArray(extraCells, 0)
+    sixthRows = newIntArray(extraCells, 0)
+    accepted = parseUnit(firstTape, secondTape, thirdTape, state, firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows)
+    If accepted then
+        lengthSource = sourcePages::readU16(firstTape, secondTape, thirdTape, 8)
+        emitted = publishParsed(version, lengthSource, state[1], firstRows, secondRows, thirdRows, fourthRows, fifthRows, sixthRows)
+    End if
+else
+    Set state[2] to 109
+End if
+
+code = state[2]
+If code != 0 then
+    first = state[3]
+    last = state[4]
+    If code >= 100 then
+        Display "ERROR B", code, " ", first, " ", last, " 65535 65535"
+    else
+        If code < 10 then
+            Display "ERROR G00", code, " ", first, " ", last, " 65535 65535"
+        else
+            Display "ERROR G0", code, " ", first, " ", last, " 65535 65535"
+        End if
+    End if
+End if
+Yield if code == 0 then 0 else 1

@@ -1,0 +1,297 @@
+Require input file resolved
+Require output file ir
+
+Record Frame(width: Int, sourceSize: Int, count: Int)
+Record Walk(nextId: Int, depth: Int, bindingCount: Int, clauseEnd: Int)
+
+Function readU16(bytes: borrow Array<Int>, offset: Int) returns Int
+    Return bytes[offset] + 256 * bytes[offset + 1]
+End function
+
+Function readFrame(header: borrow Array<Int>) returns Frame
+    invalid = New record Frame(0, 0, 0)
+    If length(header) != 12 then Return invalid End if
+    If header[0] != 83 or header[1] != 89 or header[2] != 76 or header[3] != 82 then Return invalid End if
+    If header[4] != 1 or header[5] != 0 or header[7] != 1 then Return invalid End if
+    width = header[6]
+    sourceSize = readU16(header, 8)
+    count = readU16(header, 10)
+    If width != 32 and width != 64 then Return invalid End if
+    If sourceSize < 1 or sourceSize > 2048 or count < 2 or count > 512 then Return invalid End if
+    Return New record Frame(width, sourceSize, count)
+End function
+
+Function isDigit(byte: Int) returns Bool
+    Return byte >= 48 and byte <= 57
+End function
+
+Function isWordStart(byte: Int) returns Bool
+    Return (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122) or byte == 95
+End function
+
+Function isWordPart(byte: Int) returns Bool
+    Return isWordStart(byte) or isDigit(byte)
+End function
+
+Function wordBoundaries(source: borrow Array<Int>, first: Int, last: Int) returns Bool
+    If first > 0 and isWordPart(source[first - 1]) then Return false End if
+    Return last == length(source) or not isWordPart(source[last])
+End function
+
+Function isPlus(source: borrow Array<Int>, first: Int) returns Bool
+    Return source[first] == 112 and source[first + 1] == 108 and source[first + 2] == 117 and source[first + 3] == 115
+End function
+
+Function isReserved(source: borrow Array<Int>, first: Int, size: Int) returns Bool
+    If size == 2 then
+        Return (source[first] == 98 and source[first + 1] == 101)
+            or (source[first] == 105 and (source[first + 1] == 102 or source[first + 1] == 116))
+    End if
+    If size == 3 then
+        Return source[first] == 76 and source[first + 1] == 101 and source[first + 2] == 116
+    End if
+    If size == 4 then
+        Return isPlus(source, first)
+            or (source[first] == 116 and source[first + 1] == 104 and source[first + 2] == 101 and source[first + 3] == 110)
+            or (source[first] == 101 and source[first + 1] == 108 and source[first + 2] == 115 and source[first + 3] == 101)
+            or (source[first] == 116 and source[first + 1] == 114 and source[first + 2] == 117 and source[first + 3] == 101)
+    End if
+    If size == 5 then
+        Return (source[first] == 89 and source[first + 1] == 105 and source[first + 2] == 101 and source[first + 3] == 108 and source[first + 4] == 100)
+            or (source[first] == 102 and source[first + 1] == 97 and source[first + 2] == 108 and source[first + 3] == 115 and source[first + 4] == 101)
+    End if
+    Return size == 7 and source[first] == 101 and source[first + 1] == 120 and source[first + 2] == 99
+        and source[first + 3] == 101 and source[first + 4] == 101 and source[first + 5] == 100 and source[first + 6] == 115
+End function
+
+Function validName(source: borrow Array<Int>, first: Int, last: Int) returns Bool
+    If not isWordStart(source[first]) or not wordBoundaries(source, first, last) then Return false End if
+    index = first + 1
+    While index < last do
+        If not isWordPart(source[index]) then Return false End if
+        Increase index by 1
+    End while
+    Return not isReserved(source, first, last - first)
+End function
+
+Function sameName(source: borrow Array<Int>, first: Int, last: Int, priorFirst: Int, priorLast: Int) returns Bool
+    If last - first != priorLast - priorFirst then Return false End if
+    index = 0
+    While index < last - first do
+        If source[first + index] != source[priorFirst + index] then Return false End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Function validOperator(source: borrow Array<Int>, kind: Int, first: Int, last: Int) returns Bool
+    If kind == 4 then Return last == first + 1 and source[first] == 47 End if
+    If last == first + 1 then Return source[first] == 43 End if
+    Return last == first + 4 and isPlus(source, first) and wordBoundaries(source, first, last)
+End function
+
+Function validLiteral(source: borrow Array<Int>, first: Int, last: Int, width: Int, records: borrow Array<Int>, payload: Int) returns Bool
+    negative = source[first] == 45
+    digit = if negative then first + 1 else first
+    limit = if width == 32 then 10 else 19
+    If digit == last or last - digit > limit then Return false End if
+    If source[digit] == 48 and digit + 1 != last then Return false End if
+    If not negative and first > 0 then
+        If isWordPart(source[first - 1]) or source[first - 1] == 45 then Return false End if
+    End if
+    If last < length(source) and isWordPart(source[last]) then Return false End if
+    If last + 1 < length(source) and source[last] == 46 and isDigit(source[last + 1]) then Return false End if
+
+    limbs = newIntArray(8, 0)
+    While digit < last do
+        If not isDigit(source[digit]) then Return false End if
+        amount = source[digit] - 48
+        carry = if negative then -amount else amount
+        limb = 0
+        While limb < 8 do
+            value = 10 * limbs[limb] + carry
+            byte = ((value % 256) + 256) % 256
+            Set limbs[limb] to byte
+            Set carry to (value - byte) / 256
+            Increase limb by 1
+        End while
+        Increase digit by 1
+    End while
+
+    targetLimbs = width / 8
+    sign = if limbs[targetLimbs - 1] >= 128 then 255 else 0
+    If (sign == 255) != (negative and source[first + 1] != 48) then Return false End if
+    limb = targetLimbs
+    While limb < 8 do
+        If limbs[limb] != sign then Return false End if
+        Increase limb by 1
+    End while
+    Set limb to 0
+    While limb < 8 do
+        If limbs[limb] != records[payload + limb] then Return false End if
+        Increase limb by 1
+    End while
+    Return true
+End function
+
+Function zeroLiteral(records: borrow Array<Int>, payload: Int) returns Bool
+    limb = 0
+    While limb < 8 do
+        If records[payload + limb] != 0 then Return false End if
+        Increase limb by 1
+    End while
+    Return true
+End function
+
+Function lowerChunk(frame: Frame, walk: Walk, source: borrow Array<Int>, records: borrow Array<Int>,
+    stack: borrow mutable Array<Int>, declarations: borrow mutable Array<Int>, output: borrow mutable Array<Int>) returns Walk
+    invalid = New record Walk(0, 0, 0, 0)
+    id = Field named nextId of walk
+    depth = Field named depth of walk
+    bindingCount = Field named bindingCount of walk
+    clauseEnd = Field named clauseEnd of walk
+    count = Field named count of frame
+    width = Field named width of frame
+    wire = 0
+    target = 0
+    While wire < length(records) do
+        kind = records[wire]
+        first = readU16(records, wire + 2)
+        last = readU16(records, wire + 4)
+        binding = readU16(records, wire + 10)
+        If records[wire + 1] != 1 or kind < 1 or kind > 6 then Return invalid End if
+        If first < clauseEnd or first >= last or last > length(source) then Return invalid End if
+        If (kind == 6) != (id == count) then Return invalid End if
+        If kind != 2 and kind != 5 and binding != 65535 then Return invalid End if
+        If kind != 1 and not zeroLiteral(records, wire + 12) then Return invalid End if
+        left = 0
+        right = 0
+
+        If kind <= 2 then
+            If kind == 1 then
+                If not validLiteral(source, first, last, width, records, wire + 12) then Return invalid End if
+            else
+                If binding >= bindingCount or not validName(source, first, last) then Return invalid End if
+                If not sameName(source, first, last, declarations[2 * binding], declarations[2 * binding + 1]) then Return invalid End if
+            End if
+            slot = 3 * depth
+            Set stack[slot] to id
+            Set stack[slot + 1] to first
+            Set stack[slot + 2] to last
+            Increase depth by 1
+        else
+            If kind <= 4 then
+                If depth < 2 or not validOperator(source, kind, first, last) then Return invalid End if
+                leftSlot = 3 * (depth - 2)
+                rightSlot = leftSlot + 3
+                If stack[leftSlot + 2] > first or last > stack[rightSlot + 1] then Return invalid End if
+                Set left to stack[leftSlot]
+                Set right to stack[rightSlot]
+                Set stack[leftSlot] to id
+                Set stack[leftSlot + 2] to stack[rightSlot + 2]
+                Decrease depth by 1
+            else
+                If depth != 1 then Return invalid End if
+                Set left to stack[0]
+                If kind == 5 then
+                    If binding != bindingCount or bindingCount >= 169 or last > stack[1] then Return invalid End if
+                    If not validName(source, first, last) then Return invalid End if
+                    prior = 0
+                    While prior < bindingCount do
+                        If sameName(source, first, last, declarations[2 * prior], declarations[2 * prior + 1]) then Return invalid End if
+                        Increase prior by 1
+                    End while
+                    Set declarations[2 * binding] to first
+                    Set declarations[2 * binding + 1] to last
+                    Increase bindingCount by 1
+                    Set clauseEnd to stack[2]
+                else
+                    If first > stack[1] or last < stack[2] then Return invalid End if
+                    If first < stack[1] and source[first] != 40 then Return invalid End if
+                    If last > stack[2] and source[last - 1] != 41 then Return invalid End if
+                End if
+                Set depth to 0
+            End if
+        End if
+        If left != readU16(records, wire + 6) or right != readU16(records, wire + 8) then Return invalid End if
+
+        Set output[target] to kind
+        Set output[target + 1] to if kind <= 4 then 1 else 0
+        Set output[target + 2] to records[wire + 2]
+        Set output[target + 3] to records[wire + 3]
+        Set output[target + 4] to records[wire + 4]
+        Set output[target + 5] to records[wire + 5]
+        Set output[target + 6] to left % 256
+        Set output[target + 7] to left / 256
+        Set output[target + 8] to right % 256
+        Set output[target + 9] to right / 256
+        If kind == 1 then
+            limb = 0
+            While limb < 8 do
+                Set output[target + 10 + limb] to records[wire + 12 + limb]
+                Increase limb by 1
+            End while
+        End if
+        If kind == 2 or kind == 5 then
+            Set output[target + 10] to binding % 256
+            Set output[target + 11] to binding / 256
+        End if
+        Increase wire by 20
+        Increase target by 18
+        Increase id by 1
+    End while
+    Return New record Walk(id, depth, bindingCount, clauseEnd)
+End function
+
+Function lowerResolved() returns Bool
+    header = Read bytes from resolved at offset 0 up to 12 End read
+    frame = readFrame(header)
+    width = Field named width of frame
+    If width == 0 then Return false End if
+    sourceSize = Field named sourceSize of frame
+    count = Field named count of frame
+    source = Read bytes from resolved at offset 12 up to sourceSize End read
+    If length(source) != sourceSize then Return false End if
+
+    firstCount = if count > 192 then 192 else count
+    remaining = count - firstCount
+    secondCount = if remaining > 192 then 192 else remaining
+    thirdCount = remaining - secondCount
+    firstOffset = 12 + sourceSize
+    secondOffset = firstOffset + 20 * firstCount
+    thirdOffset = secondOffset + 20 * secondCount
+    markerOffset = thirdOffset + 20 * thirdCount
+    marker = Read bytes from resolved at offset markerOffset up to 5 End read
+    If length(marker) != 4 then Return false End if
+    If marker[0] != 68 or marker[1] != 79 or marker[2] != 78 or marker[3] != 69 then Return false End if
+
+    firstPart = Read bytes from resolved at offset firstOffset up to 20 * firstCount End read
+    secondPart = Read bytes from resolved at offset secondOffset up to 20 * secondCount End read
+    thirdPart = Read bytes from resolved at offset thirdOffset up to 20 * thirdCount End read
+    If length(firstPart) != 20 * firstCount or length(secondPart) != 20 * secondCount or length(thirdPart) != 20 * thirdCount then Return false End if
+
+    stack = newIntArray(3 * count, 0)
+    declarations = newIntArray(2 * 169, 0)
+    firstOutput = newIntArray(18 * firstCount, 0)
+    secondOutput = newIntArray(18 * secondCount, 0)
+    thirdOutput = newIntArray(18 * thirdCount, 0)
+    initial = New record Walk(1, 0, 0, 0)
+    firstWalk = lowerChunk(frame, initial, source, firstPart, stack, declarations, firstOutput)
+    If Field named nextId of firstWalk == 0 then Return false End if
+    secondWalk = lowerChunk(frame, firstWalk, source, secondPart, stack, declarations, secondOutput)
+    If Field named nextId of secondWalk == 0 then Return false End if
+    finished = lowerChunk(frame, secondWalk, source, thirdPart, stack, declarations, thirdOutput)
+    If Field named nextId of finished != count + 1 or Field named depth of finished != 0 then Return false End if
+
+    preamble = [83, 89, 76, 73, 1, 0, width, 1, sourceSize % 256, sourceSize / 256, count % 256, count / 256]
+    Write bytes from preamble to ir End write
+    Write bytes from firstOutput to ir End write
+    If secondCount > 0 then Write bytes from secondOutput to ir End write End if
+    If thirdCount > 0 then Write bytes from thirdOutput to ir End write End if
+    Write bytes from marker to ir End write
+    Return true
+End function
+
+success = lowerResolved()
+If not success then Display "ERROR B106 0 0 65535 65535" End if
+Yield if success then 0 else 1

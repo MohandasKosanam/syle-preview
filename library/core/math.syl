@@ -1,0 +1,41 @@
+Export Function abs(value: Int) returns Int
+    Return if value < 0 then -value else value
+End function
+
+Export Function min(first: Int, second: Int) returns Int
+    Return if first < second then first else second
+End function
+
+Export Function max(first: Int, second: Int) returns Int
+    Return if first > second then first else second
+End function
+
+Function signedGcd(first: Int, second: Int) returns Int
+    dividend = first
+    divisor = second
+    While divisor != 0 do
+        remainder = dividend % divisor
+        Set dividend to divisor
+        Set divisor to remainder
+    End while
+    Return dividend
+End function
+
+Export Function gcd(first: Int, second: Int) returns Int
+    Return abs(signedGcd(first, second))
+End function
+
+Export Function lcm(first: Int, second: Int) returns Int
+    result = 0
+    If first != 0 and second != 0 then
+        divisor = signedGcd(first, second)
+        Set result to abs((first / divisor) * second)
+    End if
+    Return result
+End function
+
+Export Function clamp(value: Int, firstBound: Int, secondBound: Int) returns Int
+    lower = min(firstBound, secondBound)
+    upper = max(firstBound, secondBound)
+    Return if value < lower then lower else if value > upper then upper else value
+End function

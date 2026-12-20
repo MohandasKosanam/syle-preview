@@ -1,0 +1,32 @@
+Import "record-rules.syl" as rules
+
+Define expression scalarCount version 1 "the scalar count of {word}"
+    using scalarLength(word)
+End expression
+Use expression scalarCount version 1
+
+Display "Record summary"
+Read title as Text
+response = Read line as Text End read
+needle = Match result response with
+    Ok text then text
+    Error code then rules::fallback(code)
+End match
+Read cutoff as Int
+Read includeDrafts as Bool
+
+Display "Scalars ", the scalar count of title
+Display "Palindrome ", whether title is a palindrome
+first = Find first occurrence of needle in title End find
+position = Match option first with Some offset then offset None then -1 End match
+Display "First match ", position
+
+lengths = [2, 5, 8, 13]
+selected = Collect of the current element for score at index in lengths
+    where the current element is at least cutoff and (includeDrafts or the current index < 3)
+End collect
+Compute Count elements for score in selected where score is greater than 0 End count End compute
+Display "Selected ", the result
+Compute Sum of score for score in selected End sum End compute
+Display "Score ", the result
+Yield the result

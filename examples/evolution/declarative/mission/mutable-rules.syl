@@ -1,0 +1,11 @@
+Export Function settle(costs: borrow mutable Array<Int>) returns Int
+    For each mutable cents in costs do
+        If cents is at most 0 then
+            Set cents to 0
+            Continue loop
+        End if
+        Compute the current element / 10 End compute
+        Decrease cents by the result
+    End for
+    Return Sum of cost for cost in costs End sum
+End function

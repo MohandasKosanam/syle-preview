@@ -1,0 +1,10 @@
+Export Function eligible(amount: Int, minimum: Int) returns Bool
+    Compute amount is at least minimum End compute.
+    Return the result
+End function.
+
+Export Function adjustment(amount: Int, position: Int) returns Int
+    Compute amount divided by 3 End compute.
+    Compute the result plus position End compute.
+    Return the result
+End function.

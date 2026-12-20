@@ -1,0 +1,7 @@
+Display "Enter a line, then a search term"
+Read message as Text
+Read pattern as Text
+position = Find first occurrence of pattern in message End find
+Display "First scalar index: ", Match option position with Some index then index None then -1 End match
+Display "Exact match: ", textEquals(message, pattern)
+Yield 0

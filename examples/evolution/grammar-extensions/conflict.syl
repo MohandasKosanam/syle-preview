@@ -1,0 +1,5 @@
+Define expression first version 1 "the duplicate of {value}" using length(value) End expression
+Define expression second version 1 "the duplicate of {input}" using byteLength(input) End expression
+Use expression first version 1
+Use expression second version 1
+Yield 0

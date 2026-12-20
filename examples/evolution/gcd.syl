@@ -1,0 +1,10 @@
+Function gcd(a: Int, b: Int) returns Int
+    While b != 0 do
+        temporary = a % b
+        Set a to b
+        Set b to temporary
+    End while
+    Return a
+End function
+
+Yield gcd(48, 18)

@@ -1,0 +1,9 @@
+Function inspect(value: borrow Text) returns Int
+    Display value
+    Return 0
+End function
+
+message = "Hello"
+status = inspect(message)
+Display message
+Yield status

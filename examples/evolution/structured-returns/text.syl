@@ -1,0 +1,17 @@
+Function identify(label: borrow Text, pattern: borrow Text) returns Result<Text>
+    index = Find first occurrence of pattern in label End find
+    possible = Match option index with Some offset then offset None then -1 End match
+    If possible >= 0 then
+        copy = reverseText(label)
+        Return Success of (copy)
+    End if
+    Return Failure of Text(7)
+End function
+
+label = "é😀z"
+pattern = "😀"
+absent = "x"
+Display Match result identify(label, pattern) with Ok value then value Error code then "missing" End match
+Display Match result identify(label, absent) with Ok value then value Error code then "missing" End match
+Display label
+Yield 0

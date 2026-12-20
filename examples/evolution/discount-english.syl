@@ -1,0 +1,5 @@
+Let price be 500
+Let quantity be 4
+Let total be price times quantity
+Set total to total minus 200
+Yield total

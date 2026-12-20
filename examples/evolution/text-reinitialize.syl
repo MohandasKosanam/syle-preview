@@ -1,0 +1,6 @@
+first = "Old"
+second = first
+Set first to "New"
+Display second
+Display first
+Yield 0

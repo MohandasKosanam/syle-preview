@@ -1,0 +1,596 @@
+Import "graph.syl" as graph
+Import "source-pages.syl" as pages
+Import "vocabulary.syl" as vocabulary
+
+Function word(bytes: borrow Array<Int>, at: Int) returns Int
+    Return bytes[at] + 256 * bytes[at + 1]
+End function
+
+Function same(left: borrow Array<Int>, right: borrow Array<Int>, size: Int) returns Bool
+    If length(left) != size or length(right) != size then Return false End if
+    index = 0
+    While index < size do
+        If left[index] != right[index] then Return false End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Export Function find(book: borrow Array<Int>, owner: Int, kind: Int, address: Int, size: Int) returns Int
+    If size < 1 or size > 4096 then Return -1 End if
+    wanted = graph::sourceBytes(address, size)
+    slot = 8
+    Repeat book[0] do
+        If book[slot] == kind and book[slot + 1] == owner and book[slot + 3] == size then
+            candidate = graph::sourceBytes(book[slot + 2], size)
+            If same(wanted, candidate, size) then Return slot End if
+        End if
+        Increase slot by 8
+    End repeat
+    Return -1
+End function
+
+Function intrinsicTarget(address: Int, size: Int) returns Int
+    If size < 5 or size > 12 then Return -1 End if
+    name = graph::sourceBytes(address, size)
+    spellings = [
+        10, 98, 121, 116, 101, 76, 101, 110, 103, 116, 104,
+        10, 116, 101, 120, 116, 69, 113, 117, 97, 108, 115,
+        5, 99, 108, 111, 110, 101,
+        6, 99, 111, 110, 99, 97, 116,
+        12, 115, 99, 97, 108, 97, 114, 76, 101, 110, 103, 116, 104,
+        11, 99, 111, 100, 101, 80, 111, 105, 110, 116, 65, 116,
+        11, 114, 101, 118, 101, 114, 115, 101, 84, 101, 120, 116,
+        11, 116, 101, 120, 116, 73, 110, 100, 101, 120, 79, 102,
+        12, 105, 115, 80, 97, 108, 105, 110, 100, 114, 111, 109, 101,
+        6, 108, 101, 110, 103, 116, 104,
+        11, 110, 101, 119, 73, 110, 116, 65, 114, 114, 97, 121,
+        12, 110, 101, 119, 66, 111, 111, 108, 65, 114, 114, 97, 121
+    ]
+    offset = 0
+    target = 4096
+    Repeat 12 do
+        width = spellings[offset]
+        Increase offset by 1
+        If length(name) == width then
+            index = 0
+            While index < width and name[index] == spellings[offset + index] do Increase index by 1 End while
+            If index == width then Return target End if
+        End if
+        Increase offset by width
+        Increase target by 1
+    End repeat
+    Return -1
+End function
+
+Export Function callTarget(book: borrow Array<Int>, owner: Int, sourceBase: Int,
+    first: Int, last: Int, aliasFirst: Int, aliasLast: Int) returns Int
+    target = owner
+    If aliasLast > 0 then
+        imported = find(book, owner, 71, sourceBase + aliasFirst, aliasLast - aliasFirst)
+        If imported < 0 then Return -2 End if
+        Set target to book[imported + 4]
+    End if
+    slot = find(book, target, 25, sourceBase + first, last - first)
+    If aliasLast > 0 then
+        If slot < 0 then Return -1 End if
+        If book[slot + 5] == 0 then Return -128 - slot End if
+        Return slot
+    End if
+    Return if slot >= 0 then slot else intrinsicTarget(sourceBase + first, last - first)
+End function
+
+Export Function privateSlot(target: Int) returns Int
+    Return if target < -128 then -128 - target else -1
+End function
+
+Export Function callableOp(target: Int) returns Int
+    Return if target < 4096 then 20 else if target <= 4104 then 95 else if target == 4105 then 38 else 37
+End function
+
+Export Function callableId(book: borrow Array<Int>, target: Int) returns Int
+    Return if target < 4096 then book[target + 4] else if target <= 4104 then target - 4096 else 0
+End function
+
+Export Function callableTag(target: Int) returns Int
+    Return if target == 4107 then 8 else 0
+End function
+
+Export Function intrinsicArity(op: Int, id: Int) returns Int
+    Return if op == 37 or (op == 95 and (id == 1 or id == 3 or id == 5 or id == 7)) then 2 else 1
+End function
+
+Export Function targetArity(book: borrow Array<Int>, target: Int) returns Int
+    Return if target < 4096 then book[target + 7] else intrinsicArity(callableOp(target), callableId(book, target))
+End function
+
+Function declare(book: borrow mutable Array<Int>, owner: Int, kind: Int, address: Int, size: Int, id: Int, mode: Int) returns Int
+    If size < 1 or size > 4096 or book[0] >= 511 then Return -108 End if
+    If find(book, owner, kind, address, size) >= 0 then Return -9 End if
+    If (kind == 25 or kind == 30) and find(book, owner, 71, address, size) >= 0 then Return -9 End if
+    slot = 8 * (book[0] + 1)
+    Set book[slot] to kind
+    Set book[slot + 1] to owner
+    Set book[slot + 2] to address
+    Set book[slot + 3] to size
+    Set book[slot + 4] to id
+    Set book[slot + 5] to mode
+    Set book[0] to book[0] + 1
+    Return slot
+End function
+
+Export Function storageType(tag: Int) returns Int
+    Return if (tag >= 8 and tag <= 10) or tag == 13 or (tag >= 16 and tag <= 21) then tag + 256 else tag
+End function
+
+Export Function modeOf(book: borrow Array<Int>, owner: Int, sourceBase: Int, tag: Int, first: Int, last: Int) returns Int
+    If tag != 4 then Return storageType(tag) End if
+    layout = find(book, owner, 30, sourceBase + first, last - first)
+    Return if layout < 0 then -6 else 8 + book[layout + 4]
+End function
+
+Function identifierStart(byte: Int) returns Bool
+    Return (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122) or byte == 95
+End function
+
+Function identifierPart(byte: Int) returns Bool
+    Return identifierStart(byte) or (byte >= 48 and byte <= 57)
+End function
+
+Function identifierAt(sourceBase: Int, size: Int, first: Int, last: Int) returns Bool
+    If first >= last or last > size then Return false End if
+    If first > 0 then
+        before = graph::sourceBytes(sourceBase + first - 1, 1)
+        If length(before) != 1 or identifierPart(before[0]) then Return false End if
+    End if
+    If last < size then
+        after = graph::sourceBytes(sourceBase + last, 1)
+        If length(after) != 1 or identifierPart(after[0]) then Return false End if
+    End if
+    cursor = first
+    While cursor < last do
+        amount = if last - cursor < 4096 then last - cursor else 4096
+        bytes = graph::sourceBytes(sourceBase + cursor, amount)
+        If length(bytes) != amount then Return false End if
+        If cursor == first and not identifierStart(bytes[0]) then Return false End if
+        For each byte in bytes do
+            If not identifierPart(byte) then Return false End if
+        End for
+        Increase cursor by amount
+    End while
+    Return true
+End function
+
+Function sameIdentifier(left: Int, right: Int, size: Int) returns Bool
+    offset = 0
+    While offset < size do
+        amount = if size - offset < 4096 then size - offset else 4096
+        a = graph::sourceBytes(left + offset, amount)
+        b = graph::sourceBytes(right + offset, amount)
+        If not same(a, b, amount) then Return false End if
+        Increase offset by amount
+    End while
+    Return true
+End function
+
+Function builtInBinder(sourceBase: Int, first: Int, last: Int) returns Bool
+    size = last - first
+    If size < 3 or size > 6 then Return false End if
+    name = graph::sourceBytes(sourceBase + first, size)
+    If size == 3 then
+        intName = [73, 110, 116]
+        Return same(name, intName, size)
+    End if
+    If size == 4 then
+        boolName = [66, 111, 111, 108]
+        textName = [84, 101, 120, 116]
+        Return same(name, boolName, size) or same(name, textName, size)
+    End if
+    If size == 5 then
+        arrayName = [65, 114, 114, 97, 121]
+        Return same(name, arrayName, size)
+    End if
+    optionName = [79, 112, 116, 105, 111, 110]
+    resultName = [82, 101, 115, 117, 108, 116]
+    Return same(name, optionName, size) or same(name, resultName, size)
+End function
+
+Function signatureMode(item: borrow Array<Int>, book: borrow Array<Int>, owner: Int,
+    sourceBase: Int, size: Int, previous: Int, binderFirst: Int, binderLast: Int) returns Int
+    op = item[0]
+    tag = item[1]
+    a = word(item, 10)
+    b = word(item, 12)
+    If word(item, 14) != 0 then Return -109 End if
+    If tag == 4 then
+        If a <= previous or not identifierAt(sourceBase, size, a, b) then Return -109 End if
+        If b - a == binderLast - binderFirst and sameIdentifier(sourceBase + a, sourceBase + binderFirst, b - a) then
+            Return 278
+        End if
+        Return modeOf(book, owner, sourceBase, tag, a, b)
+    End if
+    If a != 0 or b != 0 then Return -109 End if
+    If tag == 1 or tag == 2 or tag == 3 or tag == 7 or tag == 8 or (tag >= 16 and tag <= 21)
+        or (op == 26 and (tag == 5 or tag == 6 or tag == 9 or tag == 10 or tag == 13)) then Return storageType(tag) End if
+    Return -109
+End function
+
+Function declarationOrigin(refs: borrow mutable Array<Int>, first: Int, last: Int, op: Int) returns Int
+    Set refs[768] to first
+    Set refs[769] to last
+    Set refs[770] to op
+    Return 0
+End function
+
+Function signature(book: borrow mutable Array<Int>, refs: borrow mutable Array<Int>, modes: borrow mutable Array<Int>,
+    head: borrow Array<Int>, owner: Int, sourceBase: Int, unitBase: Int, stream: Int, size: Int, count: Int) returns Int
+    first = word(head, 2)
+    last = word(head, 4)
+    binderFirst = word(head, 6)
+    binderLast = word(head, 8)
+    published = word(head, 16)
+    If published > 1 then Return -109 End if
+    generic = binderFirst != 65535 or binderLast != 65535
+    If generic then
+        If binderFirst <= last or not identifierAt(sourceBase, size, binderFirst, binderLast) then Return -109 End if
+        binderOrigin = declarationOrigin(refs, binderFirst, binderLast, 25)
+        If builtInBinder(sourceBase, binderFirst, binderLast) then Return -5 End if
+        collision = find(book, owner, 30, sourceBase + binderFirst, binderLast - binderFirst)
+        If collision >= 0 then
+            related = book[collision + 2] - unitBase
+            Set refs[771] to related
+            Set refs[772] to related + book[collision + 3]
+            Set refs[773] to owner
+            Return -5
+        End if
+    End if
+    template = newIntArray(65, 0)
+    event = 1
+    previous = if generic then binderLast else last
+    participates = false
+    recordFirst = 65535
+    recordLast = 65535
+    While event < count do
+        item = graph::parsedBytes(stream + 12 + 18 * event, 18)
+        If length(item) != 18 then Return -109 End if
+        If item[0] != 26 then Exit loop End if
+        parameterFirst = word(item, 2)
+        parameterLast = word(item, 4)
+        parameterOrigin = declarationOrigin(refs, parameterFirst, parameterLast, 26)
+        If parameterFirst <= previous or parameterFirst >= parameterLast or parameterLast > size
+            or word(item, 6) != 65535 or word(item, 8) != 65535 or word(item, 16) != 0 then Return -109 End if
+        If event > 64 then Return -108 End if
+        mode = signatureMode(item, book, owner, sourceBase, size, parameterLast, binderFirst, binderLast)
+        If mode == -6 then
+            parameterTypeOrigin = declarationOrigin(refs, word(item, 10), word(item, 12), 26)
+        End if
+        If mode < 0 then Return mode End if
+        If mode == 278 then Set participates to true End if
+        If item[1] == 4 and mode != 278 and recordFirst == 65535 then
+            Set recordFirst to parameterFirst
+            Set recordLast to parameterLast
+        End if
+        Set template[event] to mode
+        Set previous to if item[1] == 4 then word(item, 12) else parameterLast
+        Increase event by 1
+    End while
+    functionOrigin = declarationOrigin(refs, first, last, 25)
+    result = signatureMode(head, book, owner, sourceBase, size, previous, binderFirst, binderLast)
+    If result == -6 then
+        resultOrigin = declarationOrigin(refs, word(head, 10), word(head, 12), 25)
+    End if
+    If result < 0 then Return result End if
+    If generic and not participates then
+        missingOrigin = declarationOrigin(refs, binderFirst, binderLast, 25)
+        Return -5
+    End if
+    If published == 1 then
+        If recordFirst != 65535 then
+            exportOrigin = declarationOrigin(refs, recordFirst, recordLast, 26)
+            Return -5
+        End if
+        If head[1] == 4 and result != 278 then Return -5 End if
+    End if
+    entries = if generic then 2 else 1
+    If entries > 512 - book[1] or entries * event > 4096 - refs[1286] then Return -108 End if
+    id = book[1]
+    slot = declare(book, owner, 25, sourceBase + first, last - first, id, published)
+    If slot < 0 then Return slot End if
+    Set refs[id] to slot
+    If generic then
+        Set refs[id + 1] to slot
+        Set refs[774 + id] to 1
+        Set refs[774 + id + 1] to 2
+    End if
+    Set book[1] to id + entries
+    Set book[slot + 6] to book[5]
+    Set book[slot + 7] to event - 1
+    Set template[0] to result
+    offset = 0
+    Repeat event do
+        Set modes[book[5] + offset] to template[offset]
+        Increase offset by 1
+    End repeat
+    Set book[5] to book[5] + event
+    Set refs[1286] to refs[1286] + entries * event
+    Return entries
+End function
+
+Function declarations(directory: borrow Array<Int>, edges: borrow Array<Int>, book: borrow mutable Array<Int>,
+    refs: borrow mutable Array<Int>, modes: borrow mutable Array<Int>, owner: Int, sourceBase: Int,
+    stream: Int, size: Int, count: Int, frame: Int) returns Int
+    event = 0
+    edge = 0
+    layout = 0
+    phase = 0
+    While event < count do
+        item = graph::parsedBytes(stream + 12 + 18 * event, 18)
+        If length(item) != 18 then Return -109 End if
+        op = item[0]
+        tag = item[1]
+        first = word(item, 2)
+        last = word(item, 4)
+        a = word(item, 10)
+        b = word(item, 12)
+        If first >= last or last > size then Return -109 End if
+        origin = declarationOrigin(refs, first, last, op)
+        If op == 71 then
+            If phase != 0 or frame != 0 or edge >= directory[12 * owner + 7] then Return -109 End if
+            target = edges[6 * (directory[12 * owner + 6] + edge)]
+            slot = declare(book, owner, 71, sourceBase + a, b - a, target, 0)
+            If slot < 0 then Return slot End if
+            Increase edge by 1
+        else
+            If op == 28 or op == 29 then
+                If frame != 0 or phase > 1 then Return -109 End if
+                If book[3] >= 16 then Return -108 End if
+                Set phase to 1
+                nextId = book[3]
+                slot = declare(book, owner, 28, sourceBase + first, last - first, nextId, op)
+                If slot < 0 then Return slot End if
+                Set book[3] to book[3] + 1
+            else
+                If op == 30 then
+                    If frame != 0 or phase > 2 or layout != 0 or book[2] >= 256 then Return -109 End if
+                    Set phase to 2
+                    nextId = book[2]
+                    Set layout to declare(book, owner, 30, sourceBase + first, last - first, nextId, 0)
+                    If layout < 0 then Return layout End if
+                    Set refs[512 + book[2]] to layout
+                    Set book[2] to book[2] + 1
+                else
+                    If op == 31 then
+                        If layout == 0 or book[layout + 7] >= 8 or (tag != 1 and tag != 2) then Return -109 End if
+                        recordOwner = 100 + book[layout + 4]
+                        fieldId = book[layout + 7]
+                        slot = declare(book, recordOwner, 31, sourceBase + first, last - first, fieldId, tag)
+                        If slot < 0 then Return slot End if
+                        Set book[layout + 7] to book[layout + 7] + 1
+                    else
+                        If op == 32 then
+                            If layout == 0 or book[layout + 7] == 0 then Return -109 End if
+                            Set layout to 0
+                        else
+                            If layout != 0 then Return -109 End if
+                            If op == 25 then
+                                If event != 0 or (frame == 0 and directory[12 * owner + 7] != 0) then Return -109 End if
+                                variants = signature(book, refs, modes, item, owner, sourceBase, directory[12 * owner + 2], stream, size, count)
+                                Return if variants == 2 then 3 else variants
+                            End if
+                            If op == 26 then Return -109 End if
+                            Exit loop
+                        End if
+                    End if
+                End if
+            End if
+        End if
+        Increase event by 1
+    End while
+    If layout != 0 or (frame == 0 and edge != directory[12 * owner + 7]) then Return -109 End if
+    Return if event == count then 0 else 2
+End function
+
+Export Function collect(directory: borrow mutable Array<Int>, edges: borrow Array<Int>, order: borrow Array<Int>,
+    book: borrow mutable Array<Int>, refs: borrow mutable Array<Int>, modes: borrow mutable Array<Int>, units: Int) returns Int
+    If length(book) != 4096 or length(refs) != 1321 or length(modes) != 4096 or units < 1 or units > 33 then Return -109 End if
+    Set refs[1320] to 12
+    id = 0
+    Repeat units do
+        owner = order[id]
+        base = owner * 12
+        cursor = directory[base + 4]
+        finish = cursor + directory[base + 5]
+        sourceSize = 0
+        frames = 0
+        expanded = 0
+        root = false
+        Set book[4] to owner
+        Set book[7] to 0
+        moduleOrigin = declarationOrigin(refs, 0, 0, 0)
+        Set refs[773] to -1
+        moduleBytes = 12 + directory[base + 1]
+        If moduleBytes > 16777216 - refs[1320] then Return -108 End if
+        Set refs[1320] to refs[1320] + moduleBytes
+        While cursor < finish do
+            Set book[7] to sourceSize
+            origin = declarationOrigin(refs, 0, 0, 0)
+            Set refs[773] to -1
+            If frames >= 256 then Return -108 End if
+            heading = graph::parsedBytes(cursor, 12)
+            If length(heading) != 12 or word(heading, 0) != 22867 or word(heading, 2) != 20549
+                or word(heading, 4) != 520 or word(heading, 6) != 256 then Return -109 End if
+            size = word(heading, 8)
+            count = word(heading, 10)
+            following = cursor + 16 + 18 * count
+            If count > 4000 or size > 36855 or sourceSize + size > directory[base + 3] or following > finish then Return -109 End if
+            If size == 0 and (frames != 0 or following != finish) then Return -109 End if
+            footer = graph::parsedBytes(following - 4, 4)
+            If length(footer) != 4 or word(footer, 0) != 20292 or word(footer, 2) != 17742 then Return -109 End if
+            kind = declarations(directory, edges, book, refs, modes, owner, directory[base + 2] + sourceSize,
+                cursor, size, count, frames)
+            If kind < 0 then Return kind End if
+            If kind == 0 and ((frames != 0 and count != 0) or (count == 0 and following != finish)) then Return -109 End if
+            If kind == 2 then
+                If id != 0 or following != finish then Return -6 End if
+                Set root to true
+            End if
+            entries = if kind == 3 then 2 else 1
+            resolvedBytes = entries * (following - cursor)
+            If entries > 256 - expanded or entries > 1024 - book[6]
+                or resolvedBytes > 16777216 - refs[1320] then Return -108 End if
+            Set cursor to following
+            Increase sourceSize by size
+            Increase frames by 1
+            Increase expanded by entries
+            Set book[6] to book[6] + entries
+            Set refs[1320] to refs[1320] + resolvedBytes
+        End while
+        If frames == 0 or sourceSize != directory[base + 3] then Return -109 End if
+        If id == 0 and not root then Return -11 End if
+        Set directory[base + 9] to frames
+        Set refs[1287 + owner] to expanded
+        Increase id by 1
+    End repeat
+    Return 0
+End function
+
+Export Function loadSource(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>,
+    third: borrow mutable Array<Int>, start: Int, size: Int) returns Bool
+    offset = 0
+    While offset < size do
+        amount = if size - offset < 4096 then size - offset else 4096
+        chunk = graph::sourceBytes(start + offset, amount)
+        If length(chunk) != amount then Return false End if
+        Set offset to pages::append(first, second, third, offset, chunk)
+        If offset < 0 then Return false End if
+    End while
+    Return true
+End function
+
+Function trivia(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, at: Int) returns Int
+    While true do
+        byte = pages::get(first, second, third, at)
+        If byte == 32 or byte == 9 or byte == 10 then
+            Increase at by 1
+        else
+            If byte != 13 or pages::get(first, second, third, at + 1) != 10 then Return at End if
+            Increase at by 2
+        End if
+    End while
+    Return at
+End function
+
+Function afterWord(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    start: Int, spelling: borrow Array<Int>) returns Int
+    at = start
+    For each byte in spelling do
+        If pages::get(first, second, third, at) != byte then Return -1 End if
+        Increase at by 1
+    End for
+    Return if identifierPart(pages::get(first, second, third, at)) then -1 else trivia(first, second, third, at)
+End function
+
+Function beforeHeader(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    directory: borrow Array<Int>, edges: borrow Array<Int>, base: Int, size: Int) returns Int
+    at = trivia(first, second, third, 0)
+    imported = [73, 109, 112, 111, 114, 116]
+    aliasWord = [97, 115]
+    edge = 6 * directory[base + 6]
+    Repeat directory[base + 7] do
+        pathStart = afterWord(first, second, third, at, imported)
+        If pathStart != edges[edge + 1] then Return -1 End if
+        aliasStart = afterWord(first, second, third, trivia(first, second, third, edges[edge + 2]), aliasWord)
+        aliasEnd = edges[edge + 4]
+        If aliasStart != edges[edge + 3] or not identifierAt(directory[base + 2], size, aliasStart, aliasEnd) then Return -1 End if
+        Set at to trivia(first, second, third, aliasEnd)
+        If pages::get(first, second, third, at) == 46 then Set at to trivia(first, second, third, at + 1) End if
+        Increase edge by 6
+    End repeat
+    Return at
+End function
+
+Function bindDefinition(directory: borrow Array<Int>, book: borrow Array<Int>, registry: borrow Array<Int>,
+    owner: Int, definition: Int, failure: borrow mutable Array<Int>) returns Int
+    first = registry[definition + 5]
+    last = registry[definition + 6]
+    aliasFirst = registry[definition + 7]
+    aliasLast = registry[definition + 8]
+    target = callTarget(book, owner, directory[12 * owner + 2], first, last,
+        aliasFirst, if aliasLast == 65535 then 0 else aliasLast)
+    If target > 0 and registry[definition + 11] == targetArity(book, target) then Return target End if
+    Set failure[0] to if target == -2 then aliasFirst else first
+    Set failure[1] to if target == -2 then aliasLast else last
+    prior = privateSlot(target)
+    If prior >= 0 then
+        relatedOwner = book[prior + 1]
+        Set failure[2] to book[prior + 2] - directory[12 * relatedOwner + 2]
+        Set failure[3] to failure[2] + book[prior + 3]
+        Set failure[4] to relatedOwner
+    End if
+    Return if target > 0 then -18 else -1
+End function
+
+Export Function register(directory: borrow Array<Int>, edges: borrow Array<Int>, book: borrow Array<Int>,
+    owner: Int, registry: borrow mutable Array<Int>, calls: borrow mutable Array<Int>,
+    failure: borrow mutable Array<Int>) returns Int
+    Set failure[0] to 0
+    Set failure[1] to 0
+    Set failure[2] to 65535
+    Set failure[3] to 65535
+    Set failure[4] to -1
+    base = 12 * owner
+    heading = graph::parsedBytes(directory[base + 4], 12)
+    If length(heading) != 12 then Return -109 End if
+    size = word(heading, 8)
+    first = newIntArray(4096, 0)
+    second = newIntArray(4096, 0)
+    third = newIntArray(4096, 0)
+    If not loadSource(first, second, third, directory[base + 2], size) then Return -109 End if
+    start = beforeHeader(first, second, third, directory, edges, base, size)
+    If start < 0 then Return -109 End if
+    headerEnd = vocabulary::readHeader(first, second, third, start, registry)
+    If headerEnd < start or headerEnd > size then Return -109 End if
+    definition = 0
+    Repeat registry[0] do
+        target = bindDefinition(directory, book, registry, owner, 3 + 60 * definition, failure)
+        If target < 0 then Return target End if
+        Set calls[definition] to 0 - target
+        Increase definition by 1
+    End repeat
+    item = 3843
+    Repeat registry[1] do
+        ordinal = registry[item]
+        Set calls[ordinal] to 0 - calls[ordinal]
+        Increase item by 3
+    End repeat
+    Return 0
+End function
+
+Export Function phrasePrefix(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    registry: borrow Array<Int>, definition: Int, unitBase: Int, frameBase: Int, start: Int, last: Int) returns Bool
+    previous = if start > 0 then pages::get(first, second, third, start - 1) else -1
+    If start == 0 and frameBase > unitBase then
+        before = graph::sourceBytes(frameBase - 1, 1)
+        If length(before) != 1 then Return false End if
+        Set previous to before[0]
+    End if
+    If identifierPart(previous) then Return false End if
+    at = start
+    part = definition + 12
+    Repeat registry[definition + 10] do
+        width = registry[part + 1] - registry[part]
+        If width > last - at then Return false End if
+        expected = graph::sourceBytes(unitBase + registry[part], width)
+        If length(expected) != width then Return false End if
+        For each byte in expected do
+            If pages::get(first, second, third, at) != byte then Return false End if
+            Increase at by 1
+        End for
+        If identifierPart(pages::get(first, second, third, at)) then Return false End if
+        Set at to trivia(first, second, third, at)
+        If at >= last or (pages::get(first, second, third, at) == 61
+            and pages::get(first, second, third, at + 1) != 61) then Return false End if
+        Increase part by 3
+    End repeat
+    Return true
+End function

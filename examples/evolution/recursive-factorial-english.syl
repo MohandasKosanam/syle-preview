@@ -1,0 +1,6 @@
+Function factorial(n: Int) returns Int
+    Return if n <= 1 then 1
+        else n times factorial(n minus 1)
+End function
+
+Yield factorial(5)

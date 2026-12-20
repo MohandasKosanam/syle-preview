@@ -1,0 +1,10 @@
+Export Function inspect(values: borrow mutable Array<Int>) returns Int
+    label = "first value"
+    Display label
+    Return fail(values)
+End function
+
+Function fail(values: borrow Array<Int>) returns Int
+    Display values[0]
+    Return values[1]
+End function

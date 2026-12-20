@@ -1,0 +1,118 @@
+Function pageCapacity() returns Int
+    Return 3 * (4096 - 1)
+End function
+
+Export Function capacity() returns Int
+    Return 3 * pageCapacity()
+End function
+
+Function digitWeight(offset: Int) returns Int
+    digit = offset % 3
+    If digit == 0 then Return 1 End if
+    Return if digit == 1 then 256 else 65536
+End function
+
+Function pageLength(page: borrow Array<Int>) returns Int
+    If length(page) != 4096 then Return -1 End if
+    used = page[0]
+    If used < 0 or used > pageCapacity() then Return -1 End if
+    If used % 3 != 0 then
+        tail = page[1 + used / 3]
+        If tail < 0 or tail >= digitWeight(used) then Return -1 End if
+    End if
+    Return used
+End function
+
+Export Function snapshotLength(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>) returns Int
+    firstUsed = pageLength(first)
+    secondUsed = pageLength(second)
+    thirdUsed = pageLength(third)
+    If firstUsed < 0 or secondUsed < 0 or thirdUsed < 0 then Return -1 End if
+    stride = pageCapacity()
+    If secondUsed > 0 and firstUsed != stride then Return -1 End if
+    If thirdUsed > 0 and secondUsed != stride then Return -1 End if
+    Return firstUsed + secondUsed + thirdUsed
+End function
+
+Function appendPage(page: borrow mutable Array<Int>, pageStart: Int, offset: Int, bytes: borrow Array<Int>) returns Int
+    pageEnd = pageStart + pageCapacity()
+    inputEnd = offset + length(bytes)
+    overlapStart = if offset > pageStart then offset else pageStart
+    overlapEnd = if inputEnd < pageEnd then inputEnd else pageEnd
+    If overlapStart >= overlapEnd then Return page[0] End if
+
+    position = overlapStart
+    While position < overlapEnd do
+        localOffset = position - pageStart
+        cell = 1 + localOffset / 3
+        value = bytes[position - offset]
+        If localOffset % 3 == 0 then
+            Set page[cell] to value
+        else
+            Set page[cell] to page[cell] + digitWeight(localOffset) * value
+        End if
+        Increase position by 1
+    End while
+    Return overlapEnd - pageStart
+End function
+
+Export Function append(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>, third: borrow mutable Array<Int>, offset: Int, bytes: borrow Array<Int>) returns Int
+    size = snapshotLength(first, second, third)
+    amount = length(bytes)
+    If size < 0 or offset != size or amount > capacity() - size then Return -1 End if
+    For each value in bytes do
+        If value < 0 or value > 255 then Return -1 End if
+    End for
+
+    stride = pageCapacity()
+    firstUsed = appendPage(first, 0, offset, bytes)
+    secondUsed = appendPage(second, stride, offset, bytes)
+    thirdUsed = appendPage(third, 2 * stride, offset, bytes)
+    Set first[0] to firstUsed
+    Set second[0] to secondUsed
+    Set third[0] to thirdUsed
+    Return size + amount
+End function
+
+Function pageByte(page: borrow Array<Int>, offset: Int) returns Int
+    packed = page[1 + offset / 3]
+    If packed < 0 or packed > 16777215 then Return -1 End if
+    Return packed / digitWeight(offset) % 256
+End function
+
+Function snapshotByte(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, offset: Int) returns Int
+    stride = pageCapacity()
+    If offset < stride then Return pageByte(first, offset) End if
+    If offset < 2 * stride then Return pageByte(second, offset - stride) End if
+    Return pageByte(third, offset - 2 * stride)
+End function
+
+Export Function get(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, offset: Int) returns Int
+    size = snapshotLength(first, second, third)
+    If offset < 0 or offset >= size then Return -1 End if
+    Return snapshotByte(first, second, third, offset)
+End function
+
+Export Function readU16(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, offset: Int) returns Int
+    size = snapshotLength(first, second, third)
+    If offset < 0 or offset >= size - 1 then Return -1 End if
+    low = snapshotByte(first, second, third, offset)
+    high = snapshotByte(first, second, third, offset + 1)
+    If low < 0 or high < 0 then Return -1 End if
+    Return low + 256 * high
+End function
+
+Export Function sameBytes(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, aStart: Int, aEnd: Int, bStart: Int, bEnd: Int) returns Bool
+    size = snapshotLength(first, second, third)
+    If aStart < 0 or bStart < 0 or aEnd < aStart or bEnd < bStart then Return false End if
+    If aEnd > size or bEnd > size or aEnd - aStart != bEnd - bStart then Return false End if
+    left = aStart
+    right = bStart
+    While left < aEnd do
+        value = snapshotByte(first, second, third, left)
+        If value < 0 or value != snapshotByte(first, second, third, right) then Return false End if
+        Increase left by 1
+        Increase right by 1
+    End while
+    Return true
+End function

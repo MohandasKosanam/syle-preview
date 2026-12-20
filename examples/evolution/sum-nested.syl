@@ -1,0 +1,3 @@
+rows = [1, 2]
+columns = [3, 4]
+Yield Sum of (Sum of row * column for column in columns End sum) for row in rows End sum

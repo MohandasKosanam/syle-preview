@@ -1,0 +1,5 @@
+Import "calculations.syl" as calculations
+
+values = [10, 20, 30, 40, 50]
+
+Yield calculations::total(values)

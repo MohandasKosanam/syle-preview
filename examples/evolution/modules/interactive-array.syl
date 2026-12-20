@@ -1,0 +1,26 @@
+Import "sort.syl" as ordering
+Import "search.syl" as search
+
+Display "Enter a count from 0 to 4096"
+sizeRead = Read line as Int End read
+size = Match result sizeRead with Ok value then value Error code then -1 End match
+result = 0
+If size < 0 or size > 4096 then
+    Display "Invalid array length"
+    Set result to 1
+else
+    values = newIntArray(size, 0)
+    Display "Enter ", size, " integers, one per line, then the search target"
+    For each mutable value in values do
+        Read input as Int
+        Set value to input
+    End for
+    Read target as Int
+    sorted = ordering::insertionSort(values)
+    Display "Sorted count: ", sorted
+    For each value at index in values do
+        Display index, ": ", value
+    End for
+    Display "First matching index: ", search::findFirst(values, target)
+End if
+Yield result

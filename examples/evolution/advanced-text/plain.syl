@@ -1,0 +1,11 @@
+word = "MADAM"
+text = "Hello World"
+pattern = "World"
+
+Display isPalindrome(word)
+
+position = textIndexOf(text, pattern)
+Yield Match option position with
+    Some index then index
+    None then -1
+End match

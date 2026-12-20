@@ -1,0 +1,7 @@
+Export Function scan(haystack: borrow Text, pattern: borrow Text) returns Option<Int>
+    Return textIndexOf(haystack, pattern)
+End function
+
+Export Function flipped(value: borrow Text) returns Text
+    Return reverseText(value)
+End function

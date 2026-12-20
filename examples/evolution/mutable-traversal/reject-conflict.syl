@@ -1,0 +1,5 @@
+values = [1, 2]
+For each mutable value in values do
+    Display length(values)
+End for
+Yield 0

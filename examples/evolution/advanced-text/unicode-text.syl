@@ -1,0 +1,18 @@
+asciiWord = "MADAM"
+accentWord = "été"
+otherWord = "Hello"
+empty = ""
+accent = "é"
+decomposed = "é"
+motif = "aé界😀"
+Display isPalindrome(asciiWord)
+Display isPalindrome(accentWord)
+Display isPalindrome(otherWord)
+Display isPalindrome(empty)
+Display scalarLength(accent)
+Display byteLength(accent)
+Display textEquals(accent, decomposed)
+Display reverseText(motif)
+Display Match option codePointAt(motif, 3) with Some scalar then scalar None then -1 End match
+Display Match option codePointAt(motif, -1) with Some scalar then scalar None then -1 End match
+Yield 0

@@ -1,0 +1,5 @@
+Import "calculations.syl" as shared
+
+Export Function score(values: borrow Array<Int>) returns Int
+    Return shared::total(values) + 1
+End function

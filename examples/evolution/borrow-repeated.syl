@@ -1,0 +1,10 @@
+Function inspect(value: borrow Text) returns Int
+    Display value
+    Return 0
+End function
+
+message = "Repeated"
+first = inspect(message)
+second = inspect(message)
+Display message
+Yield first + second

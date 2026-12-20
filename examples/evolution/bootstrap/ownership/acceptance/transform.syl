@@ -1,0 +1,14 @@
+Function adjust(values: Array<Int>) returns Array<Int>
+    Set values to Collect of the current element times 2 plus the current index
+        for item at position in values where item is greater than 0
+    End collect
+    Return values
+End function
+
+samples = [4, 0, 7, 3]
+adjusted = adjust(samples)
+Set samples to [1, 2]
+Display adjusted[0]
+Display adjusted[1]
+Display adjusted[2]
+Yield Count elements for item in adjusted where item is greater than samples[1] End count

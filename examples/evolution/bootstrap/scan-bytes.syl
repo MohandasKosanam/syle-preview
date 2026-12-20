@@ -1,0 +1,68 @@
+Require input file source
+
+Function byteKind(byte: Int) returns Int
+    If (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122) or byte == 95 then
+        Return 1
+    End if
+    If byte >= 48 and byte <= 57 then Return 2 End if
+    If byte == 40 or byte == 41 or byte == 43 or byte == 61 or byte == 44 or byte == 46 or byte == 91 or byte == 93 then
+        Return 3
+    End if
+    If byte == 32 or byte == 9 or byte == 10 then Return 0 End if
+    If byte == 13 then Return 5 End if
+    Return 4
+End function
+
+Function emitToken(kind: Int, first: Int, last: Int) returns Int
+    If kind == 1 then
+        Display "identifier ", first, " ", last
+    else
+        If kind == 2 then
+            Display "decimal ", first, " ", last
+        else
+            If kind == 3 then
+                Display "punctuation ", first, " ", last
+            else
+                Display "unsupported ", first, " ", last
+            End if
+        End if
+    End if
+    Return 1
+End function
+
+position = 0
+tokenStart = 0
+tokenKind = 0
+tokens = 0
+pendingCr = false
+While true do
+    chunk = Read bytes from source at offset position up to 64 End read
+    If length(chunk) == 0 then Exit loop End if
+    For each byte in chunk do
+        nextKind = byteKind(byte)
+        If pendingCr then
+            If byte != 10 then Increase tokens by emitToken(4, position - 1, position) End if
+            Set pendingCr to false
+        End if
+        continues = (tokenKind == 1 and (nextKind == 1 or nextKind == 2)) or (tokenKind == 2 and nextKind == 2)
+        If not continues then
+            If tokenKind != 0 then Increase tokens by emitToken(tokenKind, tokenStart, position) End if
+            Set tokenKind to 0
+            If nextKind == 1 or nextKind == 2 then
+                Set tokenStart to position
+                Set tokenKind to nextKind
+            else
+                If nextKind == 5 then
+                    Set pendingCr to true
+                else
+                    If nextKind != 0 then Increase tokens by emitToken(nextKind, position, position + 1) End if
+                End if
+            End if
+        End if
+        Increase position by 1
+    End for
+End while
+
+If tokenKind != 0 then Increase tokens by emitToken(tokenKind, tokenStart, position) End if
+If pendingCr then Increase tokens by emitToken(4, position - 1, position) End if
+Yield tokens

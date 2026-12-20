@@ -1,0 +1,398 @@
+Require input file bundle
+Require output file resolved
+
+Record BundleInfo(width: Int, sourceSize: Int, treeSize: Int)
+Record Checksum(first: Int, second: Int)
+Record AnalysisError(code: Int, first: Int, last: Int, relatedFirst: Int, relatedLast: Int)
+
+Function readU16(bytes: borrow Array<Int>, offset: Int) returns Int
+    Return bytes[offset] + 256 * bytes[offset + 1]
+End function
+
+Function writeU16(bytes: borrow mutable Array<Int>, offset: Int, value: Int) returns Int
+    Set bytes[offset] to value % 256
+    Set bytes[offset + 1] to value / 256
+    Return offset + 2
+End function
+
+Function readBundleInfo(header: borrow Array<Int>) returns BundleInfo
+    invalid = New record BundleInfo(0, 0, 0)
+    If length(header) != 16 then Return invalid End if
+    If header[0] != 83 or header[1] != 89 or header[2] != 76 or header[3] != 83 then Return invalid End if
+    If header[4] != 1 or header[5] != 0 or header[7] != 0 then Return invalid End if
+    width = header[6]
+    If width != 32 and width != 64 then Return invalid End if
+    sourceSize = readU16(header, 8)
+    treeSize = readU16(header, 10)
+    If sourceSize > 2048 or treeSize < 28 or treeSize > 4618 then Return invalid End if
+    Return New record BundleInfo(width, sourceSize, treeSize)
+End function
+
+Function addChecksum(state: Checksum, bytes: borrow Array<Int>, count: Int) returns Checksum
+    first = Field named first of state
+    second = Field named second of state
+    index = 0
+    While index < count do
+        Set first to (first + bytes[index]) % 65521
+        Set second to (second + first) % 65521
+        Increase index by 1
+    End while
+    Return New record Checksum(first, second)
+End function
+
+Function readNodeCount(info: BundleInfo, header: borrow Array<Int>, sourceBytes: borrow Array<Int>, firstPart: borrow Array<Int>, secondPart: borrow Array<Int>) returns Int
+    sourceSize = Field named sourceSize of info
+    treeSize = Field named treeSize of info
+    If length(sourceBytes) != sourceSize or length(firstPart) < 10 then Return 0 End if
+    If length(firstPart) + length(secondPart) != treeSize then Return 0 End if
+    If firstPart[0] != 83 or firstPart[1] != 89 or firstPart[2] != 76 or firstPart[3] != 65 then Return 0 End if
+    If firstPart[4] != 1 or firstPart[5] != 0 or readU16(firstPart, 6) != sourceSize then Return 0 End if
+    count = readU16(firstPart, 8)
+    If count < 2 or count > 512 or treeSize != 10 + 9 * count then Return 0 End if
+
+    initial = addChecksum(New record Checksum(0, 0), header, 12)
+    withSource = addChecksum(initial, sourceBytes, sourceSize)
+    withFirstPart = addChecksum(withSource, firstPart, length(firstPart))
+    complete = addChecksum(withFirstPart, secondPart, length(secondPart))
+    If Field named first of complete != readU16(header, 12) then Return 0 End if
+    If Field named second of complete != readU16(header, 14) then Return 0 End if
+    Return count
+End function
+
+Function decodeNodes(firstPart: borrow Array<Int>, secondPart: borrow Array<Int>, count: Int) returns Array<Int>
+    nodes = newIntArray(5 * count, 0)
+    node = 0
+    While node < count do
+        offset = 5 * node
+        If node < 256 then
+            wire = 10 + 9 * node
+            Set nodes[offset] to firstPart[wire]
+            Set nodes[offset + 1] to readU16(firstPart, wire + 1)
+            Set nodes[offset + 2] to readU16(firstPart, wire + 3)
+            Set nodes[offset + 3] to readU16(firstPart, wire + 5)
+            Set nodes[offset + 4] to readU16(firstPart, wire + 7)
+        else
+            wire = 9 * (node - 256)
+            Set nodes[offset] to secondPart[wire]
+            Set nodes[offset + 1] to readU16(secondPart, wire + 1)
+            Set nodes[offset + 2] to readU16(secondPart, wire + 3)
+            Set nodes[offset + 3] to readU16(secondPart, wire + 5)
+            Set nodes[offset + 4] to readU16(secondPart, wire + 7)
+        End if
+        Increase node by 1
+    End while
+    Return nodes
+End function
+
+Function isDigit(byte: Int) returns Bool
+    Return byte >= 48 and byte <= 57
+End function
+
+Function isWordStart(byte: Int) returns Bool
+    Return (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122) or byte == 95
+End function
+
+Function isWordPart(byte: Int) returns Bool
+    Return isWordStart(byte) or isDigit(byte)
+End function
+
+Function wordBoundaries(bytes: borrow Array<Int>, first: Int, last: Int) returns Bool
+    If first > 0 and isWordPart(bytes[first - 1]) then Return false End if
+    Return last == length(bytes) or not isWordPart(bytes[last])
+End function
+
+Function isPlusWord(bytes: borrow Array<Int>, first: Int) returns Bool
+    Return bytes[first] == 112 and bytes[first + 1] == 108 and bytes[first + 2] == 117 and bytes[first + 3] == 115
+End function
+
+Function isReservedWord(bytes: borrow Array<Int>, first: Int, width: Int) returns Bool
+    If width == 2 then
+        Return (bytes[first] == 98 and bytes[first + 1] == 101)
+            or (bytes[first] == 105 and (bytes[first + 1] == 102 or bytes[first + 1] == 116))
+    End if
+    If width == 3 then
+        Return bytes[first] == 76 and bytes[first + 1] == 101 and bytes[first + 2] == 116
+    End if
+    If width == 4 then
+        Return isPlusWord(bytes, first)
+            or (bytes[first] == 116 and bytes[first + 1] == 104 and bytes[first + 2] == 101 and bytes[first + 3] == 110)
+            or (bytes[first] == 101 and bytes[first + 1] == 108 and bytes[first + 2] == 115 and bytes[first + 3] == 101)
+            or (bytes[first] == 116 and bytes[first + 1] == 114 and bytes[first + 2] == 117 and bytes[first + 3] == 101)
+    End if
+    If width == 5 then
+        Return (bytes[first] == 89 and bytes[first + 1] == 105 and bytes[first + 2] == 101 and bytes[first + 3] == 108 and bytes[first + 4] == 100)
+            or (bytes[first] == 102 and bytes[first + 1] == 97 and bytes[first + 2] == 108 and bytes[first + 3] == 115 and bytes[first + 4] == 101)
+    End if
+    If width == 7 then
+        Return bytes[first] == 101 and bytes[first + 1] == 120 and bytes[first + 2] == 99
+            and bytes[first + 3] == 101 and bytes[first + 4] == 101 and bytes[first + 5] == 100 and bytes[first + 6] == 115
+    End if
+    Return false
+End function
+
+Function validName(bytes: borrow Array<Int>, first: Int, last: Int) returns Bool
+    If not isWordStart(bytes[first]) or not wordBoundaries(bytes, first, last) then Return false End if
+    index = first + 1
+    While index < last do
+        If not isWordPart(bytes[index]) then Return false End if
+        Increase index by 1
+    End while
+    Return not isReservedWord(bytes, first, last - first)
+End function
+
+Function validInteger(bytes: borrow Array<Int>, first: Int, last: Int) returns Bool
+    signed = bytes[first] == 45
+    digit = if signed then first + 1 else first
+    If digit == last then Return false End if
+    If not signed and first > 0 then
+        If isWordPart(bytes[first - 1]) or bytes[first - 1] == 45 then Return false End if
+    End if
+    If bytes[digit] == 48 and digit + 1 != last then Return false End if
+    While digit < last do
+        If not isDigit(bytes[digit]) then Return false End if
+        Increase digit by 1
+    End while
+    If last < length(bytes) and isWordPart(bytes[last]) then Return false End if
+    Return not (last + 1 < length(bytes) and bytes[last] == 46 and isDigit(bytes[last + 1]))
+End function
+
+Function validOperator(bytes: borrow Array<Int>, kind: Int, first: Int, last: Int) returns Bool
+    If kind == 4 then Return last == first + 1 and bytes[first] == 47 End if
+    If last == first + 1 then Return bytes[first] == 43 End if
+    Return last == first + 4 and isPlusWord(bytes, first) and wordBoundaries(bytes, first, last)
+End function
+
+Function validPostfix(bytes: borrow Array<Int>, nodes: borrow Array<Int>, count: Int) returns Bool
+    stack = newIntArray(3 * count, 0)
+    depth = 0
+    clauseEnd = 0
+    node = 0
+    While node < count do
+        offset = 5 * node
+        kind = nodes[offset]
+        first = nodes[offset + 1]
+        last = nodes[offset + 2]
+        left = nodes[offset + 3]
+        right = nodes[offset + 4]
+        If first < clauseEnd or first >= last or last > length(bytes) then Return false End if
+        If node == count - 1 and kind != 6 then Return false End if
+
+        If kind == 1 or kind == 2 then
+            If left != 0 or right != 0 then Return false End if
+            valid = if kind == 1 then validInteger(bytes, first, last) else validName(bytes, first, last)
+            If not valid then Return false End if
+            Set stack[3 * depth] to node + 1
+            Set stack[3 * depth + 1] to first
+            Set stack[3 * depth + 2] to last
+            Increase depth by 1
+        else
+            If kind == 3 or kind == 4 then
+                If depth < 2 or not validOperator(bytes, kind, first, last) then Return false End if
+                leftSlot = 3 * (depth - 2)
+                rightSlot = leftSlot + 3
+                If left != stack[leftSlot] or right != stack[rightSlot] then Return false End if
+                If stack[leftSlot + 2] > first or last > stack[rightSlot + 1] then Return false End if
+                Set stack[leftSlot] to node + 1
+                Set stack[leftSlot + 2] to stack[rightSlot + 2]
+                Decrease depth by 1
+            else
+                If depth != 1 or left != stack[0] or right != 0 then Return false End if
+                If kind == 5 then
+                    If last > stack[1] or not validName(bytes, first, last) then Return false End if
+                    Set clauseEnd to stack[2]
+                else
+                    If kind != 6 or node != count - 1 then Return false End if
+                    If first > stack[1] or last < stack[2] then Return false End if
+                    If first < stack[1] and bytes[first] != 40 then Return false End if
+                    If last > stack[2] and bytes[last - 1] != 41 then Return false End if
+                End if
+                Set depth to 0
+            End if
+        End if
+        Increase node by 1
+    End while
+    Return true
+End function
+
+Function lookup(bytes: borrow Array<Int>, nodes: borrow Array<Int>, declarations: borrow Array<Int>, count: Int, first: Int, last: Int) returns Int
+    width = last - first
+    binding = 0
+    While binding < count do
+        offset = 5 * declarations[binding]
+        priorFirst = nodes[offset + 1]
+        If nodes[offset + 2] - priorFirst == width then
+            index = 0
+            While index < width and bytes[first + index] == bytes[priorFirst + index] do
+                Increase index by 1
+            End while
+            If index == width then Return binding End if
+        End if
+        Increase binding by 1
+    End while
+    Return 65535
+End function
+
+Function resolveNames(bytes: borrow Array<Int>, nodes: borrow Array<Int>, count: Int, bindingIds: borrow mutable Array<Int>) returns AnalysisError
+    declarations = newIntArray(169, 0)
+    declarationCount = 0
+    node = 0
+    While node < count do
+        offset = 5 * node
+        kind = nodes[offset]
+        If kind == 2 or kind == 5 then
+            first = nodes[offset + 1]
+            last = nodes[offset + 2]
+            binding = lookup(bytes, nodes, declarations, declarationCount, first, last)
+            If kind == 2 then
+                If binding == 65535 then Return New record AnalysisError(1, first, last, 65535, 65535) End if
+                Set bindingIds[node] to binding
+            else
+                If binding != 65535 then
+                    original = 5 * declarations[binding]
+                    Return New record AnalysisError(9, first, last, nodes[original + 1], nodes[original + 2])
+                End if
+                If declarationCount == 169 then Return New record AnalysisError(101, 0, 0, 65535, 65535) End if
+                Set declarations[declarationCount] to node
+                Set bindingIds[node] to declarationCount
+                Increase declarationCount by 1
+            End if
+        End if
+        Increase node by 1
+    End while
+    Return New record AnalysisError(0, 0, 0, 65535, 65535)
+End function
+
+Function encodeInteger(bytes: borrow Array<Int>, first: Int, last: Int, width: Int, literals: borrow mutable Array<Int>, offset: Int) returns Bool
+    negative = bytes[first] == 45
+    digit = if negative then first + 1 else first
+    While digit < last do
+        carry = bytes[digit] - 48
+        limb = 0
+        While limb < 8 do
+            value = 10 * literals[offset + limb] + carry
+            Set literals[offset + limb] to value % 256
+            Set carry to value / 256
+            Increase limb by 1
+        End while
+        If carry != 0 then Return false End if
+        Increase digit by 1
+    End while
+
+    targetLimbs = width / 8
+    limb = targetLimbs
+    While limb < 8 do
+        If literals[offset + limb] != 0 then Return false End if
+        Increase limb by 1
+    End while
+    top = literals[offset + targetLimbs - 1]
+    If top >= 128 then
+        If not negative or top > 128 then Return false End if
+        Set limb to 0
+        While limb < targetLimbs - 1 do
+            If literals[offset + limb] != 0 then Return false End if
+            Increase limb by 1
+        End while
+    End if
+
+    If negative then
+        carry = 1
+        Set limb to 0
+        While limb < 8 do
+            value = 255 - literals[offset + limb] + carry
+            Set literals[offset + limb] to value % 256
+            Set carry to value / 256
+            Increase limb by 1
+        End while
+    End if
+    Return true
+End function
+
+Function checkIntegers(bytes: borrow Array<Int>, nodes: borrow Array<Int>, count: Int, width: Int, literals: borrow mutable Array<Int>) returns AnalysisError
+    node = 0
+    While node < count do
+        offset = 5 * node
+        If nodes[offset] == 1 then
+            first = nodes[offset + 1]
+            last = nodes[offset + 2]
+            If not encodeInteger(bytes, first, last, width, literals, 8 * node) then
+                Return New record AnalysisError(8, first, last, 65535, 65535)
+            End if
+        End if
+        Increase node by 1
+    End while
+    Return New record AnalysisError(0, 0, 0, 65535, 65535)
+End function
+
+Function encodeResolved(nodes: borrow Array<Int>, bindingIds: borrow Array<Int>, literals: borrow Array<Int>, start: Int, count: Int) returns Array<Int>
+    bytes = newIntArray(20 * count, 0)
+    index = 0
+    While index < count do
+        node = start + index
+        offset = 5 * node
+        wire = 20 * index
+        Set bytes[wire] to nodes[offset]
+        Set bytes[wire + 1] to 1
+        first = writeU16(bytes, wire + 2, nodes[offset + 1])
+        last = writeU16(bytes, first, nodes[offset + 2])
+        left = writeU16(bytes, last, nodes[offset + 3])
+        right = writeU16(bytes, left, nodes[offset + 4])
+        literal = writeU16(bytes, right, bindingIds[node])
+        limb = 0
+        While limb < 8 do
+            Set bytes[literal + limb] to literals[8 * node + limb]
+            Increase limb by 1
+        End while
+        Increase index by 1
+    End while
+    Return bytes
+End function
+
+header = Read bytes from bundle at offset 0 up to 16 End read
+info = readBundleInfo(header)
+width = Field named width of info
+status = New record AnalysisError(104, 0, 0, 65535, 65535)
+If width != 0 then
+    sourceSize = Field named sourceSize of info
+    treeSize = Field named treeSize of info
+    firstPartSize = if treeSize < 2314 then treeSize else 2314
+    sourceBytes = Read bytes from bundle at offset 16 up to sourceSize End read
+    firstPart = Read bytes from bundle at offset 16 + sourceSize up to firstPartSize End read
+    secondPart = Read bytes from bundle at offset 16 + sourceSize + firstPartSize up to treeSize - firstPartSize End read
+    extra = Read bytes from bundle at offset 16 + sourceSize + treeSize up to 1 End read
+    count = if length(extra) == 0 then readNodeCount(info, header, sourceBytes, firstPart, secondPart) else 0
+    If count != 0 then
+        nodes = decodeNodes(firstPart, secondPart, count)
+        If validPostfix(sourceBytes, nodes, count) then
+            bindingIds = newIntArray(count, 65535)
+            Set status to resolveNames(sourceBytes, nodes, count, bindingIds)
+            If Field named code of status == 0 then
+                literals = newIntArray(8 * count, 0)
+                Set status to checkIntegers(sourceBytes, nodes, count, width, literals)
+                If Field named code of status == 0 then
+                    preamble = [83, 89, 76, 82, 1, 0, width, 1, sourceSize % 256, sourceSize / 256, count % 256, count / 256]
+                    Write bytes from preamble to resolved End write
+                    Write bytes from sourceBytes to resolved End write
+                    written = 0
+                    While written < count do
+                        remaining = count - written
+                        chunkCount = if remaining > 64 then 64 else remaining
+                        chunk = encodeResolved(nodes, bindingIds, literals, written, chunkCount)
+                        Write bytes from chunk to resolved End write
+                        Increase written by chunkCount
+                    End while
+                    done = [68, 79, 78, 69]
+                    Write bytes from done to resolved End write
+                End if
+            End if
+        End if
+    End if
+End if
+
+code = Field named code of status
+If code != 0 then
+    prefix = "ERROR G00"
+    If code >= 100 then Set prefix to "ERROR B" End if
+    Display prefix, code, " ", Field named first of status, " ", Field named last of status,
+        " ", Field named relatedFirst of status, " ", Field named relatedLast of status
+End if
+Yield if code == 0 then 0 else 1

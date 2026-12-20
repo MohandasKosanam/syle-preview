@@ -1,0 +1,11 @@
+numbers = [-7, -11, 5, 4]
+maximum = numbers[0]
+i = 1
+While i < length(numbers) do
+    candidate = numbers[i]
+    If candidate > maximum then
+        Set maximum to candidate
+    End if
+    Set i to i + 1
+End while
+Yield maximum

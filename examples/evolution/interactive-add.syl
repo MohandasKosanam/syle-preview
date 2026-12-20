@@ -1,0 +1,6 @@
+first = 0
+second = 0
+Display "Enter two integers:"
+Read first
+Read second
+Yield first + second

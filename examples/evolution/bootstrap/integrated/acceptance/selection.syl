@@ -1,0 +1,8 @@
+Export Function choose<T>(left: T, right: T, takeLeft: Bool) returns T
+    Return if takeLeft then left else right
+End function
+
+Export Function asOptional(answer: Result<Text>) returns Option<Text>
+    label = Match result answer with Ok word then word Error code then "unavailable" End match
+    Return Some of (label)
+End function

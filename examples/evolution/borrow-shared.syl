@@ -1,0 +1,10 @@
+Function inspectBoth(first: borrow Text, second: borrow Text) returns Int
+    Display first
+    Display second
+    Return 0
+End function
+
+message = "Shared"
+status = inspectBoth(message, message)
+Display message
+Yield status

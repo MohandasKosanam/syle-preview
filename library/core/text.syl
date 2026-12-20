@@ -1,0 +1,15 @@
+Export Function isEmpty(value: borrow Text) returns Bool
+    Return byteLength(value) == 0
+End function
+
+Export Function equalsEither(value: borrow Text, first: borrow Text, second: borrow Text) returns Bool
+    Return textEquals(value, first) or textEquals(value, second)
+End function
+
+Export Function join3(first: borrow Text, middle: borrow Text, last: borrow Text) returns Text
+    prefix = concat(first, middle)
+    If byteLength(last) != 0 then
+        Set prefix to concat(prefix, last)
+    End if
+    Return prefix
+End function

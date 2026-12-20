@@ -1,0 +1,1264 @@
+Import "code-pages.syl" as codePages
+Import "source-pages.syl" as sourcePages
+
+Require input file source
+Require input file parsed
+Require input file target
+Require output file resolved
+
+Record AnalysisError(code: Int, first: Int, last: Int, relatedFirst: Int, relatedLast: Int)
+
+Function ok() returns AnalysisError
+    Return New record AnalysisError(0, 0, 0, 65535, 65535)
+End function
+
+Function malformed() returns AnalysisError
+    Return New record AnalysisError(109, 0, 0, 65535, 65535)
+End function
+
+Function row(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, column: Int) returns Int
+    Return codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, 12 + 18 * event + column)
+End function
+
+Function opcode(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int) returns Int
+    Return codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, 12 + 18 * event)
+End function
+
+Function tag(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int) returns Int
+    Return codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, 13 + 18 * event)
+End function
+
+Function word(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, event: Int, column: Int, value: Int) returns Bool
+    Return codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, 12 + 18 * event + column, value)
+End function
+
+Function setOpcode(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, event: Int, value: Int) returns Bool
+    Return codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, 12 + 18 * event, value)
+End function
+
+Function setTag(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, event: Int, value: Int) returns Bool
+    Return codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, 13 + 18 * event, value)
+End function
+
+Function errorAt(code: Int, wire0: borrow Array<Int>, wire1: borrow Array<Int>,
+    wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>, event: Int) returns AnalysisError
+    Return New record AnalysisError(code, row(wire0, wire1, wire2, wire3, wire4, wire5, event, 2),
+        row(wire0, wire1, wire2, wire3, wire4, wire5, event, 4), row(wire0, wire1, wire2, wire3, wire4, wire5, event, 6),
+        row(wire0, wire1, wire2, wire3, wire4, wire5, event, 8))
+End function
+
+Function spanStart(origin: Int) returns Int
+    Return origin % 36856
+End function
+
+Function spanEnd(origin: Int) returns Int
+    Return spanStart(origin) + origin / 36856
+End function
+
+Function errorSpan(code: Int, name: Int, previous: Int) returns AnalysisError
+    Return New record AnalysisError(code, spanStart(name), spanEnd(name),
+        if previous < 0 then 65535 else spanStart(previous),
+        if previous < 0 then 65535 else spanEnd(previous))
+End function
+
+Function span(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, column: Int) returns Int
+    first = row(wire0, wire1, wire2, wire3, wire4, wire5, event, column)
+    last = row(wire0, wire1, wire2, wire3, wire4, wire5, event, column + 2)
+    Return first + 36856 * (last - first)
+End function
+
+Function lowerLetter(byte: Int) returns Bool
+    Return byte >= 97 and byte <= 122
+End function
+
+Function digit(byte: Int) returns Bool
+    Return byte >= 48 and byte <= 57
+End function
+
+Function nameHead(byte: Int) returns Bool
+    Return byte == 95 or lowerLetter(byte) or (byte >= 65 and byte <= 90)
+End function
+
+Function namePart(byte: Int) returns Bool
+    Return nameHead(byte) or digit(byte)
+End function
+
+Function validName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    first: Int, last: Int, cap: Bool) returns Bool
+    If first >= last then Return false End if
+    byte = sourcePages::get(src0, src1, src2, first)
+    If cap then
+        If not lowerLetter(byte) or last - first > 48 then Return false End if
+    else
+        If not nameHead(byte) then Return false End if
+    End if
+    If first > 0 and namePart(sourcePages::get(src0, src1, src2, first - 1)) then Return false End if
+    If namePart(sourcePages::get(src0, src1, src2, last)) then Return false End if
+    index = first + 1
+    While index < last do
+        Set byte to sourcePages::get(src0, src1, src2, index)
+        If not namePart(byte) or (cap and byte >= 65 and byte <= 90) then Return false End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Function equalName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    left: Int, right: Int) returns Bool
+    Return sourcePages::sameBytes(src0, src1, src2, spanStart(left), spanEnd(left),
+        spanStart(right), spanEnd(right))
+End function
+
+Function literalName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    name: Int, intrinsic: Int) returns Bool
+    first = spanStart(name)
+    last = spanEnd(name)
+    spelling = if intrinsic == 37 then 11 else 6
+    If last - first != spelling then Return false End if
+    expected = newIntArray(spelling, 0)
+    If intrinsic == 37 then
+        Set expected[0] to 110
+        Set expected[1] to 101
+        Set expected[2] to 119
+        Set expected[3] to 73
+        Set expected[4] to 110
+        Set expected[5] to 116
+        Set expected[6] to 65
+        Set expected[7] to 114
+        Set expected[8] to 114
+        Set expected[9] to 97
+        Set expected[10] to 121
+    else
+        Set expected[0] to 108
+        Set expected[1] to 101
+        Set expected[2] to 110
+        Set expected[3] to 103
+        Set expected[4] to 116
+        Set expected[5] to 104
+    End if
+    index = 0
+    While index < spelling do
+        If sourcePages::get(src0, src1, src2, first + index) != expected[index] then Return false End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Function safeLiteral(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    first: Int, last: Int) returns Bool
+    If last < first + 2 or sourcePages::get(src0, src1, src2, first) != 34
+        or sourcePages::get(src0, src1, src2, last - 1) != 34 then Return false End if
+    index = first + 1
+    While index < last - 1 do
+        byte = sourcePages::get(src0, src1, src2, index)
+        If byte < 32 or byte > 126 or byte == 34 then Return false End if
+        If byte == 92 then
+            Increase index by 1
+            If index >= last - 1 then Return false End if
+            Set byte to sourcePages::get(src0, src1, src2, index)
+            If byte != 34 and byte != 92 and byte != 110 and byte != 116 then Return false End if
+        End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Function literalRow(op: Int) returns Bool
+    Return op == 55 or op == 65 or op == 68
+End function
+
+Function displayRow(op: Int) returns Bool
+    Return op == 55 or (op >= 65 and op <= 67)
+End function
+
+Function validRow(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    size: Int, event: Int, version: Int) returns Bool
+    op = opcode(wire0, wire1, wire2, wire3, wire4, wire5, event)
+    ty = tag(wire0, wire1, wire2, wire3, wire4, wire5, event)
+    first = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+    last = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+    If op < 1 or (op > 55 and (version != 4 or op < 61 or op > 68)) or op == 37 or op == 38
+        or first >= last or last > size then Return false End if
+    If op == 25 then
+        If ty != 1 and ty != 2 and ty != 4 and (ty != 3 or version != 4) then Return false End if
+    else
+        If op == 26 then
+            If ty != 1 and ty != 2 and ty != 5 and ty != 6 and (ty != 4 or version != 4) then Return false End if
+        else
+            If op == 31 then
+                If ty != 1 and ty != 2 then Return false End if
+            else
+                If ty != 0 then Return false End if
+            End if
+        End if
+    End if
+    relatedFirst = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 6)
+    relatedLast = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 8)
+    If relatedFirst != 65535 or relatedLast != 65535 then
+        If (op != 17 and op != 19) or relatedFirst >= relatedLast or relatedLast > size then Return false End if
+    End if
+    If op == 3 or op == 20 or op == 21 or op == 22 or op == 25 or op == 26
+        or (op >= 28 and op <= 31) or op == 34 or op == 39 or op == 40 or op == 49 then
+        If not validName(src0, src1, src2, first, last, op == 28 or op == 29) then
+            Return false
+        End if
+    End if
+    If literalRow(op) and not safeLiteral(src0, src1, src2, first, last) then Return false End if
+    p0 = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+    p1 = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+    p2 = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 14)
+    p3 = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 16)
+    If op == 61 then
+        Return p2 < p3 and p3 <= p0 and p0 < p1 and p1 <= first
+            and validName(src0, src1, src2, p0, p1, false)
+            and validName(src0, src1, src2, p2, p3, false)
+    End if
+    If p2 != 0 or p3 != 0 then Return false End if
+    If ((op == 25 or op == 26) and ty == 4) or op == 40 or op == 49 or op == 53 or op == 54 then
+        Return p0 < p1 and p1 <= size
+            and validName(src0, src1, src2, p0, p1, op == 53 or op == 54)
+    End if
+    If p1 != 0 then Return false End if
+    If op == 2 then Return p0 <= 1 End if
+    If op == 20 then Return p0 <= 64 End if
+    If op == 39 then Return p0 <= (if version == 4 then event else 8) End if
+    If op == 51 or op == 52 then Return p0 < event End if
+    If op == 62 then Return p0 > 0 and p0 <= 4096 End if
+    If op == 63 then Return p0 < 4096 End if
+    Return p0 == 0
+End function
+
+Function reservedRecordName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    name: Int) returns Bool
+    first = spanStart(name)
+    size = spanEnd(name) - first
+    a = sourcePages::get(src0, src1, src2, first)
+    b = sourcePages::get(src0, src1, src2, first + 1)
+    c = sourcePages::get(src0, src1, src2, first + 2)
+    d = sourcePages::get(src0, src1, src2, first + 3)
+    If size == 3 then Return a == 73 and b == 110 and c == 116 End if
+    If size == 4 then
+        Return (a == 66 and b == 111 and c == 111 and d == 108)
+            or (a == 84 and b == 101 and c == 120 and d == 116)
+    End if
+    If size == 5 then
+        Return a == 65 and b == 114 and c == 114 and d == 97
+            and sourcePages::get(src0, src1, src2, first + 4) == 121
+    End if
+    Return size == 6 and a == 98 and b == 111 and c == 114 and d == 114
+        and sourcePages::get(src0, src1, src2, first + 4) == 111
+        and sourcePages::get(src0, src1, src2, first + 5) == 119
+End function
+
+Function checkPrelude(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>, size: Int, count: Int, version: Int,
+    caps: borrow mutable Array<Int>, records: borrow mutable Array<Int>, recordWidths: borrow mutable Array<Int>,
+    functions: borrow mutable Array<Int>, headers: borrow mutable Array<Int>) returns AnalysisError
+    capCount = 0
+    inputClaimed = false
+    outputClaimed = false
+    recordCount = 0
+    recordStart = 0
+    fieldCount = 0
+    functionCount = 0
+    literalCount = 0
+    literalBytes = 0
+    params = 0
+    state = 0
+    event = 0
+    Repeat count do
+        If not validRow(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, size, event, version) then Return malformed() End if
+        op = opcode(wire0, wire1, wire2, wire3, wire4, wire5, event)
+        If literalRow(op) then
+            literalStart = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 2) + 1
+            literalEnd = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 4) - 1
+            Increase literalCount by 1
+            Increase literalBytes by literalEnd - literalStart
+            If literalCount > 16 or literalBytes > 512 then Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+            While literalStart < literalEnd do
+                If sourcePages::get(src0, src1, src2, literalStart) == 92 then
+                    Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, event)
+                End if
+                Increase literalStart by 1
+            End while
+        End if
+        If op == 28 or op == 29 then
+            If state != 0 then Return malformed() End if
+            name = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+            duplicate = findRow(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, caps, capCount, name)
+            If duplicate >= 0 then Return errorSpan(9, name, span(wire0, wire1, wire2, wire3, wire4, wire5, caps[duplicate], 2)) End if
+            If (op == 28 and inputClaimed) or (op == 29 and outputClaimed) then
+                Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, event)
+            End if
+            If op == 28 then Set inputClaimed to true else Set outputClaimed to true End if
+            Set caps[capCount] to event
+            Increase capCount by 1
+        else
+            If op == 30 then
+                If state != 0 and (state != 2 or functionCount != 0 or version != 4) then Return malformed() End if
+                name = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+                If version == 4 and reservedRecordName(src0, src1, src2, name) then Return errorSpan(6, name, -1) End if
+                duplicate = findRow(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, records, recordCount, name)
+                If duplicate >= 0 then Return errorSpan(9, name, span(wire0, wire1, wire2, wire3, wire4, wire5, records[duplicate], 2)) End if
+                Set recordStart to event
+                Set fieldCount to 0
+                Set state to 1
+            else
+                If op == 31 then
+                    If state != 1 then Return malformed() End if
+                    If fieldCount == 8 then Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+                    fieldName = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+                    prior = findField(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, recordStart, fieldCount, fieldName)
+                    If prior >= 0 then Return errorSpan(9, fieldName, span(wire0, wire1, wire2, wire3, wire4, wire5, recordStart + 1 + prior, 2)) End if
+                    Increase fieldCount by 1
+                else
+                    If op == 32 then
+                        If state != 1 or fieldCount == 0 then Return malformed() End if
+                        Set records[recordCount] to recordStart
+                        Set recordWidths[recordCount] to fieldCount
+                        Increase recordCount by 1
+                        Set state to 2
+                    else
+                        If op == 25 then
+                            If state != 0 and state != 2 then Return malformed() End if
+                            functionName = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+                            conflict = findRow(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, functions, functionCount, functionName)
+                            If conflict >= 0 then
+                                Return errorSpan(9, functionName, span(wire0, wire1, wire2, wire3, wire4, wire5, functions[conflict], 2))
+                            End if
+                            If version != 4 and tag(wire0, wire1, wire2, wire3, wire4, wire5, event) == 4 then
+                                returnName = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+                                If findRow(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, records, recordCount, returnName) < 0 then
+                                    Return errorSpan(1, returnName, -1)
+                                End if
+                            End if
+                            Set functions[functionCount] to event
+                            Increase functionCount by 1
+                            Set state to 3
+                            Set params to 0
+                        else
+                            If op == 26 then
+                                If state != 3 or params >= 64 then Return malformed() End if
+                                Increase params by 1
+                            else
+                                If op == 27 then
+                                    If state != 4 or event == 0 or opcode(wire0, wire1, wire2, wire3, wire4, wire5, event - 1) != 23 then
+                                        Return malformed()
+                                    End if
+                                    Set headers[3 + functions[functionCount - 1]] to params
+                                    Set state to 2
+                                else
+                                    If state == 1 or state == 6 then Return malformed() End if
+                                    If state <= 2 then Set state to 5 End if
+                                    If state == 3 then Set state to 4 End if
+                                    If op == 24 then
+                                        If state != 5 then Return malformed() End if
+                                        Set state to 6
+                                    End if
+                                End if
+                            End if
+                        End if
+                    End if
+                End if
+            End if
+        End if
+        Increase event by 1
+    End repeat
+    If state != 6 then Return malformed() End if
+    Set headers[0] to recordCount
+    Set headers[1] to capCount
+    Set headers[2] to functionCount
+    Return ok()
+End function
+
+Function findRow(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    entries: borrow Array<Int>, count: Int, name: Int) returns Int
+    index = 0
+    While index < count do
+        If equalName(src0, src1, src2, name, span(wire0, wire1, wire2, wire3, wire4, wire5, entries[index], 2)) then
+            Return index
+        End if
+        Increase index by 1
+    End while
+    Return -1
+End function
+
+Function findField(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    declaration: Int, width: Int, name: Int) returns Int
+    member = 0
+    While member < width do
+        If equalName(src0, src1, src2, name, span(wire0, wire1, wire2, wire3, wire4, wire5, declaration + 1 + member, 2)) then
+            Return member
+        End if
+        Increase member by 1
+    End while
+    Return -1
+End function
+
+Function setPair(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, event: Int, first: Int, second: Int) returns Bool
+    Return word(wire0, wire1, wire2, wire3, wire4, wire5, event, 10, first) and word(wire0, wire1, wire2, wire3, wire4, wire5, event, 12, second)
+End function
+
+Function resolveSignatures(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>, wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    records: borrow Array<Int>, functions: borrow Array<Int>, headers: borrow Array<Int>, version: Int) returns AnalysisError
+    functionId = 0
+    Repeat headers[2] do
+        first = functions[functionId]
+        event = first
+        While event <= first + headers[3 + first] do
+            If tag(wire0, wire1, wire2, wire3, wire4, wire5, event) == 4 then
+                name = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+                layout = findRow(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, records, headers[0], name)
+                If layout < 0 then Return errorSpan(if version == 4 then 6 else 1, name, -1) End if
+                If not setPair(wire0, wire1, wire2, wire3, wire4, wire5, event, 0, 0)
+                    or not word(wire0, wire1, wire2, wire3, wire4, wire5, event, 14, layout) then Return malformed() End if
+            End if
+            Increase event by 1
+        End while
+        Increase functionId by 1
+    End repeat
+    Return ok()
+End function
+
+Function resolveNames(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>, wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    count: Int, caps: borrow Array<Int>, records: borrow Array<Int>, functions: borrow Array<Int>,
+    headers: borrow Array<Int>) returns AnalysisError
+    names = newIntArray(count, 0)
+    visibility = newIntArray(count, 0)
+    openers = newIntArray(48, 0)
+    blockKinds = newIntArray(48, 0)
+    blockStart = newIntArray(48, 0)
+    next = 0
+    depth = 0
+    event = 0
+    Repeat count do
+        op = opcode(wire0, wire1, wire2, wire3, wire4, wire5, event)
+        If op == 25 or op == 27 then
+            If depth != 0 then Return malformed() End if
+            Set next to 0
+        End if
+        If op == 41 or op == 44 or op == 47 or op == 49 then
+            If depth == 48 then Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+            Set blockStart[depth] to next
+            Set openers[depth] to event
+            Set blockKinds[depth] to op
+            Increase depth by 1
+        End if
+        If op == 45 then
+            If depth == 0 or blockKinds[depth - 1] != 44 then Return malformed() End if
+            Set blockKinds[depth - 1] to 45
+        End if
+        If op == 42 or op == 43 or op == 46 or op == 48 or op == 50 then
+            If depth == 0 then Return malformed() End if
+            expected = if op == 42 then 41 else if op == 43 then 42 else if op == 46 then 45
+                else if op == 48 then 47 else 49
+            If blockKinds[depth - 1] != expected then Return malformed() End if
+            index = blockStart[depth - 1]
+            While index < next do
+                Set visibility[index] to 0
+                Increase index by 1
+            End while
+            If op == 42 then
+                Set blockStart[depth - 1] to next
+                Set blockKinds[depth - 1] to 42
+            else
+                Decrease depth by 1
+            End if
+        End if
+        If op == 51 or op == 52 then
+            level = depth
+            nearest = -1
+            While level > 0 and nearest < 0 do
+                Decrease level by 1
+                kind = blockKinds[level]
+                If kind == 44 then Return malformed() End if
+                If kind == 45 or kind == 47 or kind == 49 then Set nearest to openers[level] End if
+            End while
+            If nearest < 0 or row(wire0, wire1, wire2, wire3, wire4, wire5, event, 10) != nearest then Return malformed() End if
+        End if
+        If op == 26 or op == 21 or op == 49 or op == 3 or op == 22 or op == 34 or op == 40 or op == 61 then
+            define = op == 26 or op == 21 or op == 49
+            slot = if op == 40 or op == 49 or op == 61 then 10 else 2
+            name = span(wire0, wire1, wire2, wire3, wire4, wire5, event, slot)
+            index = next
+            visible = -1
+            expired = -1
+            While index > 0 and visible < 0 do
+                Decrease index by 1
+                If equalName(src0, src1, src2, names[index], name) then
+                    If visibility[index] != 0 then
+                        Set visible to index
+                    else
+                        If expired < 0 then Set expired to names[index] End if
+                    End if
+                End if
+            End while
+            If define then
+                If visible >= 0 then Return errorSpan(9, name, names[visible]) End if
+                Set names[next] to name
+                Set visibility[next] to 1
+                Set visible to next
+                Increase next by 1
+            else
+                If visible < 0 then Return errorSpan(1, name, expired) End if
+            End if
+            If op != 26 and not setPair(wire0, wire1, wire2, wire3, wire4, wire5, event, visible, 0) then Return malformed() End if
+        End if
+        If op == 20 then
+            callName = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+            callee = findRow(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, functions, headers[2], callName)
+            arity = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            If callee < 0 then
+                builtin = if literalName(src0, src1, src2, callName, 37) then 37
+                    else if literalName(src0, src1, src2, callName, 38) then 38 else 0
+                If builtin == 0 then Return errorSpan(1, callName, -1) End if
+                If not setOpcode(wire0, wire1, wire2, wire3, wire4, wire5, event, builtin) then Return malformed() End if
+                Set callee to 0
+            End if
+            If not setPair(wire0, wire1, wire2, wire3, wire4, wire5, event, callee, arity) then Return malformed() End if
+        End if
+        If op == 39 then
+            recordName = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+            layout = findRow(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, records, headers[0], recordName)
+            If layout < 0 then Return errorSpan(1, recordName, -1) End if
+            arguments = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            If not setPair(wire0, wire1, wire2, wire3, wire4, wire5, event, layout, arguments) then Return malformed() End if
+        End if
+        If op == 53 or op == 54 then
+            capName = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            claim = findRow(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, caps, headers[1], capName)
+            If claim < 0 then Return errorSpan(202, capName, -1) End if
+            mode = opcode(wire0, wire1, wire2, wire3, wire4, wire5, caps[claim])
+            If (op == 53 and mode != 28) or (op == 54 and mode != 29) then
+                Return errorSpan(202, capName, span(wire0, wire1, wire2, wire3, wire4, wire5, caps[claim], 2))
+            End if
+            If not setPair(wire0, wire1, wire2, wire3, wire4, wire5, event, claim, 0) then Return malformed() End if
+        End if
+        Increase event by 1
+    End repeat
+    If depth != 0 then Return malformed() End if
+    Return ok()
+End function
+
+Function encodeInt(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>, wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    event: Int, width: Int) returns Int
+    first = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+    last = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+    negative = sourcePages::get(src0, src1, src2, first) == 45
+    index = if negative then first + 1 else first
+    If index == last or (sourcePages::get(src0, src1, src2, index) == 48 and index + 1 < last)
+        or namePart(sourcePages::get(src0, src1, src2, last)) then Return 109 End if
+    If sourcePages::get(src0, src1, src2, last) == 46 and digit(sourcePages::get(src0, src1, src2, last + 1)) then
+        Return 109
+    End if
+    cursor = index
+    While cursor < last do
+        If not digit(sourcePages::get(src0, src1, src2, cursor)) then Return 109 End if
+        Increase cursor by 1
+    End while
+    limbs = newIntArray(8, 0)
+    While index < last do
+        byte = sourcePages::get(src0, src1, src2, index)
+        carry = byte - 48
+        limb = 0
+        While limb < 8 do
+            value = 10 * limbs[limb] + carry
+            Set limbs[limb] to value % 256
+            Set carry to value / 256
+            Increase limb by 1
+        End while
+        If carry != 0 then Return 8 End if
+        Increase index by 1
+    End while
+    limit = width / 8
+    at = limit
+    While at < 8 do
+        If limbs[at] != 0 then Return 8 End if
+        Increase at by 1
+    End while
+    high = limbs[limit - 1]
+    If high >= 128 then
+        If not negative or high > 128 then Return 8 End if
+        Set at to 0
+        While at < limit - 1 do
+            If limbs[at] != 0 then Return 8 End if
+            Increase at by 1
+        End while
+    End if
+    negateCarry = 1
+    Set at to 0
+    While at < 8 do
+        part = limbs[at]
+        If negative then
+            Set part to 255 - part + negateCarry
+            Set negateCarry to part / 256
+        End if
+        If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, 22 + 18 * event + at, part % 256) then
+            Return 109
+        End if
+        Increase at by 1
+    End while
+    Return 0
+End function
+
+Function scalarTag(mode: Int) returns Int
+    Return if mode == 5 or mode == 6 then 3 else mode
+End function
+
+Function signatureType(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int) returns Int
+    mode = tag(wire0, wire1, wire2, wire3, wire4, wire5, event)
+    Return if mode == 4 then 8 + row(wire0, wire1, wire2, wire3, wire4, wire5, event, 14) else mode
+End function
+
+Function stackType(value: Int) returns Int
+    Return value % 2048
+End function
+
+Function stackProducer(value: Int) returns Int
+    Return value / 2048
+End function
+
+Function expressionFloor(armBases: borrow Array<Int>, arms: Int,
+    arrayBases: borrow Array<Int>, arrays: Int) returns Int
+    armBase = if arms == 0 then 0 else armBases[arms - 1]
+    arrayBase = if arrays == 0 then 0 else arrayBases[arrays - 1]
+    Return if armBase >= arrayBase then armBase else arrayBase
+End function
+
+Function prepareLoan(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, loanEnds: borrow mutable Array<Int>, value: Int,
+    event: Int, mode: Int) returns AnalysisError
+    sourceRow = stackProducer(value)
+    expected = if mode == 34 then 34 else 3
+    If sourceRow >= event or stackType(value) != 3 or loanEnds[sourceRow] != 0 then Return malformed() End if
+    If opcode(wire0, wire1, wire2, wire3, wire4, wire5, sourceRow) != expected then
+        Return errorAt(17, wire0, wire1, wire2, wire3, wire4, wire5, sourceRow)
+    End if
+    If not setOpcode(wire0, wire1, wire2, wire3, wire4, wire5, sourceRow, mode) then Return malformed() End if
+    Set loanEnds[sourceRow] to event + 1
+    Return ok()
+End function
+
+Function typeCall(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, loanEnds: borrow mutable Array<Int>, event: Int,
+    functions: borrow Array<Int>, records: borrow Array<Int>, recordWidths: borrow Array<Int>, headers: borrow Array<Int>,
+    values: borrow Array<Int>, base: Int) returns AnalysisError
+    op = opcode(wire0, wire1, wire2, wire3, wire4, wire5, event)
+    arity = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+    targetId = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+    declaration = if op == 20 then functions[targetId] else 0
+    expected = if op == 20 then headers[3 + declaration] else if op == 39 then recordWidths[targetId]
+        else if op == 37 then 2 else 1
+    If arity != expected then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+    arg = 0
+    While arg < arity do
+        mode = if op == 20 then signatureType(wire0, wire1, wire2, wire3, wire4, wire5, declaration + 1 + arg)
+            else if op == 39 then tag(wire0, wire1, wire2, wire3, wire4, wire5, records[targetId] + 1 + arg) else if op == 37 then 1 else 5
+        value = values[base + arg]
+        If stackType(value) != scalarTag(mode) then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+        If mode == 5 or mode == 6 then
+            check = prepareLoan(wire0, wire1, wire2, wire3, wire4, wire5, loanEnds, value, event, if mode == 5 then 56 else 57)
+            If Field named code of check != 0 then Return check End if
+        End if
+        Increase arg by 1
+    End while
+    Return ok()
+End function
+
+Function validJoin(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    opener: Int, alternative: Int, join: Int) returns Bool
+    relatedFirst = row(wire0, wire1, wire2, wire3, wire4, wire5, opener, 6)
+    relatedLast = row(wire0, wire1, wire2, wire3, wire4, wire5, opener, 8)
+    operatorFirst = row(wire0, wire1, wire2, wire3, wire4, wire5, alternative, 2)
+    operatorLast = row(wire0, wire1, wire2, wire3, wire4, wire5, alternative, 4)
+    If relatedFirst != 65535 then
+        Return row(wire0, wire1, wire2, wire3, wire4, wire5, join, 6) == 65535
+            and row(wire0, wire1, wire2, wire3, wire4, wire5, join, 2) == relatedFirst
+            and row(wire0, wire1, wire2, wire3, wire4, wire5, join, 4) == relatedLast
+            and relatedFirst < row(wire0, wire1, wire2, wire3, wire4, wire5, opener, 2)
+            and row(wire0, wire1, wire2, wire3, wire4, wire5, opener, 4) <= operatorFirst and operatorLast < relatedLast
+    End if
+    If row(wire0, wire1, wire2, wire3, wire4, wire5, join, 6) != operatorFirst
+        or row(wire0, wire1, wire2, wire3, wire4, wire5, join, 8) != operatorLast
+        or row(wire0, wire1, wire2, wire3, wire4, wire5, opener, 4) > operatorFirst
+        or operatorLast > row(wire0, wire1, wire2, wire3, wire4, wire5, join, 2) then Return false End if
+    length = operatorLast - operatorFirst
+    first = sourcePages::get(src0, src1, src2, operatorFirst)
+    second = sourcePages::get(src0, src1, src2, operatorFirst + 1)
+    disjunction = length == 2 and ((first == 111 and second == 114) or (first == 124 and second == 124))
+    conjunction = (length == 2 and first == 38 and second == 38)
+        or (length == 3 and first == 97 and second == 110 and sourcePages::get(src0, src1, src2, operatorFirst + 2) == 100)
+    If not disjunction and not conjunction then Return false End if
+    If disjunction and alternative != opener + 2 then Return false End if
+    If conjunction and join != alternative + 2 then Return false End if
+    constant = if disjunction then opener + 1 else alternative + 1
+    expected = if disjunction then 1 else 0
+    Return opcode(wire0, wire1, wire2, wire3, wire4, wire5, constant) == 2 and row(wire0, wire1, wire2, wire3, wire4, wire5, constant, 10) == expected
+        and row(wire0, wire1, wire2, wire3, wire4, wire5, constant, 2) == operatorFirst
+        and row(wire0, wire1, wire2, wire3, wire4, wire5, constant, 4) == operatorLast
+End function
+
+Function checkTypes(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>, wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    count: Int, width: Int, functions: borrow Array<Int>, records: borrow Array<Int>, recordWidths: borrow Array<Int>,
+    headers: borrow Array<Int>,
+    loanEnds: borrow mutable Array<Int>) returns AnalysisError
+    values = newIntArray(count, 0)
+    bindings = newIntArray(count, 0)
+    armBases = newIntArray(count, 0)
+    armOpeners = newIntArray(count, 0)
+    armAlternatives = newIntArray(count, 0)
+    firstTags = newIntArray(count, 0)
+    arrayBases = newIntArray(count, 0)
+    arrayStarts = newIntArray(count, 0)
+    arrayArms = newIntArray(count, 0)
+    arrayNext = newIntArray(count, 0)
+    eachSources = newIntArray(48, 0)
+    depth = 0
+    floor = 0
+    arms = 0
+    arrays = 0
+    eachDepth = 0
+    pending = 0
+    blocks = 0
+    next = 0
+    returnType = 0
+    functionRow = 0
+    displayOpen = false
+    loopGuard = false
+    event = 0
+    Repeat count do
+        op = opcode(wire0, wire1, wire2, wire3, wire4, wire5, event)
+        id = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+        result = 0
+        If op == 41 or op == 44 or op == 47 or op == 49 then Increase blocks by 1 End if
+        If op == 43 or op == 46 or op == 48 or op == 50 then Decrease blocks by 1 End if
+        display = displayRow(op)
+        boundary = (op >= 21 and op <= 27) or op == 35 or (op >= 41 and op <= 52)
+            or op == 54 or display or op == 61
+        If (pending != 0 and boundary) or (arrays != 0 and (boundary or op == 36)) then
+            Return malformed()
+        End if
+        If displayOpen and not display and (boundary or op == 36) then Return malformed() End if
+        If op == 44 then Set loopGuard to true End if
+        If op == 45 then Set loopGuard to false End if
+        If op == 25 or op == 27 then
+            If depth != 0 or arms != 0 or pending != 0 or eachDepth != 0 then Return malformed() End if
+            Set next to 0
+            Set returnType to if op == 25 then signatureType(wire0, wire1, wire2, wire3, wire4, wire5, event) else 0
+            Set functionRow to event
+        End if
+        If op == 26 then
+            Set bindings[next] to signatureType(wire0, wire1, wire2, wire3, wire4, wire5, event)
+            Increase next by 1
+        End if
+        If op == 1 then
+            failure = encodeInt(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, event, width)
+            If failure != 0 then Return errorAt(failure, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+            Set result to 1
+        End if
+        If op == 2 then Set result to 2 End if
+        If op == 68 then Set result to 7 End if
+        If op == 3 or op == 34 then
+            If id >= next then Return malformed() End if
+            Set result to scalarTag(bindings[id])
+            If op == 34 and result != 3 then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+            If op == 3 and result == 7 then
+                following = opcode(wire0, wire1, wire2, wire3, wire4, wire5, event + 1)
+                If following != 66 and following != 67 then
+                    Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, event)
+                End if
+                If depth != 0 or arms != 0 or arrays != 0 or pending != 0 then Return malformed() End if
+                If not setOpcode(wire0, wire1, wire2, wire3, wire4, wire5, event, 69) then Return malformed() End if
+            End if
+            If op == 3 and result == 3 and returnType == 3 and opcode(wire0, wire1, wire2, wire3, wire4, wire5, event + 1) == 23 then
+                If bindings[id] != 3 then
+                    Return errorSpan(17, span(wire0, wire1, wire2, wire3, wire4, wire5, event, 2),
+                        span(wire0, wire1, wire2, wire3, wire4, wire5, functionRow + 1 + id, 2))
+                End if
+                If blocks != 0 or opcode(wire0, wire1, wire2, wire3, wire4, wire5, event + 2) != 27 then
+                    Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, event)
+                End if
+                If depth != 0 or arms != 0 or arrays != 0 or pending != 0 then Return malformed() End if
+                If not setOpcode(wire0, wire1, wire2, wire3, wire4, wire5, event, 59) then Return malformed() End if
+                Set bindings[id] to 0
+            End if
+        End if
+        If op >= 4 and op <= 16 then
+            unary = op == 9 or op == 16
+            operands = if unary then 1 else 2
+            If depth - floor < operands then Return malformed() End if
+            Decrease depth by operands
+            left = stackType(values[depth])
+            If unary then
+                expected = if op == 16 then 2 else 1
+                If left != expected then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+            else
+                right = stackType(values[depth + 1])
+                If left != right or (left != 1 and ((op != 14 and op != 15) or left != 2)) then
+                    Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event)
+                End if
+            End if
+            Set result to if op >= 10 then 2 else 1
+        End if
+        If op == 17 then
+            If depth <= floor then Return malformed() End if
+            Decrease depth by 1
+            If stackType(values[depth]) != 2 then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+            Set armBases[arms] to depth
+            Set armOpeners[arms] to event
+            Set firstTags[arms] to 0
+            Increase arms by 1
+            Set floor to depth
+        End if
+        If op == 18 or op == 19 then
+            If arms == 0 or depth != floor + 1 then Return malformed() End if
+            If arrays != 0 and arrayArms[arrays - 1] >= arms then Return malformed() End if
+            arm = arms - 1
+            mode = stackType(values[floor])
+            If op == 18 then
+                If firstTags[arm] != 0 then Return malformed() End if
+                Set firstTags[arm] to mode
+                Set armAlternatives[arm] to event
+                Set depth to floor
+            else
+                If firstTags[arm] == 0 then Return malformed() End if
+                If not validJoin(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, armOpeners[arm],
+                    armAlternatives[arm], event) then Return malformed() End if
+                If firstTags[arm] != mode or mode > 2 then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+                Set result to mode
+                Set depth to floor
+                Decrease arms by 1
+                Set floor to expressionFloor(armBases, arms, arrayBases, arrays)
+            End if
+        End if
+        If op == 62 then
+            Set arrayBases[arrays] to depth
+            Set arrayStarts[arrays] to event
+            Set arrayArms[arrays] to arms
+            Set arrayNext[arrays] to 0
+            Increase arrays by 1
+            Set floor to depth
+        End if
+        If op == 63 or op == 64 then
+            If arrays == 0 then Return malformed() End if
+            build = arrays - 1
+            start = arrayStarts[build]
+            lengthLiteral = row(wire0, wire1, wire2, wire3, wire4, wire5, start, 10)
+            base = arrayBases[build]
+            If arms != arrayArms[build] then Return malformed() End if
+            If op == 63 then
+                If id != arrayNext[build] or id >= lengthLiteral or depth != base + 1 then Return malformed() End if
+                If stackType(values[base]) != 1 then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+                Set arrayNext[build] to id + 1
+                Set depth to base
+            else
+                If arrayNext[build] != lengthLiteral or depth != base then Return malformed() End if
+                If not word(wire0, wire1, wire2, wire3, wire4, wire5, start, 12, 1) then Return malformed() End if
+                Decrease arrays by 1
+                Set floor to expressionFloor(armBases, arms, arrayBases, arrays)
+                Set result to 3
+            End if
+        End if
+        If op == 20 or op == 37 or op == 38 or op == 39 then
+            args = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+            If depth - floor < args then Return malformed() End if
+            Decrease depth by args
+            check = typeCall(wire0, wire1, wire2, wire3, wire4, wire5, loanEnds, event, functions, records, recordWidths, headers, values, depth)
+            If Field named code of check != 0 then Return check End if
+            Set result to if op == 20 then signatureType(wire0, wire1, wire2, wire3, wire4, wire5, functions[id])
+                else if op == 37 then 3 else if op == 38 then 1 else 8 + id
+        End if
+        If op >= 21 and op <= 24 then
+            If arms != 0 or depth != 1 then Return malformed() End if
+            value = stackType(values[0])
+            If (op == 21 or op == 22) and value == 7 then
+                textProducer = stackProducer(values[0])
+                If opcode(wire0, wire1, wire2, wire3, wire4, wire5, textProducer) != 68 then
+                    Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, textProducer)
+                End if
+            End if
+            If op == 21 then
+                If id != next then Return malformed() End if
+                If value == 3 then
+                    producerOp = opcode(wire0, wire1, wire2, wire3, wire4, wire5, stackProducer(values[0]))
+                    If producerOp != 37 and producerOp != 53 and producerOp != 64 and producerOp != 20 then
+                        Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, stackProducer(values[0]))
+                    End if
+                End if
+                Set bindings[next] to value
+                Increase next by 1
+            else
+                If op == 22 then
+                    If id >= next then Return malformed() End if
+                    If value != scalarTag(bindings[id]) then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+                    If value == 3 then Return errorAt(108, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+                else
+                    If op == 23 and blocks == 0 and opcode(wire0, wire1, wire2, wire3, wire4, wire5, event + 1) != 27 then
+                        Return malformed()
+                    End if
+                    If op == 24 and (blocks != 0 or returnType != 0 or event + 1 != count) then Return malformed() End if
+                    required = if op == 23 then returnType else 1
+                    If required == 0 or value != required then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+                End if
+            End if
+            Set depth to 0
+        End if
+        If op == 33 or op == 35 or op == 53 then
+            If depth - floor < 2 then Return malformed() End if
+            Decrease depth by 2
+            firstType = if op == 53 then 1 else 3
+            If stackType(values[depth]) != firstType or stackType(values[depth + 1]) != 1 then
+                Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event)
+            End if
+            If op == 33 then
+                access = prepareLoan(wire0, wire1, wire2, wire3, wire4, wire5, loanEnds, values[depth], event, 56)
+                If Field named code of access != 0 then Return access End if
+                Set result to 1
+            else
+                If op == 35 then
+                    If depth != 0 or arms != 0 or opcode(wire0, wire1, wire2, wire3, wire4, wire5, stackProducer(values[0])) != 34 then
+                        Return malformed()
+                    End if
+                    Set pending to values[0]
+                else
+                    Set result to 3
+                End if
+            End if
+        End if
+        If op == 36 then
+            If depth != 1 or arms != 0 or pending == 0 then Return malformed() End if
+            If stackType(values[0]) != 1 then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+            reserved = prepareLoan(wire0, wire1, wire2, wire3, wire4, wire5, loanEnds, pending, event, 34)
+            If Field named code of reserved != 0 then Return reserved End if
+            Set pending to 0
+            Set depth to 0
+        End if
+        If op == 40 or op == 61 then
+            If id >= next then Return malformed() End if
+            fieldName = span(wire0, wire1, wire2, wire3, wire4, wire5, event, if op == 40 then 2 else 14)
+            layout = bindings[id] - 8
+            If layout < 0 then Return errorSpan(5, fieldName, -1) End if
+            If layout >= headers[0] then Return malformed() End if
+            declaration = records[layout]
+            field = findField(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, declaration, recordWidths[layout], fieldName)
+            If field < 0 then Return errorSpan(1, fieldName, -1) End if
+            memberType = tag(wire0, wire1, wire2, wire3, wire4, wire5, declaration + 1 + field)
+            If not word(wire0, wire1, wire2, wire3, wire4, wire5, event, 12, field)
+                or not word(wire0, wire1, wire2, wire3, wire4, wire5, event, 14, layout) then Return malformed() End if
+            If op == 40 then
+                Set result to memberType
+            else
+                If depth != 1 or arms != 0 then Return malformed() End if
+                If stackType(values[0]) != memberType then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+                If not word(wire0, wire1, wire2, wire3, wire4, wire5, event, 16, 0) then Return malformed() End if
+                Set depth to 0
+            End if
+        End if
+        If op == 41 or op == 45 or op == 47 or op == 49 or op == 54 then
+            If depth != 1 or arms != 0 then Return malformed() End if
+            required = if op == 47 then 1 else if op == 49 or op == 54 then 3 else 2
+            If stackType(values[0]) != required then Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event) End if
+            If op == 49 or op == 54 then
+                If stackProducer(values[0]) + 1 != event then Return malformed() End if
+                If op == 49 then
+                    If eachDepth >= 48 or next != id then Return malformed() End if
+                    Set eachSources[eachDepth] to values[0]
+                    Increase eachDepth by 1
+                    Set bindings[next] to 1
+                    Increase next by 1
+                    If not setTag(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) then Return malformed() End if
+                else
+                    writeLoan = prepareLoan(wire0, wire1, wire2, wire3, wire4, wire5, loanEnds, values[0], event, 56)
+                    If Field named code of writeLoan != 0 then Return writeLoan End if
+                End if
+            End if
+            Set depth to 0
+        End if
+        If display then
+            If arms != 0 or loopGuard then Return malformed() End if
+            If op == 66 or op == 67 then
+                If depth != 1 then Return malformed() End if
+                part = stackType(values[0])
+                If part != 1 and part != 2 and part != 7 then
+                    Return errorAt(5, wire0, wire1, wire2, wire3, wire4, wire5, event)
+                End if
+                Set depth to 0
+            else
+                If depth != 0 then Return malformed() End if
+            End if
+            Set displayOpen to op == 65 or op == 66
+        End if
+        If op == 42 or op == 43 or op == 44 or op == 46 or op == 48 or op == 50
+            or op == 51 or op == 52 then
+            If depth != 0 or arms != 0 then Return malformed() End if
+            If op == 50 then
+                If eachDepth == 0 then Return malformed() End if
+                Decrease eachDepth by 1
+                traversalLoan = prepareLoan(wire0, wire1, wire2, wire3, wire4, wire5, loanEnds, eachSources[eachDepth], event, 58)
+                If Field named code of traversalLoan != 0 then Return traversalLoan End if
+            End if
+        End if
+        If result != 0 then
+            If result >= 8 and not word(wire0, wire1, wire2, wire3, wire4, wire5, event, 14, result - 8) then Return malformed() End if
+            If not setTag(wire0, wire1, wire2, wire3, wire4, wire5, event, if result >= 8 then 4 else result) then Return malformed() End if
+            Set values[depth] to 2048 * event + result
+            Increase depth by 1
+        End if
+        Increase event by 1
+    End repeat
+    If displayOpen then Return malformed() End if
+    Return ok()
+End function
+
+Function shared(op: Int) returns Bool
+    Return op == 56 or op == 58
+End function
+
+Function checkAccess(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    loanEnds: borrow Array<Int>, count: Int) returns AnalysisError
+    active = newIntArray(count, 0)
+    paramRows = newIntArray(64, 0)
+    depth = 0
+    params = 0
+    event = 0
+    Repeat count do
+        op = opcode(wire0, wire1, wire2, wire3, wire4, wire5, event)
+        If op == 25 or op == 27 then
+            If depth != 0 then Return malformed() End if
+            Set params to 0
+        End if
+        If op == 26 then
+            Set paramRows[params] to event
+            Increase params by 1
+        End if
+        If op == 3 and tag(wire0, wire1, wire2, wire3, wire4, wire5, event) == 3 then Return malformed() End if
+        If op == 59 then
+            moved = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            If moved < params then Return malformed() End if
+            index = 0
+            While index < depth do
+                previous = active[index]
+                If row(wire0, wire1, wire2, wire3, wire4, wire5, previous, 10) == moved then
+                    Return errorSpan(17, span(wire0, wire1, wire2, wire3, wire4, wire5, event, 2), span(wire0, wire1, wire2, wire3, wire4, wire5, previous, 2))
+                End if
+                Increase index by 1
+            End while
+        End if
+        If op == 34 or (op >= 56 and op <= 58) then
+            If loanEnds[event] <= event + 1 then Return malformed() End if
+            id = row(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            accessName = span(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+            If id < params and tag(wire0, wire1, wire2, wire3, wire4, wire5, paramRows[id]) == 5 and not shared(op) then
+                Return errorSpan(17, accessName, span(wire0, wire1, wire2, wire3, wire4, wire5, paramRows[id], 2))
+            End if
+            prior = depth
+            While prior > 0 do
+                Decrease prior by 1
+                previous = active[prior]
+                kind = opcode(wire0, wire1, wire2, wire3, wire4, wire5, previous)
+                If row(wire0, wire1, wire2, wire3, wire4, wire5, previous, 10) == id and (not shared(op) or kind == 57) then
+                    Return errorSpan(17, accessName, span(wire0, wire1, wire2, wire3, wire4, wire5, previous, 2))
+                End if
+            End while
+            Set active[depth] to event
+            Increase depth by 1
+        End if
+        If op == 23 or op == 24 or op == 51 or op == 52 then
+            index = 0
+            While index < depth do
+                If opcode(wire0, wire1, wire2, wire3, wire4, wire5, active[index]) != 58 then Return malformed() End if
+                Increase index by 1
+            End while
+        End if
+        While depth > 0 and loanEnds[active[depth - 1]] == event + 1 do
+            Decrease depth by 1
+        End while
+        If depth > 0 and loanEnds[active[depth - 1]] < event + 1 then Return malformed() End if
+        Increase event by 1
+    End repeat
+    If depth != 0 then Return malformed() End if
+    Return ok()
+End function
+
+Function loadWire(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    first: borrow Array<Int>, version: Int) returns Int
+    ceiling = 17 + 18 * codePages::rowCapacity(version)
+    offset = 0
+    For each byte in first do
+        If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, offset, byte) then Return -1 End if
+        Increase offset by 1
+    End for
+    If offset < 4096 then Return offset End if
+    While offset < ceiling do
+        limit = if ceiling - offset < 4096 then ceiling - offset else 4096
+        bytes = Read bytes from parsed at offset offset up to limit End read
+        index = 0
+        For each byte in bytes do
+            If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, offset + index, byte) then Return -1 End if
+            Increase index by 1
+        End for
+        Increase offset by index
+        If index < limit then Return offset End if
+    End while
+    Return -1
+End function
+
+Function frameCount(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    available: Int, sourceSize: Int) returns Int
+    If available < 34 then Return 0 End if
+    versionAndProfile = codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, 4)
+    If versionAndProfile < 514 or versionAndProfile > 516 then Return 0 End if
+    sourceLimit = if versionAndProfile == 514 then 12288 else sourcePages::capacity()
+    If sourceSize <= 0 or sourceSize > sourceLimit then Return 0 End if
+    If codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, 0) != 22867
+        or codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, 2) != 20549
+        or codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, 6) != 256
+        or codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, 8) != sourceSize then Return 0 End if
+    count = codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, 10)
+    mark = 12 + 18 * count
+    If count < 2 or count > codePages::rowCapacity(versionAndProfile % 256) or available != mark + 4
+        or codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, mark) != 20292
+        or codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, mark + 2) != 17742 then Return 0 End if
+    Return count
+End function
+
+Function writeWire(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    available: Int) returns Int
+    offset = 0
+    While offset < available do
+        size = if offset + 4096 < available then 4096 else available - offset
+        bytes = newIntArray(size, 0)
+        index = 0
+        Repeat size do
+            Set bytes[index] to codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, offset + index)
+            Increase index by 1
+        End repeat
+        Write bytes from bytes to resolved End write
+        Increase offset by size
+    End while
+    Return 0
+End function
+
+Function analyze(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    sourceSize: Int, width: Int) returns AnalysisError
+    wire0 = newIntArray(4096, 0)
+    wire1 = newIntArray(4096, 0)
+    wire2 = newIntArray(4096, 0)
+    first = Read bytes from parsed at offset 0 up to 4096 End read
+    If length(first) < 5 then Return malformed() End if
+    version = first[4]
+    extraCells = codePages::secondBankCells(version)
+    wire3 = newIntArray(extraCells, 0)
+    wire4 = newIntArray(extraCells, 0)
+    wire5 = newIntArray(extraCells, 0)
+    available = loadWire(wire0, wire1, wire2, wire3, wire4, wire5, first, version)
+    count = frameCount(wire0, wire1, wire2, wire3, wire4, wire5, available, sourceSize)
+    If count == 0 then Return malformed() End if
+    caps = newIntArray(2, 0)
+    records = newIntArray(count / 3, 0)
+    recordWidths = newIntArray(count / 3, 0)
+    functions = newIntArray(count, 0)
+    headers = newIntArray(count + 3, 0)
+    checked = checkPrelude(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, sourceSize, count, version,
+        caps, records, recordWidths, functions, headers)
+    If Field named code of checked != 0 then Return checked End if
+    signatures = resolveSignatures(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, records, functions, headers, version)
+    If Field named code of signatures != 0 then Return signatures End if
+    names = resolveNames(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, count, caps, records, functions, headers)
+    If Field named code of names != 0 then Return names End if
+    loanEnds = newIntArray(count, 0)
+    types = checkTypes(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, count, width, functions, records, recordWidths, headers, loanEnds)
+    If Field named code of types != 0 then Return types End if
+    accesses = checkAccess(wire0, wire1, wire2, wire3, wire4, wire5, loanEnds, count)
+    If Field named code of accesses != 0 then Return accesses End if
+    If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, 3, 82)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, 6, width) then Return malformed() End if
+    written = writeWire(wire0, wire1, wire2, wire3, wire4, wire5, available)
+    Return ok()
+End function
+
+Function captureSource(src0: borrow mutable Array<Int>, src1: borrow mutable Array<Int>,
+    src2: borrow mutable Array<Int>) returns Int
+    sourceLimit = sourcePages::capacity()
+    size = 0
+    While size < sourceLimit do
+        amount = if sourceLimit - size < 4096 then sourceLimit - size else 4096
+        chunk = Read bytes from source at offset size up to amount End read
+        Set size to sourcePages::append(src0, src1, src2, size, chunk)
+        If size < 0 then Return -1 End if
+        If length(chunk) < amount then Return size End if
+    End while
+    excess = Read bytes from source at offset size up to 1 End read
+    Return if length(excess) == 0 then size else -1
+End function
+
+Function run() returns AnalysisError
+    targetBytes = Read bytes from target at offset 0 up to 2 End read
+    If length(targetBytes) != 1 then Return malformed() End if
+    width = targetBytes[0]
+    If width != 32 and width != 64 then Return malformed() End if
+    src0 = newIntArray(4096, 0)
+    src1 = newIntArray(4096, 0)
+    src2 = newIntArray(4096, 0)
+    size = captureSource(src0, src1, src2)
+    If size <= 0 then Return malformed() End if
+    Return analyze(src0, src1, src2, size, width)
+End function
+
+status = run()
+code = Field named code of status
+If code != 0 then
+    prefix = "ERROR G00"
+    If code >= 10 then Set prefix to "ERROR G0" End if
+    If code >= 100 then Set prefix to "ERROR B" End if
+    If code >= 200 then
+        Set prefix to "ERROR H00"
+        Set code to code - 200
+    End if
+    Display prefix, code, " ", Field named first of status, " ", Field named last of status,
+        " ", Field named relatedFirst of status, " ", Field named relatedLast of status
+End if
+Yield if code == 0 then 0 else 1

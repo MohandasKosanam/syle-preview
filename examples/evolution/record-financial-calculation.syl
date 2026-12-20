@@ -1,0 +1,15 @@
+Record Invoice(cents: Int, taxable: Bool, discount: Int)
+Function charge(row: Invoice) returns Invoice
+    net = Field named cents of row - Field named discount of row
+    tax = if Field named taxable of row then net * 10 / 100 else 0
+    Set Field named cents of row to net + tax
+    Return row
+End function
+
+first = New record Invoice(3900, true, 500)
+second = New record Invoice(1200, false, 200)
+billedFirst = charge(first)
+billedSecond = charge(second)
+Display Field named cents of billedFirst
+Display Field named cents of billedSecond
+Yield Field named cents of billedFirst + Field named cents of billedSecond

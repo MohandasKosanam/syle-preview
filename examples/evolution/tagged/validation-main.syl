@@ -1,0 +1,17 @@
+Import "validation.syl" as validation
+
+Function pass(value: Result<Bool>) returns Result<Bool>
+    Return value
+End function
+
+score = 0
+amount = 0
+Read score
+Read amount
+grades = pass(validation::marks(score))
+charge = validation::cents(amount, 10000)
+Display Match result grades with
+    Ok passed then if passed then 1 else 0
+    Error code then code
+End match
+Yield Match result charge with Ok cents then cents Error code then -code End match

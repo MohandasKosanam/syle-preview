@@ -1,0 +1,19 @@
+Function increment(values: borrow mutable Array<Int>) returns Int
+    Set values[0] to values[0] + 1
+    Return values[0]
+End function
+
+Function readFirst(values: borrow Array<Int>) returns Int
+    Return values[0]
+End function
+
+Function forward(values: borrow mutable Array<Int>) returns Int
+    before = readFirst(values)
+    updated = increment(values)
+    Set values[0] to updated + before
+    Return readFirst(values)
+End function
+
+values = newIntArray(1, 4)
+Display forward(values)
+Yield values[0]

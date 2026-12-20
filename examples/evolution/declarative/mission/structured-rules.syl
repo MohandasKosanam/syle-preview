@@ -1,0 +1,24 @@
+Export Function firstMerit(values: borrow Array<Int>, threshold: Int) returns Option<Int>
+    For each mark at offset in values do
+        If the current element is at least threshold then
+            Return Some of (the current index)
+        End if
+    End for
+    Return None of Int
+End function
+
+Export Function classify(score: Int) returns Result<Int>
+    If score is less than 0 or score is greater than 100 then
+        Return Failure of Int(17)
+    End if
+    If score is at least 80 then
+        Return Success of (2)
+    End if
+    Return Success of (if score >= 50 then 1 else 0)
+End function
+
+Export Function scholarship(amount: Int) returns Int
+    If amount is less than 100 then Return 0 End if
+    Compute amount * 10 / 100 End compute
+    Return the result
+End function

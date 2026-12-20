@@ -1,0 +1,9 @@
+Function find(values: borrow Array<Bool>, limits: borrow Array<Int>) returns Array<Bool>
+    Return Collect of (10 divided by limits[the current index]) is at least 1
+        for enabled at position in values where enabled End collect
+End function
+
+enabled = [true, false, true]
+limits = [2, 0, 0]
+selected = find(enabled, limits)
+Yield length(selected)

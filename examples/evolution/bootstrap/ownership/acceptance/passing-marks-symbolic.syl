@@ -1,0 +1,17 @@
+Function passing(marks: Array<Int>, cutoff: Int) returns Array<Int>
+    Return Collect of the current element for mark in marks
+        where the current element >= cutoff
+    End collect
+End function
+
+Function average(scores: Array<Int>) returns Int
+    If length(scores) == 0 then
+        Return 0
+    End if
+    Return (Sum of score for score in scores End sum) / length(scores)
+End function
+
+marks = [85, 32, 76, 25, 91]
+selected = passing(marks, 35)
+Display length(selected)
+Yield average(selected)

@@ -1,0 +1,2969 @@
+Import "code-pages.syl" as codePages
+Import "source-pages.syl" as sourcePages
+Import "vocabulary.syl" as vocabulary
+Import "text-phrases.syl" as textPhrases
+
+Require input file source
+Require input file resolved
+Require output file ir
+
+Record Metadata(capabilities: Int, literals: Int, aliases: Int, tagged: Bool)
+
+Function rowOffset(event: Int) returns Int
+    Return 12 + 18 * event
+End function
+
+Function byteAt(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, column: Int) returns Int
+    Return codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, rowOffset(event) + column)
+End function
+
+Function wordAt(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, column: Int) returns Int
+    Return codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, rowOffset(event) + column)
+End function
+
+Function setWord(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, event: Int, column: Int, value: Int) returns Bool
+    Return codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, rowOffset(event) + column, value)
+End function
+
+Function storePage(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, page: borrow Array<Int>, start: Int) returns Bool
+    index = 0
+    While index < length(page) do
+        If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, start + index, page[index]) then Return false End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Function traversalStart(op: Int) returns Bool
+    Return op == 49 or op == 76 or op == 85
+End function
+
+Function aggregationStart(op: Int) returns Bool
+    Return op == 77 or op == 79 or op == 82
+End function
+
+Function scalarTag(tag: Int) returns Bool
+    Return tag == 1 or tag == 2
+End function
+
+Function taggedTag(tag: Int) returns Bool
+    Return tag >= 16 and tag <= 19
+End function
+
+Function ownedTag(tag: Int) returns Bool
+    Return tag == 20 or tag == 21
+End function
+
+Function payloadTag(tag: Int) returns Bool
+    Return scalarTag(tag) or tag == 7
+End function
+
+Function taggedFamily(family: Int) returns Bool
+    Return family == 1 or family == 2
+End function
+
+Function taggedType(family: Int, payload: Int) returns Int
+    Return if payload == 7 then 275 + family else 269 + 2 * family + payload
+End function
+
+Function arrayTag(tag: Int) returns Bool
+    Return tag == 3 or tag == 8
+End function
+
+Function intrinsicName(id: Int) returns Array<Int>
+    If id == 0 then Return [98, 121, 116, 101, 76, 101, 110, 103, 116, 104] End if
+    If id == 1 then Return [116, 101, 120, 116, 69, 113, 117, 97, 108, 115] End if
+    If id == 2 then Return [99, 108, 111, 110, 101] End if
+    If id == 3 then Return [99, 111, 110, 99, 97, 116] End if
+    If id == 4 then Return [115, 99, 97, 108, 97, 114, 76, 101, 110, 103, 116, 104] End if
+    If id == 5 then Return [99, 111, 100, 101, 80, 111, 105, 110, 116, 65, 116] End if
+    If id == 6 then Return [114, 101, 118, 101, 114, 115, 101, 84, 101, 120, 116] End if
+    If id == 7 then Return [116, 101, 120, 116, 73, 110, 100, 101, 120, 79, 102] End if
+    Return [105, 115, 80, 97, 108, 105, 110, 100, 114, 111, 109, 101]
+End function
+
+Function intrinsicTag(id: Int) returns Int
+    If id < 0 or id >= 9 then Return 0 End if
+    If id == 2 or id == 3 or id == 6 then Return 7 End if
+    If id == 5 or id == 7 then Return 16 End if
+    Return if id == 1 or id == 8 then 2 else 1
+End function
+
+Function intrinsicArity(id: Int) returns Int
+    Return if id == 1 or id == 3 or id == 5 or id == 7 then 2 else 1
+End function
+
+Function validTag(op: Int, tag: Int) returns Bool
+    If op == 95 then Return scalarTag(tag) or tag == 7 or tag == 16 End if
+    If op == 96 then Return tag == 18 or tag == 19 or tag == 21 End if
+    If op == 97 then Return payloadTag(tag) End if
+    If op == 1 or (op >= 4 and op <= 9) or op == 38 or op == 78 or op == 81 then Return tag == 1 End if
+    If op == 33 or traversalStart(op) or aggregationStart(op) or op == 87 then Return scalarTag(tag) End if
+    If op == 2 or (op >= 10 and op <= 16) then Return tag == 2 End if
+    If op == 53 then Return tag == 3 End if
+    If (op == 56 or op == 59) and tag == 7 then Return true End if
+    If op == 59 and ownedTag(tag) then Return true End if
+    If op == 34 or op == 37 or (op >= 56 and op <= 59) or op == 64 or op == 84 or op == 86 then Return arrayTag(tag) End if
+    If op == 68 or op == 69 then Return tag == 7 End if
+    If op == 39 then Return tag == 4 End if
+    If op == 3 then Return scalarTag(tag) or tag == 4 or taggedTag(tag) End if
+    If op == 20 or op == 25 then Return scalarTag(tag) or arrayTag(tag) or tag == 4 or tag == 7 or taggedTag(tag) or ownedTag(tag) End if
+    If op == 26 then Return (tag >= 1 and tag <= 10) or tag == 13 or taggedTag(tag) or ownedTag(tag) End if
+    If op == 19 then Return scalarTag(tag) or taggedTag(tag) End if
+    If op == 31 or op == 40 then Return scalarTag(tag) End if
+    If op == 92 or op == 94 then Return payloadTag(tag) End if
+    If op >= 89 and op <= 91 then Return taggedTag(tag) or ownedTag(tag) End if
+    If op == 93 then Return tag == 0 or tag == 1 End if
+    Return tag == 0
+End function
+
+Function variantFlag(flags: Int) returns Int
+    group = flags % 8
+    If flags > 13 then Return -1 End if
+    If group == 2 or group == 3 then Return 1 End if
+    If group == 4 or group == 5 then Return 2 End if
+    Return if flags < 2 then 0 else -1
+End function
+
+Function validPayload(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, op: Int, count: Int, width: Int) returns Bool
+    If op == 1 then
+        If width == 64 then Return true End if
+        extension = if byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 13) >= 128 then 65535 else 0
+        Return wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 14) == extension
+            and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 16) == extension
+    End if
+    p0 = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+    p1 = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+    p2 = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 14)
+    p3 = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 16)
+    If op == 25 then
+        variant = variantFlag(p3)
+        related = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 6)
+        If variant < 0 or ((variant == 0) != (related == 65535)) then Return false End if
+        If p3 >= 8 then
+            Return p0 < p1 and p2 == 0 and byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) == variant
+        End if
+    End if
+    If op == 26 and p3 == 1 then
+        Return p0 < p1 and p2 == 0 and scalarTag(byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1))
+    End if
+    If op == 92 then Return taggedFamily(p0) and p1 < count and p2 >= event + 3 and p3 >= p2 + 2 and p3 <= count End if
+    If op == 93 then Return (p0 < count or p0 == 65535) and p1 >= event + 3 and p1 <= count and p2 == 0 and p3 == 0 End if
+    hasRecordType = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) == 4 and op != 19
+    If op == 71 then Return wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 16) == 0 End if
+    If op == 82 then
+        If not scalarTag(p2) then Return false End if
+    else
+        If (hasRecordType or op == 40 or op == 61) then
+            If p2 >= 256 then Return false End if
+        else
+            If p2 != 0 then Return false End if
+        End if
+    End if
+    If p3 >= 65534 and op == 95 and p0 + p3 == 65542 then
+        Return p1 == intrinsicArity(p0) and byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) == intrinsicTag(p0)
+    End if
+    If p3 != 0 and op != 25 and (p3 > 64 or not callableRow(op)) then Return false End if
+    If op == 20 then Return p0 < 512 and p1 <= 64 End if
+    If op == 95 then Return p1 == intrinsicArity(p0) and byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) == intrinsicTag(p0) End if
+    If op == 37 then Return p0 == 0 and p1 == 2 End if
+    If op == 38 then Return p0 == 0 and p1 == 1 End if
+    If op == 39 then Return p0 == p2 and p1 >= 1 and p1 <= 8 End if
+    If op == 40 or op == 61 then Return p0 < count and p1 < 8 End if
+    If op == 62 then Return p0 >= 1 and p0 <= 4096 and scalarTag(p1) End if
+    If op == 76 then Return p1 == p0 + 1 and p1 < count End if
+    If op == 85 or aggregationStart(op) then Return p0 < count and (p1 == 65535 or (p1 == p0 + 1 and p1 < count)) End if
+    If p1 != 0 then Return false End if
+    If op == 2 then Return p0 <= 1 End if
+    If op == 3 or op == 21 or op == 22 or op == 34 or op == 49 or (op >= 56 and op <= 59)
+        or op == 63 or op == 69 or op == 72 or (op >= 86 and op <= 88) or op == 98 or op == 99 then
+        Return p0 < count
+    End if
+    If op == 51 or op == 52 then Return p0 < event End if
+    If op == 53 or op == 54 then Return p0 < 16 End if
+    If op == 89 then Return taggedFamily(p0) End if
+    If op == 90 or op == 91 or op == 96 or op == 97 then Return payloadTag(p0) End if
+    If op == 94 then Return p0 > 0 and p0 <= event End if
+    Return p0 == 0
+End function
+
+Function validRow(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, count: Int, sourceLength: Int, width: Int) returns Bool
+    op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+    first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+    last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+    If op < 1 or op > 99 or op == 60 or (op >= 73 and op <= 75) or first >= last or last > sourceLength then
+        Return false
+    End if
+    tag = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1)
+    If not validTag(op, tag) then Return false End if
+    relatedFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 6)
+    relatedLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 8)
+    If relatedFirst != 65535 or relatedLast != 65535 then
+        If relatedFirst >= relatedLast or relatedLast > sourceLength then Return false End if
+        If op == 3 or op == 87 then
+            If tag > 2 or (relatedLast > first and relatedFirst < last) then Return false End if
+        else
+            If op != 17 and op != 19 and op != 89 and op != 91 and op != 92 and op != 25 then Return false End if
+        End if
+    else
+        If op == 89 or op == 91 or op == 92 then Return false End if
+    End if
+    Return validPayload(wire0, wire1, wire2, wire3, wire4, wire5, event, op, count, width)
+End function
+
+Function syntheticBool(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, operator: Int, value: Int) returns Bool
+    Return byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0) == 2
+        and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10) == value
+        and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2) == wordAt(wire0, wire1, wire2, wire3, wire4, wire5, operator, 2)
+        and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4) == wordAt(wire0, wire1, wire2, wire3, wire4, wire5, operator, 4)
+End function
+
+Function validJoin(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    branch: Int, otherwise: Int, join: Int) returns Bool
+    branchFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 2)
+    branchLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 4)
+    relatedFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 6)
+    relatedLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 8)
+    elseFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, otherwise, 2)
+    elseLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, otherwise, 4)
+    joinFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, join, 2)
+    joinLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, join, 4)
+    joinRelatedFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, join, 6)
+    joinRelatedLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, join, 8)
+    If branch + 1 >= otherwise or otherwise + 1 >= join then Return false End if
+    If relatedFirst != 65535 then
+        Return joinRelatedFirst == 65535 and joinFirst == relatedFirst and joinLast == relatedLast
+            and relatedFirst < branchFirst and branchLast <= elseFirst and elseLast < relatedLast and elseLast - elseFirst == 4
+    End if
+    If joinRelatedFirst != elseFirst or joinRelatedLast != elseLast or branchLast > elseFirst or elseLast > joinFirst then
+        Return false
+    End if
+    operatorWidth = elseLast - elseFirst
+    If operatorWidth < 2 or operatorWidth > 3 then Return false End if
+    If operatorWidth == 2 and otherwise == branch + 2 and syntheticBool(wire0, wire1, wire2, wire3, wire4, wire5, branch + 1, otherwise, 1) then
+        Return true
+    End if
+    Return join == otherwise + 2 and syntheticBool(wire0, wire1, wire2, wire3, wire4, wire5, otherwise + 1, otherwise, 0)
+End function
+
+Function invalidMetadata() returns Metadata
+    Return New record Metadata(-1, -1, -1, false)
+End function
+
+Function statementBoundary(op: Int) returns Bool
+    Return (op >= 21 and op <= 24) or op == 35 or op == 36 or (op >= 41 and op <= 52)
+        or op == 54 or op == 55 or op == 61 or op == 70 or op == 72 or op == 76 or op == 85 or op == 88
+        or (op >= 65 and op <= 67) or (op >= 97 and op <= 99)
+End function
+
+Function literalOperation(op: Int) returns Bool
+    Return op == 55 or op == 65 or op == 68
+End function
+
+Function displayOperation(op: Int) returns Bool
+    Return op == 55 or (op >= 65 and op <= 67)
+End function
+
+Function lowerRows(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, caps: borrow mutable Array<Int>, literals: borrow mutable Array<Int>,
+    count: Int, sourceLength: Int, owner: Int, frame: Int, lastFrame: Bool,
+    totals: borrow Array<Int>, claims: borrow Array<Int>, variant: Int) returns Metadata
+    branches = newIntArray(count, 0)
+    alternates = newIntArray(count, -1)
+    frames = newIntArray(48, 0)
+    openers = newIntArray(48, 0)
+    width = codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, 6)
+    aliases = 0
+    capCount = 0
+    literalCount = 0
+    literalBase = totals[4] - (if variant == 2 then totals[7] else 0)
+    tagged = false
+    fields = 0
+    parameters = 0
+    marked = 0
+    phase = 0
+    bodyStart = 0
+    lazyDepth = 0
+    depth = 0
+    event = -1
+    Repeat count do
+        Increase event by 1
+        If not validRow(wire0, wire1, wire2, wire3, wire4, wire5, event, count, sourceLength, width) then Return invalidMetadata() End if
+        op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+        If op == 71 then
+            If frame != 0 or event != aliases or aliases == 32 then Return invalidMetadata() End if
+            Increase aliases by 1
+            Continue loop
+        End if
+        If op == 28 or op == 29 then
+            If frame != 0 or phase != 0 or capCount == 16 then Return invalidMetadata() End if
+            Set caps[capCount] to event
+            Increase capCount by 1
+            Continue loop
+        End if
+        If op == 30 then
+            If frame != 0 or (phase != 0 and phase != 2) then Return invalidMetadata() End if
+            Set fields to 0
+            Set phase to 1
+            Continue loop
+        End if
+        If op == 31 then
+            If phase != 1 or fields == 8 then Return invalidMetadata() End if
+            Increase fields by 1
+            Continue loop
+        End if
+        If op == 32 then
+            If phase != 1 or fields == 0 then Return invalidMetadata() End if
+            Set phase to 2
+            Continue loop
+        End if
+        If op == 25 then
+            If event != 0 then Return invalidMetadata() End if
+            Set phase to 3
+            Set parameters to 0
+            Continue loop
+        End if
+        If op == 26 then
+            If phase != 3 or parameters == 64 then Return invalidMetadata() End if
+            If wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 16) == 1 then
+                If variant == 0 or byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) != variant then Return invalidMetadata() End if
+                Increase marked by 1
+            End if
+            Increase parameters by 1
+            Continue loop
+        End if
+        If op == 27 then
+            If event + 1 != count or phase != 4 or depth != 0 or lazyDepth != 0 or byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event - 1, 0) != 23 then
+                Return invalidMetadata()
+            End if
+            Set phase to 2
+            Continue loop
+        End if
+
+        If phase == 1 then Return invalidMetadata() End if
+        If phase == 0 or phase == 2 then
+            Set phase to 5
+            Set bodyStart to event
+        End if
+        If phase == 3 then
+            Set phase to 4
+            Set bodyStart to event
+        End if
+        If op == 23 and phase != 4 then Return invalidMetadata() End if
+        If op == 24 then
+            If owner != 0 or not lastFrame or phase != 5 or event != count - 1 or depth != 0 then Return invalidMetadata() End if
+            Set phase to 6
+        End if
+
+        If statementBoundary(op) then
+            If lazyDepth > 0 then Return invalidMetadata() End if
+            If op != 45 and depth > 0 and frames[depth - 1] == 44 then Return invalidMetadata() End if
+        End if
+        If op >= 89 and op <= 94 then Set tagged to true End if
+        If op == 17 or op == 92 then
+            Set branches[lazyDepth] to event
+            Set alternates[lazyDepth] to -1
+            Increase lazyDepth by 1
+        End if
+        If op == 18 or op == 93 then
+            If lazyDepth == 0 or alternates[lazyDepth - 1] >= 0 then Return invalidMetadata() End if
+            branch = branches[lazyDepth - 1]
+            openingOp = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 0)
+            If (openingOp == 92) != (op == 93) then Return invalidMetadata() End if
+            Set alternates[lazyDepth - 1] to event
+        End if
+        If op == 19 or op == 94 then
+            If lazyDepth == 0 then Return invalidMetadata() End if
+            Decrease lazyDepth by 1
+            branch = branches[lazyDepth]
+            otherwise = alternates[lazyDepth]
+            If otherwise < 0 then Return invalidMetadata() End if
+            openingOp = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 0)
+            If (openingOp == 92) != (op == 94) then Return invalidMetadata() End if
+            If op == 94 then
+                family = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 10)
+                binder = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, otherwise, 10)
+                If (family == 1) != (binder == 65535)
+                    or wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 14) != otherwise + 1
+                    or wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 16) != event + 1
+                    or wordAt(wire0, wire1, wire2, wire3, wire4, wire5, otherwise, 12) != event + 1
+                    or wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10) != branch + 1 then Return invalidMetadata() End if
+            else
+                If not validJoin(wire0, wire1, wire2, wire3, wire4, wire5, branch, otherwise, event) then Return invalidMetadata() End if
+                If not setWord(wire0, wire1, wire2, wire3, wire4, wire5, branch, 10, otherwise + 1)
+                    or not setWord(wire0, wire1, wire2, wire3, wire4, wire5, branch, 12, event + 1)
+                    or not setWord(wire0, wire1, wire2, wire3, wire4, wire5, otherwise, 10, event + 1)
+                    or not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 10, branch + 1) then Return invalidMetadata() End if
+            End if
+        End if
+
+        If op == 41 or op == 44 or op == 47 or traversalStart(op) then
+            If depth == 48 then Return invalidMetadata() End if
+            Set frames[depth] to if traversalStart(op) then 49 else op
+            Set openers[depth] to event
+            Increase depth by 1
+        End if
+        If op == 42 or op == 45 then
+            If depth == 0 or frames[depth - 1] != op - 1 then Return invalidMetadata() End if
+            Set frames[depth - 1] to op
+        End if
+        If op == 43 or op == 46 or op == 48 or op == 50 then
+            If depth == 0 or frames[depth - 1] != op - 1 then Return invalidMetadata() End if
+            Decrease depth by 1
+        End if
+        If op == 51 or op == 52 then
+            current = depth - 1
+            While current >= 0 do
+                kind = frames[current]
+                If kind == 45 or kind == 47 or kind == 49 then Exit loop End if
+                Decrease current by 1
+            End while
+            If current < 0 then Return invalidMetadata() End if
+            targetRow = openers[current]
+            If targetRow < bodyStart or targetRow != wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10) then Return invalidMetadata() End if
+            If not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 10, targetRow - bodyStart) then Return invalidMetadata() End if
+        End if
+
+        If op == 53 or op == 54 then
+            cap = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            If cap >= totals[2] or claims[2 * cap] != owner or claims[2 * cap + 1] != op - 25 then Return invalidMetadata() End if
+        End if
+        If literalOperation(op) then
+            If literalCount == 32 then Return invalidMetadata() End if
+            Set literals[literalCount] to event
+            If not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 10, literalBase + literalCount) then Return invalidMetadata() End if
+            Increase literalCount by 1
+        End if
+    End repeat
+    If lazyDepth != 0 or depth != 0 then Return invalidMetadata() End if
+    If owner == 0 and lastFrame then
+        If phase != 6 then Return invalidMetadata() End if
+    else
+        If phase != 0 and phase != 2 then Return invalidMetadata() End if
+        If frame > 0 and (count == 0 or byteAt(wire0, wire1, wire2, wire3, wire4, wire5, 0, 0) != 25) then
+            If not lastFrame or count != 0 then Return invalidMetadata() End if
+        End if
+    End if
+    If (variant != 0 and marked == 0) or (variant == 2 and literalCount != totals[7]) then Return invalidMetadata() End if
+    Return New record Metadata(capCount, literalCount, aliases, tagged)
+End function
+
+Function wireType(tag: Int, layout: Int) returns Int
+    If tag == 4 then Return 8 + layout End if
+    Return if tag >= 8 then 256 + tag else tag
+End function
+
+Function valueType(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int) returns Int
+    tag = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1)
+    layout = if tag == 4 then wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 14) else 0
+    Return wireType(tag, layout)
+End function
+
+Function ownedArrayType(mode: Int) returns Bool
+    Return mode == 3 or mode == 264
+End function
+
+Function sharedParameter(mode: Int) returns Bool
+    Return mode == 5 or mode == 265
+End function
+
+Function borrowedText(mode: Int) returns Bool
+    Return mode == 269
+End function
+
+Function exclusiveParameter(mode: Int) returns Bool
+    Return mode == 6 or mode == 266
+End function
+
+Function elementType(mode: Int) returns Int
+    If mode == 3 or mode == 5 or mode == 6 then Return 1 End if
+    If mode >= 264 and mode <= 266 then Return 2 End if
+    Return 0
+End function
+
+Function arrayType(element: Int) returns Int
+    Return if element == 1 then 3 else 264
+End function
+
+Function elementPlace(mode: Int) returns Bool
+    Return mode == 267 or mode == 268
+End function
+
+Function clearBindings(bindings: borrow mutable Array<Int>, first: Int, last: Int) returns Int
+    index = first
+    While index < last do
+        Set bindings[index] to 0
+        Increase index by 1
+    End while
+    Return first
+End function
+
+Function owningTextProducer(op: Int) returns Bool
+    Return op == 20 or op == 59 or op == 68 or op == 94 or op == 95 or op == 97
+End function
+
+Function validValueProducer(mode: Int, op: Int) returns Bool
+    If mode == 7 then Return owningTextProducer(op) End if
+    If ownedTag(mode - 256) then Return op == 20 or op == 59 or (op >= 89 and op <= 91) or op == 96 End if
+    Return not ownedArrayType(mode) or op == 20 or op == 37 or op == 53 or op == 59 or op == 64 or op == 84
+End function
+
+Function imports(edges: borrow Array<Int>, owner: Int, target: Int) returns Bool
+    base = owner * 106
+    edge = 0
+    Repeat edges[base] do
+        Increase edge by 1
+        If edges[base + edge] == target then Return true End if
+    End repeat
+    Return false
+End function
+
+Function callResult(op: Int, id: Int, arity: Int, depth: Int, owner: Int, totals: borrow Array<Int>,
+    signatures: borrow Array<Int>, layouts: borrow Array<Int>, modes: borrow Array<Int>, edges: borrow Array<Int>,
+    values: borrow Array<Int>, producers: borrow Array<Int>) returns Int
+    slot = 7 * id
+    If op == 20 then
+        If id >= totals[0] or arity != signatures[slot + 4] then Return 0 End if
+        target = signatures[slot]
+        If target != owner and (signatures[slot + 1] % 2 != 1 or not imports(edges, owner, target)) then Return 0 End if
+    else
+        If id >= totals[1] or layouts[10 * id] != owner or arity != layouts[10 * id + 1] then Return 0 End if
+    End if
+    arg = 0
+    While arg < arity do
+        tag = if op == 20 then modes[signatures[slot + 3] + arg] else layouts[10 * id + 2 + arg]
+        producer = producers[depth + arg]
+        If sharedParameter(tag) or exclusiveParameter(tag) or borrowedText(tag) then
+            expected = if exclusiveParameter(tag) then 57 else 56
+            If producer != expected then Return 0 End if
+            Set tag to if borrowedText(tag) then 7 else arrayType(elementType(tag))
+        else
+            If not validValueProducer(tag, producer) then Return 0 End if
+        End if
+        If values[depth + arg] != tag then Return 0 End if
+        Increase arg by 1
+    End while
+    Return if op == 20 then signatures[slot + 2] else 8 + id
+End function
+
+Function intrinsicResult(id: Int, arity: Int, base: Int, values: borrow Array<Int>, producers: borrow Array<Int>) returns Int
+    If values[base] != 7 or producers[base] != 56 then Return 0 End if
+    If arity == 2 then
+        If id == 5 then
+            If values[base + 1] != 1 then Return 0 End if
+        else
+            If values[base + 1] != 7 or producers[base + 1] != 56 then Return 0 End if
+        End if
+    End if
+    Return wireType(intrinsicTag(id), 0)
+End function
+
+Function compatibleAccess(op: Int, id: Int, reservations: borrow Array<Int>, producers: borrow Array<Int>,
+    depth: Int, traversals: borrow Array<Int>, scopes: Int, replacement: Int) returns Bool
+    exclusive = op == 22 or op == 34 or op == 57 or op == 59 or op == 86
+    If exclusive and replacement == id then Return false End if
+    index = 0
+    Repeat scopes do
+        access = traversals[index]
+        If access == -id - 2 or (exclusive and access == id) then Return false End if
+        Increase index by 1
+    End repeat
+    item = 0
+    Repeat depth do
+        If reservations[item] == id and (exclusive or producers[item] == 57 or producers[item] == 86) then Return false End if
+        Increase item by 1
+    End repeat
+    Return true
+End function
+
+Function expressionFloor(armBases: borrow Array<Int>, arms: Int, arrayFrames: borrow Array<Int>, arrays: Int,
+    aggregateBases: borrow Array<Int>, aggregates: Int, stride: Int) returns Int
+    base = if arms == 0 then 0 else armBases[arms - 1]
+    If arrays > 0 and arrayFrames[arrays - 1] / stride > base then Set base to arrayFrames[arrays - 1] / stride End if
+    If aggregates > 0 and aggregateBases[aggregates - 1] > base then Set base to aggregateBases[aggregates - 1] End if
+    Return base
+End function
+
+Function matchingTraversalLoan(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>, event: Int, loan: Int) returns Bool
+    Return event > 0 and byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event - 1, 0) == loan
+        and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event - 1, 2) == wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+        and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event - 1, 4) == wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+End function
+
+Function validContextRead(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>, event: Int, id: Int,
+    opener: Int, snapshot: Int, origins: borrow mutable Array<Int>) returns Bool
+    first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 6)
+    last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 8)
+    prior = origins[id]
+    If prior >= 0 and (wordAt(wire0, wire1, wire2, wire3, wire4, wire5, prior, 6) != first
+        or wordAt(wire0, wire1, wire2, wire3, wire4, wire5, prior, 8) != last) then Return false End if
+    Set origins[id] to event
+    forward = last > wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+    If id == snapshot then Return not forward End if
+    If opener < 0 then Return false End if
+    kind = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, opener, 0)
+    element = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, opener, 10)
+    index = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, opener, 12)
+    If id != element and (kind == 49 or id != index) then Return false End if
+    If last > wordAt(wire0, wire1, wire2, wire3, wire4, wire5, opener, 2) then Return false End if
+    If kind != 49 and index != 65535 and origins[element] >= 0 and origins[index] >= 0 then
+        If wordAt(wire0, wire1, wire2, wire3, wire4, wire5, origins[element], 8)
+            >= wordAt(wire0, wire1, wire2, wire3, wire4, wire5, origins[index], 6) then Return false End if
+    End if
+    Return not forward or kind == 79 or kind == 82
+End function
+
+Function textAccess(op: Int, tag: Int) returns Bool
+    Return tag == 7 and (op == 56 or op == 59 or op == 69)
+End function
+
+Function validTextAccess(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    op: Int, mode: Int, event: Int, count: Int) returns Bool
+    If mode != 7 and (op == 59 or not borrowedText(mode)) then Return false End if
+    If op != 69 then Return true End if
+    If event + 1 >= count then Return false End if
+    following = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event + 1, 0)
+    Return following == 66 or following == 67
+End function
+
+Function validateTypes(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, count: Int,
+    owner: Int, totals: borrow Array<Int>, signatures: borrow Array<Int>, layouts: borrow Array<Int>,
+    modes: borrow Array<Int>, edges: borrow Array<Int>) returns Bool
+    records = totals[1]
+    event = 0
+    values = newIntArray(count, 0)
+    producers = newIntArray(count, 0)
+    reservations = newIntArray(count, -1)
+    traversals = newIntArray(48, -1)
+    contextOpeners = newIntArray(49, -1)
+    snapshots = newIntArray(49, -1)
+    origins = newIntArray(count, -1)
+    replacement = -1
+    bindings = newIntArray(count, 0)
+    scopeStarts = newIntArray(48, 0)
+    armBases = newIntArray(count, 0)
+    firstTypes = newIntArray(count, 0)
+    matchBinders = newIntArray(count, -1)
+    arrayFrames = newIntArray(count, 0)
+    arrayOpeners = newIntArray(count, 0)
+    initialized = newIntArray(count, 0)
+    aggregateBases = newIntArray(10, 0)
+    aggregateContexts = newIntArray(10, 0)
+    aggregateOpeners = newIntArray(10, 0)
+    aggregatePhases = newIntArray(10, 0)
+    frameStride = count + 1
+    aggregates = 0
+    arrays = 0
+    depth = 0
+    floor = 0
+    arms = 0
+    scopes = 0
+    next = 0
+    returnType = 0
+    pendingType = 0
+    displayOpen = false
+    While event < count do
+        op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+        declared = valueType(wire0, wire1, wire2, wire3, wire4, wire5, event)
+        id = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+        arity = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+        If declared >= 8 and declared < 264 and (declared - 8 >= records or layouts[10 * (declared - 8)] != owner) then Return false End if
+        If op == 25 or op == 27 then
+            If depth != 0 or scopes != 0 or arrays != 0 or pendingType != 0 or displayOpen then Return false End if
+            Set next to 0
+            Set returnType to declared
+        End if
+        If op == 26 then
+            Set bindings[next] to declared
+            Increase next by 1
+        End if
+        If (op >= 25 and op <= 32) or op == 71 then
+            Increase event by 1
+            Continue loop
+        End if
+        If statementBoundary(op) then
+            If aggregates != 0 or arrays != 0 or (pendingType != 0 and op != 36) then Return false End if
+            If displayOpen and not displayOperation(op) then Return false End if
+        End if
+
+        result = 0
+        If op == 1 or op == 2 then Set result to op End if
+        If op == 96 then Set result to taggedType(2, id) End if
+        If op == 97 then
+            If depth != 0 or arms != 0 or event + 1 >= count
+                or byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event + 1, 0) != 21 then Return false End if
+            Set result to id
+        End if
+        If op == 98 or op == 99 then
+            If depth != 0 or arms != 0 or id >= next then Return false End if
+            If bindings[id] != (if op == 98 then 1 else 267) then Return false End if
+        End if
+        namedText = textAccess(op, declared)
+        If namedText then
+            If id >= next or not validTextAccess(wire0, wire1, wire2, wire3, wire4, wire5, op, bindings[id], event, count) then Return false End if
+            If not compatibleAccess(op, id, reservations, producers, depth, traversals, scopes, replacement) then Return false End if
+            Set result to 7
+        End if
+        If op == 3 or op == 34 or ((op >= 56 and op <= 58) and not namedText) or op == 86 or op == 87 then
+            If id >= next or bindings[id] == 0 then Return false End if
+            mode = bindings[id]
+            If mode < 0 then
+                If op != 3 or wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 6) == 65535 then Return false End if
+                Set mode to -mode
+            End if
+            If op == 3 or op == 87 then
+                If (op == 87) != elementPlace(mode) or elementType(mode) != 0 then Return false End if
+                Set result to if op == 87 then mode - 266 else mode
+                related = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 8)
+                If related != 65535 then
+                    If not validContextRead(wire0, wire1, wire2, wire3, wire4, wire5, event, id,
+                        contextOpeners[scopes], snapshots[scopes], origins) then Return false End if
+                    If related > wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2) then
+                        If aggregates == 0 then Return false End if
+                        latest = aggregates - 1
+                        If aggregatePhases[latest] == 0 then Set aggregatePhases[latest] to 2 End if
+                    End if
+                End if
+            else
+                element = elementType(mode)
+                If element == 0 or (sharedParameter(mode) and (op == 34 or op == 57 or op == 86)) then Return false End if
+                If not compatibleAccess(op, id, reservations, producers, depth, traversals, scopes, replacement) then Return false End if
+                Set result to arrayType(element)
+            End if
+        End if
+        If op == 59 and not namedText then
+            If id >= next or (not ownedArrayType(bindings[id]) and not ownedTag(bindings[id] - 256)) then Return false End if
+            If not compatibleAccess(op, id, reservations, producers, depth, traversals, scopes, replacement) then Return false End if
+            Set result to bindings[id]
+        End if
+        If op == 68 then Set result to 7 End if
+        If op >= 4 and op <= 16 then
+            unary = op == 9 or op == 16
+            operands = if unary then 1 else 2
+            If depth - floor < operands then Return false End if
+            Decrease depth by operands
+            left = values[depth]
+            If unary then
+                If left != (if op == 16 then 2 else 1) then Return false End if
+            else
+                If left != values[depth + 1] or (left != 1 and ((op != 14 and op != 15) or left != 2)) then
+                    Return false
+                End if
+            End if
+            Set result to if op >= 10 then 2 else 1
+        End if
+        If op >= 89 and op <= 91 then
+            If op == 90 then
+                Set result to taggedType(1, id)
+            else
+                If depth <= floor then Return false End if
+                Decrease depth by 1
+                operand = values[depth]
+                If op == 89 then
+                    If not payloadTag(operand) or not validValueProducer(operand, producers[depth]) then Return false End if
+                    Set result to taggedType(id, operand)
+                else
+                    If operand != 1 then Return false End if
+                    Set result to taggedType(2, id)
+                End if
+            End if
+        End if
+        If op == 17 or op == 92 then
+            selector = if op == 17 then 2 else taggedType(id, declared)
+            If depth <= floor or values[depth - 1] != selector
+                or not validValueProducer(selector, producers[depth - 1]) then Return false End if
+            Set matchBinders[arms] to -1
+            If op == 92 then
+                If arity != next then Return false End if
+                Set matchBinders[arms] to next
+                Set bindings[next] to declared
+                Increase next by 1
+                Set result to declared
+            End if
+            Decrease depth by 1
+            Set armBases[arms] to depth
+            Increase arms by 1
+            Set floor to depth
+        End if
+        If op == 18 or op == 19 or op == 93 or op == 94 then
+            If arms == 0 or depth != floor + 1 then Return false End if
+            If arrays > 0 and arms <= arrayFrames[arrays - 1] % frameStride then Return false End if
+            If aggregates > 0 and arms <= aggregateContexts[aggregates - 1] % frameStride then Return false End if
+            mode = values[floor]
+            If op == 93 or op == 94 then
+                If not payloadTag(mode) or not validValueProducer(mode, producers[floor]) then Return false End if
+            else
+                If not scalarTag(mode) and not taggedTag(mode - 256) then Return false End if
+            End if
+            Set depth to floor
+            binder = matchBinders[arms - 1]
+            If binder >= 0 then Set bindings[binder] to 0 End if
+            If op == 18 or op == 93 then
+                Set firstTypes[arms - 1] to mode
+                Set matchBinders[arms - 1] to -1
+                If op == 93 and id != 65535 then
+                    If id != next then Return false End if
+                    Set matchBinders[arms - 1] to next
+                    Set bindings[next] to 1
+                    Increase next by 1
+                    Set result to 1
+                End if
+            else
+                If firstTypes[arms - 1] != mode then Return false End if
+                Set result to mode
+                Decrease arms by 1
+                Set floor to expressionFloor(armBases, arms, arrayFrames, arrays, aggregateBases, aggregates, frameStride)
+            End if
+        End if
+        If op == 20 or op == 39 or op == 95 then
+            If depth - floor < arity then Return false End if
+            Decrease depth by arity
+            Set result to if op == 95 then intrinsicResult(id, arity, depth, values, producers)
+                else callResult(op, id, arity, depth, owner, totals, signatures, layouts, modes, edges, values, producers)
+            If result == 0 then Return false End if
+        End if
+        If op == 40 or op == 61 then
+            layout = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 14)
+            If id >= next or layout >= records or bindings[id] != 8 + layout or arity >= layouts[10 * layout + 1] then
+                Return false
+            End if
+            fieldType = layouts[10 * layout + 2 + arity]
+            If op == 40 then
+                Set result to fieldType
+            else
+                If arms != 0 or depth != 1 or values[0] != fieldType then Return false End if
+                Set depth to 0
+            End if
+            If not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 14, 0) then Return false End if
+        End if
+        If (op >= 21 and op <= 24) or op == 72 or op == 88 then
+            If arms != 0 or depth != 1 then Return false End if
+            mode = values[0]
+            If not validValueProducer(mode, producers[0]) then Return false End if
+            If op == 21 or op == 72 then
+                If id != next then Return false End if
+                If op == 72 and mode != 1 and mode != 2 then Return false End if
+                If op == 72 then Set snapshots[scopes] to id End if
+                Set bindings[next] to if op == 72 then -mode else mode
+                Increase next by 1
+            End if
+            If op == 22 then
+                If id >= next or mode != bindings[id] then Return false End if
+                If (mode == 7 or ownedArrayType(mode) or ownedTag(mode - 256))
+                    and not compatibleAccess(op, id, reservations, producers, 0, traversals, scopes, replacement) then Return false End if
+            End if
+            If op == 88 then
+                If id >= next or not elementPlace(bindings[id]) or mode != bindings[id] - 266 then Return false End if
+            End if
+            If op == 23 and mode != returnType then Return false End if
+            If op == 24 and mode != 1 then Return false End if
+            Set depth to 0
+        End if
+        If op == 33 or op == 35 or op == 37 or op == 53 then
+            If depth - floor < 2 then Return false End if
+            Decrease depth by 2
+            If op == 33 or op == 35 then
+                element = elementType(values[depth])
+                If element == 0 or values[depth + 1] != 1 then Return false End if
+                If op == 33 then
+                    If producers[depth] != 56 then Return false End if
+                    Set result to element
+                else
+                    If arms != 0 or depth != 0 or producers[depth] != 34 then Return false End if
+                    Set pendingType to element
+                    Set replacement to reservations[depth]
+                End if
+            else
+                fill = if op == 37 then elementType(declared) else 1
+                If values[depth] != 1 or values[depth + 1] != fill then Return false End if
+                Set result to arrayType(fill)
+            End if
+        End if
+        If op == 38 then
+            If depth <= floor or not ownedArrayType(values[depth - 1]) or producers[depth - 1] != 56 then Return false End if
+            Decrease depth by 1
+            Set result to 1
+        End if
+        If op == 36 then
+            If pendingType == 0 or arms != 0 or depth != 1 or values[0] != pendingType then Return false End if
+            Set depth to 0
+            Set pendingType to 0
+            Set replacement to -1
+        End if
+        traversal = traversalStart(op)
+        If op == 41 or op == 45 or op == 47 or traversal or op == 54 or op == 70 then
+            expected = if op == 47 then 1 else if traversal then arrayType(declared) else if op == 54 then 3 else 2
+            If depth != 1 or values[0] != expected then Return false End if
+            loan = if op == 85 then 86 else 58
+            If traversal and (producers[0] != loan or not matchingTraversalLoan(wire0, wire1, wire2, wire3, wire4, wire5, event, loan)) then Return false End if
+            If op == 54 and producers[0] != 56 then Return false End if
+            Set depth to 0
+            If op != 54 and op != 70 then
+                Set scopeStarts[scopes] to next
+                Set traversals[scopes] to if op == 85 then -reservations[0] - 2 else if traversal then reservations[0] else -1
+                Set contextOpeners[scopes + 1] to if traversal then event else contextOpeners[scopes]
+                Set snapshots[scopes + 1] to snapshots[scopes]
+                Increase scopes by 1
+            End if
+            If traversal then
+                If id != next then Return false End if
+                Set bindings[next] to if op == 85 then 266 + declared else declared
+                Increase next by 1
+                If op == 76 or (op == 85 and arity != 65535) then
+                    Set bindings[next] to 1
+                    Increase next by 1
+                End if
+                Set result to declared
+            End if
+        End if
+        If op == 42 or op == 43 or op == 46 or op == 48 or op == 50 then
+            If depth != 0 or scopes == 0 then Return false End if
+            cleared = clearBindings(bindings, scopeStarts[scopes - 1], next)
+            If op == 42 then
+                Set scopeStarts[scopes - 1] to next
+                Set snapshots[scopes] to snapshots[scopes - 1]
+            else
+                Decrease scopes by 1
+            End if
+        End if
+        If aggregationStart(op) then
+            If depth <= floor or aggregates == 10 or scopes == 48 or id != next then Return false End if
+            Decrease depth by 1
+            If values[depth] != arrayType(declared) or producers[depth] != 58
+                or not matchingTraversalLoan(wire0, wire1, wire2, wire3, wire4, wire5, event, 58) then Return false End if
+            Set aggregateBases[aggregates] to depth
+            Set aggregateContexts[aggregates] to arrays * frameStride + arms
+            Set aggregateOpeners[aggregates] to event
+            Set aggregatePhases[aggregates] to 0
+            Increase aggregates by 1
+            Set floor to depth
+            Set scopeStarts[scopes] to next
+            Set traversals[scopes] to reservations[depth]
+            Set contextOpeners[scopes + 1] to event
+            Set snapshots[scopes + 1] to snapshots[scopes]
+            Increase scopes by 1
+            Set bindings[next] to declared
+            Increase next by 1
+            If arity != 65535 then
+                Set bindings[next] to 1
+                Increase next by 1
+            End if
+            Set result to declared
+        End if
+        If op == 78 or op == 80 or op == 81 or op == 83 or op == 84 then
+            If aggregates == 0 then Return false End if
+            latest = aggregates - 1
+            If depth != aggregateBases[latest] + 1 or aggregateContexts[latest] != arrays * frameStride + arms then Return false End if
+            opening = aggregateOpeners[latest]
+            openingOp = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, opening, 0)
+            expectedOpening = if op == 78 then 77 else if op >= 83 then 82 else 79
+            If openingOp != expectedOpening then Return false End if
+            Decrease depth by 1
+            projection = op == 81 or op == 84
+            scalar = if op == 84 then wordAt(wire0, wire1, wire2, wire3, wire4, wire5, opening, 14) else if projection then 1 else 2
+            If values[depth] != scalar then Return false End if
+            If projection then
+                If wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4) > wordAt(wire0, wire1, wire2, wire3, wire4, wire5, opening, 2) then Return false End if
+            else
+                If wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2) < wordAt(wire0, wire1, wire2, wire3, wire4, wire5, opening, 4) then Return false End if
+            End if
+            If op == 80 or op == 83 then
+                If aggregatePhases[latest] != 0 then Return false End if
+                Set aggregatePhases[latest] to 1
+            else
+                Decrease aggregates by 1
+                Decrease scopes by 1
+                aggregateCleared = clearBindings(bindings, scopeStarts[scopes], next)
+                Set floor to expressionFloor(armBases, arms, arrayFrames, arrays, aggregateBases, aggregates, frameStride)
+                Set result to if op == 84 then arrayType(scalar) else 1
+            End if
+        End if
+        If (op == 44 or op == 51 or op == 52) and depth != 0 then Return false End if
+        If displayOperation(op) then
+            If op == 55 or op == 65 then
+                If depth != 0 then Return false End if
+            else
+                If depth != 1 then Return false End if
+                mode = values[0]
+                If mode != 1 and mode != 2 and mode != 7 then Return false End if
+                If mode == 7 and producers[0] != 69 and not owningTextProducer(producers[0]) then Return false End if
+                Set depth to 0
+            End if
+            Set displayOpen to op == 65 or op == 66
+        End if
+        If op == 62 then
+            Set arrayFrames[arrays] to depth * frameStride + arms
+            Set arrayOpeners[arrays] to event
+            Set initialized[arrays] to 0
+            Increase arrays by 1
+            Set floor to depth
+        End if
+        If op == 63 or op == 64 then
+            If arrays == 0 then Return false End if
+            If aggregates > 0 and arrays <= aggregateContexts[aggregates - 1] / frameStride then Return false End if
+            builder = arrays - 1
+            frame = arrayFrames[builder]
+            base = frame / frameStride
+            If arms != frame % frameStride then Return false End if
+            elements = initialized[builder]
+            opening = arrayOpeners[builder]
+            capacity = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, opening, 10)
+            element = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, opening, 12)
+            If op == 63 then
+                If depth != base + 1 or values[base] != element or id != elements or elements >= capacity then Return false End if
+                Set initialized[builder] to elements + 1
+                Set depth to base
+            else
+                If depth != base or elements != capacity then Return false End if
+                Decrease arrays by 1
+                Set floor to expressionFloor(armBases, arms, arrayFrames, arrays, aggregateBases, aggregates, frameStride)
+                Set result to arrayType(element)
+            End if
+        End if
+        If declared != result then Return false End if
+        If result != 0 and not traversal and not aggregationStart(op) and op != 92 and op != 93 then
+            Set values[depth] to result
+            Set producers[depth] to op
+            Set reservations[depth] to if op == 34 or (op >= 56 and op <= 58) or op == 86 then id else -1
+            Increase depth by 1
+        End if
+        Increase event by 1
+    End while
+    Return depth == 0 and scopes == 0 and arms == 0 and arrays == 0 and aggregates == 0 and pendingType == 0 and not displayOpen
+End function
+
+Function ownershipAccess(op: Int) returns Bool
+    Return op == 21 or op == 22 or op == 26 or op == 34 or (op >= 56 and op <= 59) or op == 69 or op == 86
+End function
+
+Function ownershipControl(op: Int) returns Bool
+    Return op == 23 or (op >= 17 and op <= 19) or (op >= 41 and op <= 52)
+        or op == 76 or (op >= 77 and op <= 85) or (op >= 92 and op <= 94)
+End function
+
+Function mergedOwner(first: Int, second: Int) returns Int
+    If first == second then Return first End if
+    Return if first < 0 or second < 0 then -1 else 2
+End function
+
+Function consistentOwnerEdge(entry: Int, current: Int) returns Bool
+    Return entry < 0 or entry == 2 or entry == current
+End function
+
+Function validOwnerEdges(operations: borrow Array<Int>, links: borrow Array<Int>, firstControl: Int, firstAccess: Int,
+    entries: borrow mutable Array<Int>, alternatives: borrow mutable Array<Int>,
+    frames: borrow mutable Array<Int>, entryFalls: borrow mutable Array<Int>,
+    firstFalls: borrow mutable Array<Int>, slot: Int) returns Bool
+    limit = length(operations)
+    control = firstControl
+    access = firstAccess
+    depth = 0
+    state = -1
+    falls = 1
+    While access < limit or control < limit do
+        If access < control then
+            op = operations[access]
+            Set access to links[access]
+            If op == 21 or op == 22 or op == 26 then
+                Set state to 1
+            else
+                If state != 1 then Return false End if
+                If op == 59 then Set state to 0 End if
+            End if
+            Continue loop
+        End if
+        encoded = operations[control]
+        op = encoded % 128
+        Set control to links[control]
+        If op == 23 then
+            Set falls to 0
+            Continue loop
+        End if
+        fork = op == 17 or op == 41 or op == 92
+        If fork or op == 44 or op == 47 or traversalStart(op) or aggregationStart(op) then
+            Set frames[depth] to if fork then 0 else op
+            Set entries[depth] to state
+            Set alternatives[depth] to state
+            Set entryFalls[depth] to falls
+            Set firstFalls[depth] to 0
+            If op == 92 and encoded / 128 == slot then Set state to 1 End if
+            Set falls to 1
+            Increase depth by 1
+            Continue loop
+        End if
+        If depth == 0 then Return false End if
+        top = depth - 1
+        If op == 18 or op == 42 or op == 93 then
+            Set alternatives[top] to state
+            Set firstFalls[top] to falls
+            Set state to entries[top]
+            Set falls to 1
+            Continue loop
+        End if
+        If op == 19 or op == 43 or op == 94 then
+            If entries[top] < 0 then
+                Set state to -1
+            else
+                If firstFalls[top] == falls then
+                    Set state to mergedOwner(alternatives[top], state)
+                else
+                    If firstFalls[top] == 1 then Set state to alternatives[top] End if
+                End if
+            End if
+            Set falls to if firstFalls[top] == 1 or falls == 1 then entryFalls[top] else 0
+            Decrease depth by 1
+            Continue loop
+        End if
+        If op == 45 then
+            Set alternatives[top] to state
+            Continue loop
+        End if
+        If op == 51 or op == 52 then
+            reachable = falls
+            While top >= 0 and frames[top] == 0 do
+                If entryFalls[top] == 0 then Set reachable to 0 End if
+                Decrease top by 1
+            End while
+            If top < 0 then Return false End if
+            If reachable == 1 then
+                If op == 51 then
+                    Set alternatives[top] to mergedOwner(alternatives[top], state)
+                else
+                    If not consistentOwnerEdge(entries[top], state) then Return false End if
+                End if
+            End if
+            Set falls to 0
+            Continue loop
+        End if
+        If falls == 1 and not consistentOwnerEdge(entries[top], state) then Return false End if
+        If op != 80 and op != 83 then
+            Set state to alternatives[top]
+            Set falls to entryFalls[top]
+            Decrease depth by 1
+        End if
+    End while
+    Return depth == 0
+End function
+
+Function validOwnership(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>, count: Int) returns Bool
+    heads = newIntArray(count + 1, count)
+    operations = newIntArray(count, 0)
+    links = newIntArray(count, count)
+    moved = newIntArray(count, 0)
+    anyMove = false
+    event = count
+    While event > 0 do
+        Decrease event by 1
+        op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+        slot = -1
+        If ownershipAccess(op) then
+            id = if op == 26 then event - 1 else wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            If id < 0 or id >= count then Return false End if
+            Set slot to id + 1
+            If op == 59 then
+                Set moved[id] to 1
+                Set anyMove to true
+            End if
+        else
+            If ownershipControl(op) then Set slot to 0 End if
+        End if
+        If slot >= 0 then
+            encoded = op
+            If op == 92 and byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) == 7 then
+                binder = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+                Set encoded to 128 * (binder + 1) + op
+            End if
+            Set operations[event] to encoded
+            Set links[event] to heads[slot]
+            Set heads[slot] to event
+        End if
+    End while
+    If not anyMove then Return true End if
+    entries = newIntArray(count, -1)
+    alternatives = newIntArray(count, -1)
+    frames = newIntArray(count, 0)
+    entryFalls = newIntArray(count, 0)
+    firstFalls = newIntArray(count, 0)
+    slot = 0
+    Repeat count do
+        If moved[slot] == 1 and not validOwnerEdges(operations, links, heads[0], heads[slot + 1],
+            entries, alternatives, frames, entryFalls, firstFalls, slot + 1) then Return false End if
+        Increase slot by 1
+    End repeat
+    Return true
+End function
+
+Function lowerLetter(value: Int) returns Bool
+    Return value >= 97 and value <= 122
+End function
+
+Function digit(value: Int) returns Bool
+    Return value >= 48 and value <= 57
+End function
+
+Function namePart(value: Int) returns Bool
+    Return lowerLetter(value) or (value >= 65 and value <= 90) or digit(value) or value == 95
+End function
+
+Function afterTrivia(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, start: Int) returns Int
+    If start < 0 then Return -1 End if
+    at = start
+    While true do
+        value = sourcePages::get(src0, src1, src2, at)
+        If value == 32 or value == 9 or value == 10 then
+            Increase at by 1
+            Continue loop
+        End if
+        If value == 13 and sourcePages::get(src0, src1, src2, at + 1) == 10 then
+            Increase at by 2
+            Continue loop
+        End if
+        Return at
+    End while
+    Return at
+End function
+
+Function afterWord(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    start: Int, letters: borrow Array<Int>) returns Int
+    If start < 0 or namePart(sourcePages::get(src0, src1, src2, start - 1)) then Return -1 End if
+    offset = 0
+    Repeat length(letters) do
+        If sourcePages::get(src0, src1, src2, start + offset) != letters[offset] then Return -1 End if
+        Increase offset by 1
+    End repeat
+    finish = start + offset
+    Return if namePart(sourcePages::get(src0, src1, src2, finish)) then -1 else finish
+End function
+
+Function afterName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, start: Int) returns Int
+    If start < 0 then Return -1 End if
+    first = sourcePages::get(src0, src1, src2, start)
+    If not namePart(first) or digit(first) then Return -1 End if
+    finish = start + 1
+    While namePart(sourcePages::get(src0, src1, src2, finish)) do Increase finish by 1 End while
+    Return finish
+End function
+
+Function validReadOrigin(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    op: Int, kind: Int, first: Int, last: Int, binderFirst: Int, binderLast: Int) returns Bool
+    readWord = [82, 101, 97, 100]
+    lineWord = [108, 105, 110, 101]
+    asWord = [97, 115]
+    at = afterTrivia(src0, src1, src2, afterWord(src0, src1, src2, first, readWord))
+    If op == 97 then
+        If at < 0 or at != binderFirst then Return false End if
+        Set at to afterName(src0, src1, src2, at)
+        If at != binderLast then Return false End if
+    else
+        Set at to afterWord(src0, src1, src2, at, lineWord)
+    End if
+    Set at to afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, at), asWord)
+    annotation = [73, 110, 116]
+    If kind == 2 then Set annotation to [66, 111, 111, 108] End if
+    If kind == 7 then Set annotation to [84, 101, 120, 116] End if
+    Set at to afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, at), annotation)
+    If op == 97 then Return at == last End if
+    endWord = [69, 110, 100]
+    closeWord = [114, 101, 97, 100]
+    Set at to afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, at), endWord)
+    Return afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, at), closeWord) == last
+End function
+
+Function legacyReadOrigin(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    first: Int, last: Int) returns Bool
+    If not exactName(src0, src1, src2, first, last) then Return false End if
+    before = beforeTrivia(src0, src1, src2, first)
+    keyword = [82, 101, 97, 100]
+    If afterWord(src0, src1, src2, before - 4, keyword) != before
+        or afterTrivia(src0, src1, src2, before) != first then Return false End if
+    asWord = [97, 115]
+    afterAs = afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, last), asWord)
+    If afterAs < 0 then Return true End if
+    assign = afterTrivia(src0, src1, src2, afterAs)
+    Return sourcePages::get(src0, src1, src2, assign) == 61 and sourcePages::get(src0, src1, src2, assign + 1) != 61
+End function
+
+Function beforeName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, last: Int) returns Int
+    first = last
+    While first > 0 and namePart(sourcePages::get(src0, src1, src2, first - 1)) do Decrease first by 1 End while
+    Return if exactName(src0, src1, src2, first, last) then first else -1
+End function
+
+Function traversalName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    collection: Int, indexed: Bool, indexTarget: Bool, mutable: Bool) returns Int
+    inWord = [105, 110]
+    inEnd = beforeTrivia(src0, src1, src2, collection)
+    If afterWord(src0, src1, src2, inEnd - 2, inWord) != inEnd then Return -1 End if
+    last = beforeTrivia(src0, src1, src2, inEnd - 2)
+    first = beforeName(src0, src1, src2, last)
+    If first < 0 then Return -1 End if
+    index = first
+    If indexed then
+        atWord = [97, 116]
+        atEnd = beforeTrivia(src0, src1, src2, first)
+        If afterWord(src0, src1, src2, atEnd - 2, atWord) != atEnd then Return -1 End if
+        Set last to beforeTrivia(src0, src1, src2, atEnd - 2)
+        Set first to beforeName(src0, src1, src2, last)
+        If first < 0 then Return -1 End if
+    End if
+    eachEnd = beforeTrivia(src0, src1, src2, first)
+    If mutable then
+        mutableWord = [109, 117, 116, 97, 98, 108, 101]
+        If afterWord(src0, src1, src2, eachEnd - 7, mutableWord) != eachEnd then Return -1 End if
+        Set eachEnd to beforeTrivia(src0, src1, src2, eachEnd - 7)
+    End if
+    eachWord = [101, 97, 99, 104]
+    forEnd = beforeTrivia(src0, src1, src2, eachEnd - 4)
+    forWord = [70, 111, 114]
+    If afterWord(src0, src1, src2, eachEnd - 4, eachWord) != eachEnd
+        or afterWord(src0, src1, src2, forEnd - 3, forWord) != forEnd then Return -1 End if
+    Return if indexTarget then index else first
+End function
+
+Function withinOrigin(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, first: Int, last: Int) returns Bool
+    Return wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2) >= first
+        and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4) <= last
+End function
+
+Function constructorWord(op: Int, payload: Int) returns Array<Int>
+    If op == 90 then Return [78, 111, 110, 101] End if
+    If op == 91 then Return [70, 97, 105, 108, 117, 114, 101] End if
+    If payload == 1 then Return [83, 111, 109, 101] End if
+    Return [83, 117, 99, 99, 101, 115, 115]
+End function
+
+Function validConstructorOrigin(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    op: Int, payload: Int, first: Int, last: Int, relatedFirst: Int, relatedLast: Int) returns Bool
+    keyword = constructorWord(op, payload)
+    ofWord = [111, 102]
+    opening = if op == 90 then first else relatedFirst
+    keywordEnd = afterWord(src0, src1, src2, opening, keyword)
+    ofEnd = afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, keywordEnd), ofWord)
+    If ofEnd < 0 or (op != 90 and ofEnd != relatedLast) then Return false End if
+    afterOf = afterTrivia(src0, src1, src2, ofEnd)
+    operandOpen = afterOf
+    If op != 89 then
+        annotation = [73, 110, 116]
+        If payload == 2 then Set annotation to [66, 111, 111, 108] End if
+        If payload == 7 then Set annotation to [84, 101, 120, 116] End if
+        annotationEnd = afterWord(src0, src1, src2, afterOf, annotation)
+        If op == 90 then Return annotationEnd == last End if
+        Set operandOpen to afterTrivia(src0, src1, src2, annotationEnd)
+    End if
+    Return sourcePages::get(src0, src1, src2, operandOpen) == 40
+        and afterTrivia(src0, src1, src2, operandOpen + 1) == first
+        and sourcePages::get(src0, src1, src2, afterTrivia(src0, src1, src2, last)) == 41
+End function
+
+Function matchBinderOrigin(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    opener: Int, selectorFirst: Int, selectorLast: Int, family: Int) returns Int
+    matchWord = [77, 97, 116, 99, 104]
+    familyWord = [111, 112, 116, 105, 111, 110]
+    If family == 2 then Set familyWord to [114, 101, 115, 117, 108, 116] End if
+    withWord = [119, 105, 116, 104]
+    someWord = [83, 111, 109, 101]
+    If family == 2 then Set someWord to [79, 107] End if
+    afterMatch = afterWord(src0, src1, src2, opener, matchWord)
+    afterFamily = afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, afterMatch), familyWord)
+    If afterFamily < 0 or afterTrivia(src0, src1, src2, afterFamily) != selectorFirst then Return -1 End if
+    afterWith = afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, selectorLast), withWord)
+    afterSome = afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, afterWith), someWord)
+    Return afterTrivia(src0, src1, src2, afterSome)
+End function
+
+Function afterMatchThen(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, start: Int) returns Int
+    thenWord = [116, 104, 101, 110]
+    finish = afterWord(src0, src1, src2, afterTrivia(src0, src1, src2, start), thenWord)
+    Return afterTrivia(src0, src1, src2, finish)
+End function
+
+Function matchEndOrigin(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, finish: Int) returns Int
+    matchWord = [109, 97, 116, 99, 104]
+    endWord = [69, 110, 100]
+    closing = finish - length(matchWord)
+    If afterWord(src0, src1, src2, closing, matchWord) != finish then Return -1 End if
+    before = closing - 1
+    While before >= 0 do
+        value = sourcePages::get(src0, src1, src2, before)
+        If value != 32 and value != 9 and value != 10 and value != 13 then Exit loop End if
+        Decrease before by 1
+    End while
+    ending = before - 2
+    Return if afterWord(src0, src1, src2, ending, endWord) == before + 1
+        and afterTrivia(src0, src1, src2, before + 1) == closing then ending else -1
+End function
+
+Function sameBinderName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    first: Int, last: Int, binder: Int) returns Bool
+    If afterName(src0, src1, src2, binder) - binder != last - first then Return false End if
+    position = first
+    While position < last do
+        If sourcePages::get(src0, src1, src2, position)
+            != sourcePages::get(src0, src1, src2, binder + position - first) then Return false End if
+        Increase position by 1
+    End while
+    Return true
+End function
+
+Function unusedMatchName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    first: Int, names: borrow Array<Int>, active: Int) returns Bool
+    last = afterName(src0, src1, src2, first)
+    slot = 0
+    Repeat active do
+        If names[slot] >= 0 and sameBinderName(src0, src1, src2, first, last, names[slot]) then Return false End if
+        Increase slot by 1
+    End repeat
+    Return true
+End function
+
+Function validTaggedOrigins(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>, count: Int) returns Bool
+    starts = newIntArray(48, 0)
+    finishes = newIntArray(48, 0)
+    endings = newIntArray(48, 0)
+    families = newIntArray(48, 0)
+    binderIds = newIntArray(48, -1)
+    binderNames = newIntArray(48, -1)
+    active = 0
+    event = -1
+    Repeat count do
+        Increase event by 1
+        op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+        If op < 89 and active == 0 then Continue loop End if
+        first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+        last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+        payload = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+        If op == 94 then
+            Decrease active by 1
+            Continue loop
+        End if
+        If op == 93 then
+            current = active - 1
+            family = families[current]
+            delimiter = [78, 111, 110, 101]
+            If family == 2 then Set delimiter to [69, 114, 114, 111, 114] End if
+            If first != finishes[current] or afterWord(src0, src1, src2, first, delimiter) != last then Return false End if
+            binder = if family == 1 then -1 else afterTrivia(src0, src1, src2, last)
+            afterBinder = if family == 1 then last else afterName(src0, src1, src2, binder)
+            lower = afterMatchThen(src0, src1, src2, afterBinder)
+            If lower < 0 or lower >= endings[current] then Return false End if
+            If family == 2 and not unusedMatchName(src0, src1, src2, binder, binderNames, current) then Return false End if
+            Set binderIds[current] to if family == 1 then -1 else payload
+            Set binderNames[current] to binder
+            Set starts[current] to lower
+            Set finishes[current] to endings[current]
+            Continue loop
+        End if
+        If active > 0 and (first < starts[active - 1] or last > finishes[active - 1]) then Return false End if
+        If op >= 89 and op <= 92 then
+            relatedFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 6)
+            relatedLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 8)
+            If op == 92 then
+                If event == 0 or active == 48 or not withinOrigin(wire0, wire1, wire2, wire3, wire4, wire5, event - 1, first, last) then Return false End if
+                If active > 0 and (relatedFirst < starts[active - 1] or relatedLast > finishes[active - 1]) then Return false End if
+                alternate = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 14) - 1
+                closing = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 16) - 1
+                If wordAt(wire0, wire1, wire2, wire3, wire4, wire5, closing, 2) != relatedFirst
+                    or wordAt(wire0, wire1, wire2, wire3, wire4, wire5, closing, 4) != relatedLast then Return false End if
+                upper = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, alternate, 2)
+                binder = matchBinderOrigin(src0, src1, src2, relatedFirst, first, last, payload)
+                lower = afterMatchThen(src0, src1, src2, afterName(src0, src1, src2, binder))
+                ending = matchEndOrigin(src0, src1, src2, relatedLast)
+                If lower < 0 or lower >= upper or upper >= ending
+                    or not unusedMatchName(src0, src1, src2, binder, binderNames, active) then Return false End if
+                Set starts[active] to lower
+                Set finishes[active] to upper
+                Set endings[active] to ending
+                Set families[active] to payload
+                Set binderIds[active] to wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+                Set binderNames[active] to binder
+                Increase active by 1
+            else
+                If not validConstructorOrigin(src0, src1, src2, op, payload, first, last, relatedFirst, relatedLast) then Return false End if
+                If op != 90 then
+                    If event == 0 or not withinOrigin(wire0, wire1, wire2, wire3, wire4, wire5, event - 1, first, last) then Return false End if
+                    If active > 0 and relatedFirst < starts[active - 1] then Return false End if
+                End if
+            End if
+        End if
+        If op == 3 or op == 56 or op == 59 or op == 69 then
+            current = 0
+            Repeat active do
+                If binderIds[current] >= 0 then
+                    related = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 6)
+                    namesMatch = related == 65535 and sameBinderName(src0, src1, src2, first, last, binderNames[current])
+                    If (payload == binderIds[current]) != namesMatch then Return false End if
+                End if
+                Increase current by 1
+            End repeat
+        End if
+    End repeat
+    Return active == 0
+End function
+
+Function continuation(value: Int) returns Bool
+    Return value >= 128 and value <= 191
+End function
+
+Function literalScalarWidth(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    position: Int, limit: Int, lead: Int) returns Int
+    If lead < 194 or lead > 244 then Return 0 End if
+    width = if lead <= 223 then 2 else if lead <= 239 then 3 else 4
+    If position + width > limit then Return 0 End if
+    second = sourcePages::get(src0, src1, src2, position + 1)
+    If not continuation(second) then Return 0 End if
+    If (lead == 194 and second < 160) or (lead == 224 and second < 160) or (lead == 237 and second > 159)
+        or (lead == 240 and second < 144) or (lead == 244 and second > 143) then Return 0 End if
+    If width > 2 and not continuation(sourcePages::get(src0, src1, src2, position + 2)) then Return 0 End if
+    If width == 4 and not continuation(sourcePages::get(src0, src1, src2, position + 3)) then Return 0 End if
+    Return width
+End function
+
+Function literalEnd(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    first: Int, limit: Int) returns Int
+    position = first + 1
+    While position < limit do
+        value = sourcePages::get(src0, src1, src2, position)
+        If value == 34 then Return position + 1 End if
+        If value < 32 or value == 127 then Return -1 End if
+        If value == 92 then
+            If position + 1 == limit then Return -1 End if
+            escaped = sourcePages::get(src0, src1, src2, position + 1)
+            If escaped != 34 and escaped != 92 and escaped != 110 and escaped != 116 then Return -1 End if
+            Increase position by 2
+        else
+            width = if value < 128 then 1 else literalScalarWidth(src0, src1, src2, position, limit, value)
+            If width == 0 then Return -1 End if
+            Increase position by width
+        End if
+    End while
+    Return -1
+End function
+
+Function validLiteralOrigins(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    size: Int, literals: borrow Array<Int>, literalCount: Int, aliases: Int, headerStart: Int, headerEnd: Int) returns Int
+    position = 0
+    claimed = 0
+    rawBytes = 0
+    imported = 0
+    importFirst = if aliases == 0 then -1 else wordAt(wire0, wire1, wire2, wire3, wire4, wire5, 0, 2)
+    While position < size do
+        If position == headerStart then
+            Set position to headerEnd
+            Continue loop
+        End if
+        If position == importFirst then
+            Set position to wordAt(wire0, wire1, wire2, wire3, wire4, wire5, imported, 4)
+            Increase imported by 1
+            Set importFirst to if imported == aliases then -1 else wordAt(wire0, wire1, wire2, wire3, wire4, wire5, imported, 2)
+            Continue loop
+        End if
+        If sourcePages::get(src0, src1, src2, position) != 34 then
+            Increase position by 1
+            Continue loop
+        End if
+        finish = literalEnd(src0, src1, src2, position, size)
+        If finish < 0 then Return -1 End if
+        index = 0
+        matches = 0
+        Repeat literalCount do
+            event = literals[index]
+            If wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2) == position
+                and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4) == finish then
+                Increase matches by 1
+            End if
+            Increase index by 1
+        End repeat
+        If matches != 1 then Return -1 End if
+        Increase claimed by 1
+        Increase rawBytes by finish - position - 2
+        Set position to finish
+    End while
+    Return if claimed == literalCount and imported == aliases then rawBytes else -1
+End function
+
+Function metadataSize(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    count: Int, caps: borrow Array<Int>, capCount: Int, literalCount: Int, literalBytes: Int, aliases: Int) returns Int
+    size = rowOffset(count) + 10 + 2 * (capCount + literalCount + aliases) + literalBytes
+    index = 0
+    Repeat capCount do
+        event = caps[index]
+        Increase size by wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4) - wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+        Increase index by 1
+    End repeat
+    Set index to 0
+    Repeat aliases do
+        Increase size by wordAt(wire0, wire1, wire2, wire3, wire4, wire5, index, 12) - wordAt(wire0, wire1, wire2, wire3, wire4, wire5, index, 10)
+        Increase index by 1
+    End repeat
+    Return size
+End function
+
+Function writeMetadataEntry(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>, wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    at: Int, first: Int, last: Int, kind: Int) returns Int
+    size = last - first
+    If not codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, at, size) then Return 0 End if
+    index = 0
+    While index < size do
+        value = sourcePages::get(src0, src1, src2, first + index)
+        If kind == 1 then
+            If not (lowerLetter(value) or digit(value) or value == 95) then Return 0 End if
+        else
+            If kind == 2 and (not namePart(value) or (index == 0 and digit(value))) then Return 0 End if
+        End if
+        If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, at + 2 + index, value) then Return 0 End if
+        Increase index by 1
+    End while
+    Return at + 2 + size
+End function
+
+Function attachMetadata(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>, wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    count: Int, caps: borrow Array<Int>, literals: borrow Array<Int>, capCount: Int, literalCount: Int, aliases: Int) returns Int
+    trailer = rowOffset(count)
+    If not codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, trailer, capCount)
+        or not codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, trailer + 2, literalCount)
+        or not codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, trailer + 4, aliases) then Return 0 End if
+    out = trailer + 6
+    index = 0
+    While index < capCount do
+        first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[index], 2)
+        last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[index], 4)
+        If last - first > 48 or not lowerLetter(sourcePages::get(src0, src1, src2, first)) then Return 0 End if
+        If namePart(sourcePages::get(src0, src1, src2, first - 1)) or namePart(sourcePages::get(src0, src1, src2, last)) then Return 0 End if
+        prior = 0
+        While prior < index do
+            If sourcePages::sameBytes(src0, src1, src2, first, last,
+                wordAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[prior], 2),
+                wordAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[prior], 4)) then Return 0 End if
+            Increase prior by 1
+        End while
+        Set out to writeMetadataEntry(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, out, first, last, 1)
+        If out <= 0 then Return out End if
+        Increase index by 1
+    End while
+    Set index to 0
+    While index < literalCount do
+        first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, literals[index], 2) + 1
+        last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, literals[index], 4) - 1
+        Set out to writeMetadataEntry(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, out, first, last, 0)
+        If out <= 0 then Return out End if
+        Increase index by 1
+    End while
+    Set index to 0
+    While index < aliases do
+        first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, index, 10)
+        last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, index, 12)
+        If namePart(sourcePages::get(src0, src1, src2, first - 1)) or namePart(sourcePages::get(src0, src1, src2, last)) then Return 0 End if
+        prior = 0
+        While prior < index do
+            If sourcePages::sameBytes(src0, src1, src2, first, last,
+                wordAt(wire0, wire1, wire2, wire3, wire4, wire5, prior, 10),
+                wordAt(wire0, wire1, wire2, wire3, wire4, wire5, prior, 12)) then Return 0 End if
+            Increase prior by 1
+        End while
+        Set out to writeMetadataEntry(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, out, first, last, 2)
+        If out <= 0 then Return out End if
+        Increase index by 1
+    End while
+    If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, 3, 73)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, 4, 14)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, out, 68)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, out + 1, 79)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, out + 2, 78)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, out + 3, 69) then Return 0 End if
+    Return out + 4
+End function
+
+Function publish(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>, size: Int) returns Int
+    offset = 0
+    While offset < size do
+        amount = if size - offset < 4096 then size - offset else 4096
+        page = newIntArray(amount, 0)
+        index = 0
+        While index < amount do
+            Set page[index] to codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, offset + index)
+            Increase index by 1
+        End while
+        Write bytes from page to ir End write
+        Increase offset by amount
+    End while
+    Return 0
+End function
+
+Function word(bytes: borrow Array<Int>, i: Int) returns Int
+    Return bytes[i] + 256 * bytes[i + 1]
+End function
+
+Function boundedSize(bytes: borrow Array<Int>, i: Int) returns Int
+    high = word(bytes, i + 2)
+    If high > 256 then Return -1 End if
+    Return word(bytes, i) + 65536 * high
+End function
+
+Function sameRange(left: Int, right: Int, size: Int) returns Bool
+    done = 0
+    While done < size do
+        amount = if size - done > 4096 then 4096 else size - done
+        a = Read bytes from source at offset left + done up to amount End read
+        b = Read bytes from source at offset right + done up to amount End read
+        If length(a) != amount or length(b) != amount then Return false End if
+        i = 0
+        While i < amount do
+            If a[i] != b[i] then Return false End if
+            Increase i by 1
+        End while
+        Increase done by amount
+    End while
+    Return true
+End function
+
+Function letter(c: Int) returns Bool
+    Return c >= 65 and c <= 90 or c >= 97 and c <= 122 or c == 95
+End function
+
+Function upper(c: Int) returns Int
+    Return if c >= 97 and c <= 122 then c - 32 else c
+End function
+
+Function device(bytes: borrow Array<Int>, start: Int, size: Int) returns Bool
+    If size != 3 and size != 4 then Return false End if
+    a = upper(bytes[start])
+    b = upper(bytes[start + 1])
+    c = upper(bytes[start + 2])
+    If size == 4 then
+        Return digit(bytes[start + 3]) and
+            (a == 67 and b == 79 and c == 77 or a == 76 and b == 80 and c == 84)
+    End if
+    Return a == 67 and b == 79 and c == 78 or a == 80 and b == 82 and c == 78
+        or a == 65 and b == 85 and c == 88 or a == 78 and b == 85 and c == 76
+End function
+
+Function portable(bytes: borrow Array<Int>, start: Int, limit: Int) returns Bool
+    If limit - start < 5 or limit - start > 1024 then Return false End if
+    endStem = limit - 4
+    If bytes[endStem] != 46 or bytes[endStem + 1] != 115 or bytes[endStem + 2] != 121
+        or bytes[endStem + 3] != 108 then Return false End if
+    part = start
+    pos = start
+    While pos < endStem do
+        c = bytes[pos]
+        If c == 47 then
+            If pos == part or pos - part > 255 or device(bytes, part, pos - part) then Return false End if
+            Set part to pos + 1
+        else
+            If not letter(c) and not digit(c) and c != 45 then Return false End if
+        End if
+        Increase pos by 1
+    End while
+    Return endStem > part and limit - part <= 255 and not device(bytes, part, endStem - part)
+End function
+
+Function matchSource(physical: borrow mutable Array<Int>, units: Int, owner: Int,
+    start: Int, size: Int, path: borrow Array<Int>) returns Bool
+    slot = 0
+    Repeat units do
+        If physical[slot] == start then
+            If (owner == 0) != (slot == 0) or physical[slot + 1] != size or physical[slot + 2] != length(path) then Return false End if
+            name = Read bytes from source at offset start - length(path) up to length(path) End read
+            If length(name) != length(path) then Return false End if
+            index = 0
+            Repeat length(name) do
+                If path[index] != name[index] then Return false End if
+                Increase index by 1
+            End repeat
+            Set physical[slot] to -1
+            Return true
+        End if
+        Increase slot by 3
+    End repeat
+    Return false
+End function
+
+Function loadSources(physical: borrow mutable Array<Int>, units: Int) returns Bool
+    prefix = Read bytes from source at offset 0 up to 6 End read
+    If length(prefix) != 6 or prefix[0] != 83 or prefix[1] != 89 or prefix[2] != 77 or prefix[3] != 83
+        or prefix[4] != 5 or prefix[5] != units then Return false End if
+    cursor = 6
+    total = 0
+    slot = 0
+    Repeat units do
+        header = Read bytes from source at offset cursor up to 6 End read
+        If length(header) != 6 then Return false End if
+        pathSize = word(header, 0)
+        size = boundedSize(header, 2)
+        If pathSize < 5 or pathSize > 1024 or size < 0 or size > 2097152 or size > 8388608 - total then Return false End if
+        Increase cursor by 6
+        path = Read bytes from source at offset cursor up to pathSize End read
+        If length(path) != pathSize or not portable(path, 0, pathSize) then Return false End if
+        If slot == 0 then
+            part = 0
+            Repeat pathSize do
+                If path[part] == 47 then Return false End if
+                Increase part by 1
+            End repeat
+        End if
+        prior = 0
+        While prior < slot do
+            If physical[prior + 2] == pathSize and sameRange(physical[prior] - pathSize, cursor, pathSize) then Return false End if
+            Increase prior by 3
+        End while
+        Increase cursor by pathSize
+        Set physical[slot] to cursor
+        Set physical[slot + 1] to size
+        Set physical[slot + 2] to pathSize
+        Increase cursor by size
+        Increase total by size
+        Increase slot by 3
+    End repeat
+    tail = Read bytes from source at offset cursor - 1 up to 2 End read
+    Return length(tail) == 1
+End function
+
+Function allowedBinder(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, start: Int, finish: Int) returns Bool
+    exclusions = [3, 73, 110, 116, 4, 66, 111, 111, 108, 4, 84, 101, 120, 116, 5, 65, 114, 114, 97, 121, 6, 79, 112, 116, 105, 111, 110,
+        6, 82, 101, 115, 117, 108, 116, 3, 76, 101, 116, 5, 89, 105, 101, 108, 100, 2, 98, 101, 4, 112, 108, 117, 115,
+        7, 101, 120, 99, 101, 101, 100, 115, 2, 105, 102, 4, 116, 104, 101, 110, 4, 101, 108, 115, 101, 4, 116, 114, 117, 101,
+        5, 102, 97, 108, 115, 101, 2, 105, 116, 3, 83, 101, 116, 2, 116, 111, 5, 109, 105, 110, 117, 115,
+        5, 116, 105, 109, 101, 115, 7, 100, 105, 118, 105, 100, 101, 100, 2, 98, 121, 6, 109, 111, 100, 117, 108, 111, 6, 101, 113, 117, 97, 108, 115,
+        3, 110, 111, 116, 3, 97, 110, 100, 2, 111, 114]
+    at = 0
+    While at < length(exclusions) do
+        size = exclusions[at]
+        If size == finish - start then
+            distance = 0
+            While distance < size and sourcePages::get(src0, src1, src2, start + distance) == exclusions[at + 1 + distance] do
+                Increase distance by 1
+            End while
+            If distance == size then Return false End if
+        End if
+        Increase at by 1 + size
+    End while
+    Return true
+End function
+
+Function skipSourceWord(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, at: Int, letters: borrow Array<Int>) returns Int
+    Return afterTrivia(src0, src1, src2, afterWord(src0, src1, src2, at, letters))
+End function
+
+Function skipSourcePunctuation(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, at: Int, value: Int) returns Int
+    If sourcePages::get(src0, src1, src2, at) != value then Return -1 End if
+    Return afterTrivia(src0, src1, src2, at + 1)
+End function
+
+Function genericHead(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    declaration: borrow Array<Int>, variant: Int, startsAtKeyword: Bool, headerEnd: Int) returns Int
+    at = afterTrivia(src0, src1, src2, headerEnd)
+    If startsAtKeyword and at != 0 then Return -1 End if
+    If word(declaration, 16) % 2 == 1 then
+        exportWord = [69, 120, 112, 111, 114, 116]
+        Set at to skipSourceWord(src0, src1, src2, at, exportWord)
+    End if
+    functionWord = [70, 117, 110, 99, 116, 105, 111, 110]
+    Set at to skipSourceWord(src0, src1, src2, at, functionWord)
+    finish = afterName(src0, src1, src2, at)
+    If at != word(declaration, 2) or finish != word(declaration, 4) or finish - at > 4096 then Return -1 End if
+    Set at to afterTrivia(src0, src1, src2, finish)
+    If variant != 0 then
+        Set at to skipSourcePunctuation(src0, src1, src2, at, 60)
+        Set finish to afterName(src0, src1, src2, at)
+        If at != word(declaration, 6) or finish != word(declaration, 8)
+            or not allowedBinder(src0, src1, src2, at, finish) then Return -1 End if
+        Set at to skipSourcePunctuation(src0, src1, src2, afterTrivia(src0, src1, src2, finish), 62)
+    End if
+    Return skipSourcePunctuation(src0, src1, src2, at, 40)
+End function
+
+Function scalarTypeEnd(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, at: Int, integer: Bool) returns Int
+    If integer then
+        intWord = [73, 110, 116]
+        Return skipSourceWord(src0, src1, src2, at, intWord)
+    End if
+    boolWord = [66, 111, 111, 108]
+    Return skipSourceWord(src0, src1, src2, at, boolWord)
+End function
+
+Function compoundTypeHead(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, at: Int, tag: Int) returns Int
+    If tag == 16 or tag == 17 or tag == 20 then
+        optionWord = [79, 112, 116, 105, 111, 110]
+        Return skipSourceWord(src0, src1, src2, at, optionWord)
+    End if
+    If tag == 18 or tag == 19 or tag == 21 then
+        resultWord = [82, 101, 115, 117, 108, 116]
+        Return skipSourceWord(src0, src1, src2, at, resultWord)
+    End if
+    arrayWord = [65, 114, 114, 97, 121]
+    Return skipSourceWord(src0, src1, src2, at, arrayWord)
+End function
+
+Function afterTextType(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, at: Int) returns Int
+    textWord = [84, 101, 120, 116]
+    Return afterWord(src0, src1, src2, at, textWord)
+End function
+
+Function concreteTypeEnd(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, at: Int, tag: Int) returns Int
+    If scalarTag(tag) then Return scalarTypeEnd(src0, src1, src2, at, tag == 1) End if
+    If tag == 5 or tag == 6 or tag == 9 or tag == 10 or tag == 13 then
+        borrowWord = [98, 111, 114, 114, 111, 119]
+        Set at to skipSourceWord(src0, src1, src2, at, borrowWord)
+    End if
+    If tag == 6 or tag == 10 then
+        mutableWord = [109, 117, 116, 97, 98, 108, 101]
+        Set at to skipSourceWord(src0, src1, src2, at, mutableWord)
+    End if
+    If tag == 7 or tag == 13 then Return afterTrivia(src0, src1, src2, afterTextType(src0, src1, src2, at)) End if
+    Set at to compoundTypeHead(src0, src1, src2, at, tag)
+    Set at to skipSourcePunctuation(src0, src1, src2, at, 60)
+    If ownedTag(tag) then
+        Set at to afterTrivia(src0, src1, src2, afterTextType(src0, src1, src2, at))
+    else
+        Set at to scalarTypeEnd(src0, src1, src2, at, tag == 3 or tag == 5 or tag == 6 or tag == 16 or tag == 18)
+    End if
+    Return skipSourcePunctuation(src0, src1, src2, at, 62)
+End function
+
+Function genericTypeEnd(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    declaration: borrow Array<Int>, item: borrow Array<Int>, at: Int, start: Int, owner: Int,
+    records: Int, layouts: borrow Array<Int>) returns Int
+    finish = afterName(src0, src1, src2, at)
+    If finish <= at then Return -1 End if
+    flags = word(item, 16)
+    marked = if item[0] == 25 then flags >= 8 else flags == 1
+    matches = sourcePages::sameBytes(src0, src1, src2, at, finish, word(declaration, 6), word(declaration, 8))
+    following = afterTrivia(src0, src1, src2, finish)
+    If marked then
+        If not matches or word(item, 10) != at or word(item, 12) != finish then Return -1 End if
+        Return following
+    End if
+    tag = item[1]
+    If matches and variantFlag(word(declaration, 16)) != 0 and (tag != 5 and tag != 6 and tag != 9 and tag != 10 and tag != 13) then Return -1 End if
+    If tag == 4 then
+        If afterTextType(src0, src1, src2, at) >= 0 then Return -1 End if
+        layout = word(item, 14)
+        If layout >= records or layouts[10 * layout] != owner then Return -1 End if
+        first = layouts[2560 + 2 * layout]
+        last = layouts[2561 + 2 * layout]
+        If finish - at != last - first or not sameRange(first, start + at, last - first) then Return -1 End if
+        Return following
+    End if
+    Return concreteTypeEnd(src0, src1, src2, at, tag)
+End function
+
+Function moduleByteAfterTrivia(start: Int, limit: Int) returns Int
+    cursor = start
+    While cursor < limit do
+        take = if limit - cursor < 4096 then limit - cursor else 4096
+        page = Read bytes from source at offset cursor up to take End read
+        If length(page) != take then Return -2 End if
+        index = 0
+        While index < take do
+            byte = page[index]
+            If byte == 13 then
+                If index + 1 < take then
+                    If page[index + 1] != 10 then Return byte End if
+                else
+                    If cursor + take == limit then Return byte End if
+                    following = Read bytes from source at offset cursor + take up to 1 End read
+                    If length(following) != 1 or following[0] != 10 then Return byte End if
+                End if
+            else
+                If byte != 32 and byte != 9 and byte != 10 then Return byte End if
+            End if
+            Increase index by 1
+        End while
+        Increase cursor by take
+    End while
+    Return -1
+End function
+
+Function declarationEnd(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    cursor: Int, count: Int, start: Int, size: Int, moduleEnd: Int, resultEnd: Int) returns Bool
+    closing = Read bytes from resolved at offset cursor + rowOffset(count - 1) up to 18 End read
+    If length(closing) != 18 or closing[0] != 27 or word(closing, 2) < resultEnd then Return false End if
+    endWord = [69, 110, 100]
+    at = skipSourceWord(src0, src1, src2, word(closing, 2), endWord)
+    functionEnd = [102, 117, 110, 99, 116, 105, 111, 110]
+    finish = afterWord(src0, src1, src2, at, functionEnd)
+    If finish != word(closing, 4) then Return false End if
+    If finish == size then
+        following = moduleByteAfterTrivia(start + size, moduleEnd)
+        Return following != -2 and following != 46
+    End if
+    period = afterTrivia(src0, src1, src2, finish)
+    Return period + 1 == size and sourcePages::get(src0, src1, src2, period) == 46
+End function
+
+Function checkedNameEnd(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    at: Int, row: borrow Array<Int>, column: Int) returns Int
+    finish = afterName(src0, src1, src2, at)
+    If finish < 0 or at != word(row, column) or finish != word(row, column + 2) or finish - at > 4096 then Return -1 End if
+    Return afterTrivia(src0, src1, src2, finish)
+End function
+
+Function preludeImportEnd(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, at: Int, row: borrow Array<Int>) returns Int
+    importWord = [73, 109, 112, 111, 114, 116]
+    aliasWord = [97, 115]
+    first = skipSourceWord(src0, src1, src2, at, importWord)
+    last = word(row, 4)
+    If first != word(row, 2) or sourcePages::get(src0, src1, src2, first) != 34
+        or sourcePages::get(src0, src1, src2, last - 1) != 34 then Return -1 End if
+    alias = skipSourceWord(src0, src1, src2, afterTrivia(src0, src1, src2, last), aliasWord)
+    Return checkedNameEnd(src0, src1, src2, alias, row, 10)
+End function
+
+Function preludeCapabilityEnd(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    at: Int, row: borrow Array<Int>) returns Int
+    requireWord = [82, 101, 113, 117, 105, 114, 101]
+    fileWord = [102, 105, 108, 101]
+    next = skipSourceWord(src0, src1, src2, at, requireWord)
+    If row[0] == 28 then
+        inputWord = [105, 110, 112, 117, 116]
+        Set next to skipSourceWord(src0, src1, src2, next, inputWord)
+    else
+        outputWord = [111, 117, 116, 112, 117, 116]
+        Set next to skipSourceWord(src0, src1, src2, next, outputWord)
+    End if
+    Set next to skipSourceWord(src0, src1, src2, next, fileWord)
+    Return checkedNameEnd(src0, src1, src2, next, row, 2)
+End function
+
+Function validPreludeOrigins(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    cursor: Int, count: Int, size: Int, imports: Int, headerEnd: Int) returns Bool
+    at = afterTrivia(src0, src1, src2, 0)
+    event = 0
+    inRecord = false
+    recordWord = [82, 101, 99, 111, 114, 100]
+    Repeat count do
+        row = Read bytes from resolved at offset cursor + rowOffset(event) up to 18 End read
+        If length(row) != 18 then Return false End if
+        op = row[0]
+        If event == imports and headerEnd > 0 then Set at to headerEnd End if
+        If inRecord then
+            If op == 31 then
+                nameEnd = checkedNameEnd(src0, src1, src2, at, row, 2)
+                typeAt = skipSourcePunctuation(src0, src1, src2, nameEnd, 58)
+                Set at to scalarTypeEnd(src0, src1, src2, typeAt, row[1] == 1)
+                next = Read bytes from resolved at offset cursor + rowOffset(event + 1) up to 1 End read
+                comma = sourcePages::get(src0, src1, src2, at) == 44
+                If length(next) != 1 or (if comma then next[0] != 31 else next[0] != 32) then Return false End if
+                If comma then Set at to afterTrivia(src0, src1, src2, at + 1) End if
+            else
+                If op != 32 or at != word(row, 2) or at + 1 != word(row, 4) then Return false End if
+                Set at to skipSourcePunctuation(src0, src1, src2, at, 41)
+                Set inRecord to false
+            End if
+        else
+            If op == 71 then
+                Set at to preludeImportEnd(src0, src1, src2, at, row)
+            else
+                If op == 28 or op == 29 then
+                    Set at to preludeCapabilityEnd(src0, src1, src2, at, row)
+                else
+                    If op != 30 then Return false End if
+                    name = skipSourceWord(src0, src1, src2, at, recordWord)
+                    nameEnd = checkedNameEnd(src0, src1, src2, name, row, 2)
+                    Set at to skipSourcePunctuation(src0, src1, src2, nameEnd, 40)
+                    Set inRecord to true
+                End if
+            End if
+        End if
+        If at < 0 then Return false End if
+        If not inRecord and sourcePages::get(src0, src1, src2, at) == 46 then
+            Set at to afterTrivia(src0, src1, src2, at + 1)
+        End if
+        Increase event by 1
+    End repeat
+    If event == imports and headerEnd > 0 then Set at to headerEnd End if
+    Return (count > 0 or headerEnd > 0) and not inRecord and at == size
+End function
+
+Function validGenericBodyOrigins(cursor: Int, first: Int, count: Int, bodyStart: Int) returns Bool
+    event = first
+    While event < count do
+        take = if count - event < 227 then count - event else 227
+        page = Read bytes from resolved at offset cursor + rowOffset(event) up to 18 * take End read
+        If length(page) != 18 * take then Return false End if
+        row = 0
+        Repeat take do
+            If word(page, 18 * row + 2) < bodyStart then Return false End if
+            Increase row by 1
+        End repeat
+        Increase event by take
+    End while
+    Return true
+End function
+
+Function validDeclarationOrigins(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    cursor: Int, start: Int, size: Int, moduleEnd: Int, count: Int, owner: Int, variant: Int,
+    purePrelude: Bool, startsAtKeyword: Bool, records: Int, layouts: borrow Array<Int>, imports: Int, headerEnd: Int) returns Bool
+    If purePrelude then Return validPreludeOrigins(src0, src1, src2, cursor, count, size, imports, headerEnd) End if
+    If count == 0 then Return true End if
+    declaration = Read bytes from resolved at offset cursor + 12 up to 18 End read
+    If length(declaration) != 18 then Return false End if
+    If declaration[0] != 25 then Return true End if
+    at = genericHead(src0, src1, src2, declaration, variant, startsAtKeyword, headerEnd)
+    If at < 0 then Return false End if
+    If variant != 0 then
+        binderFirst = word(declaration, 6)
+        binderSize = word(declaration, 8) - binderFirst
+        recordId = 0
+        Repeat records do
+            first = layouts[2560 + 2 * recordId]
+            If layouts[10 * recordId] == owner and layouts[2561 + 2 * recordId] - first == binderSize
+                and sameRange(first, start + binderFirst, binderSize) then Return false End if
+            Increase recordId by 1
+        End repeat
+    End if
+    event = 1
+    While event < count do
+        parameter = Read bytes from resolved at offset cursor + rowOffset(event) up to 18 End read
+        If length(parameter) != 18 then Return false End if
+        If parameter[0] != 26 then Exit loop End if
+        finish = afterName(src0, src1, src2, at)
+        If word(parameter, 2) != at or word(parameter, 4) != finish then Return false End if
+        Set at to skipSourcePunctuation(src0, src1, src2, afterTrivia(src0, src1, src2, finish), 58)
+        Set at to genericTypeEnd(src0, src1, src2, declaration, parameter, at, start, owner, records, layouts)
+        If at < 0 then Return false End if
+        Increase event by 1
+        If sourcePages::get(src0, src1, src2, at) != 44 then
+            next = Read bytes from resolved at offset cursor + rowOffset(event) up to 1 End read
+            If length(next) != 1 or next[0] == 26 then Return false End if
+            Exit loop
+        End if
+        Set at to afterTrivia(src0, src1, src2, at + 1)
+        If sourcePages::get(src0, src1, src2, at) == 41 then Return false End if
+    End while
+    Set at to skipSourcePunctuation(src0, src1, src2, at, 41)
+    returnsWord = [114, 101, 116, 117, 114, 110, 115]
+    Set at to skipSourceWord(src0, src1, src2, at, returnsWord)
+    resultEnd = genericTypeEnd(src0, src1, src2, declaration, declaration, at, start, owner, records, layouts)
+    letter = sourcePages::get(src0, src1, src2, resultEnd)
+    Return namePart(letter) and not digit(letter)
+        and validGenericBodyOrigins(cursor, event, count, resultEnd)
+        and declarationEnd(src0, src1, src2, cursor, count, start, size, moduleEnd, resultEnd)
+End function
+
+Function declarationMode(item: borrow Array<Int>) returns Int
+    Return wireType(item[1], word(item, 14))
+End function
+
+Function intrinsicShadow(start: Int, finish: Int, frameEnd: Int) returns Int
+    size = finish - start
+    If size < 5 or size > 12 or finish > frameEnd then Return -1 End if
+    name = Read bytes from source at offset start up to size End read
+    If length(name) != size then Return -1 End if
+    id = 0
+    Repeat 9 do
+        expected = intrinsicName(id)
+        If length(expected) == size then
+            equal = true
+            index = 0
+            Repeat size do
+                If name[index] != expected[index] then
+                    Set equal to false
+                    Exit loop
+                End if
+                Increase index by 1
+            End repeat
+            If equal then Return id End if
+        End if
+        Increase id by 1
+    End repeat
+    Return -1
+End function
+
+Function collectFrame(cursor: Int, owner: Int, frame: Int, count: Int, size: Int, units: Int, start: Int, variant: Int,
+    totals: borrow mutable Array<Int>, signatures: borrow mutable Array<Int>,
+    layouts: borrow mutable Array<Int>, modes: borrow mutable Array<Int>, claims: borrow mutable Array<Int>,
+    edges: borrow mutable Array<Int>) returns Bool
+    event = 0
+    previous = 0
+    layout = -1
+    signature = -1
+    While event < count do
+        item = Read bytes from resolved at offset cursor + rowOffset(event) up to 18 End read
+        If length(item) != 18 then Return false End if
+        op = item[0]
+        If op == 71 then
+            first = word(item, 2)
+            last = word(item, 4)
+            alias = word(item, 10)
+            finish = word(item, 12)
+            target = word(item, 14)
+            base = 106 * owner
+            If frame != 0 or event >= 32 or event != edges[base] or target >= units or target == owner
+                or first < previous or first + 7 > last or last >= alias or alias >= finish or finish > size
+                or imports(edges, owner, target) then Return false End if
+            Set totals[6] to totals[6] + 1
+            If totals[6] > 511 or last - first > 4096 then Return false End if
+            Set edges[base + 1 + event] to target
+            Set edges[base + 33 + 2 * event] to start + alias
+            Set edges[base + 34 + 2 * event] to start + finish
+            Set edges[base] to event + 1
+            Set previous to finish
+        else
+            If op == 28 or op == 29 then
+                If frame != 0 or totals[2] >= 16 then Return false End if
+                Set totals[6] to totals[6] + 1
+                If totals[6] > 511 then Return false End if
+                Set claims[2 * totals[2]] to owner
+                Set claims[2 * totals[2] + 1] to op
+                Set totals[2] to totals[2] + 1
+            else
+                If op == 30 then
+                    If frame != 0 or totals[1] >= 256 or layout >= 0 then Return false End if
+                    first = word(item, 2)
+                    last = word(item, 4)
+                    If first >= last or last > size or last - first > 4096 then Return false End if
+                    Set layouts[2560 + 2 * totals[1]] to start + first
+                    Set layouts[2561 + 2 * totals[1]] to start + last
+                    Set totals[6] to totals[6] + 1
+                    If totals[6] > 511 then Return false End if
+                    Set layout to 10 * totals[1]
+                    Set layouts[layout] to owner
+                    Set totals[1] to totals[1] + 1
+                else
+                    If op == 31 then
+                        If layout < 0 or layouts[layout + 1] >= 8 then Return false End if
+                        Set totals[6] to totals[6] + 1
+                        If totals[6] > 511 or word(item, 4) - word(item, 2) > 4096 then Return false End if
+                        Set layouts[layout + 2 + layouts[layout + 1]] to item[1]
+                        Set layouts[layout + 1] to layouts[layout + 1] + 1
+                    else
+                        If op == 32 then
+                            If layout < 0 or layouts[layout + 1] == 0 then Return false End if
+                            Set layout to -1
+                        else
+                            If op != 25 and op != 26 then Exit loop End if
+                            If op == 25 then
+                                If event != 0 or totals[0] >= 512 or totals[0] + totals[3] >= 4096 then Return false End if
+                                If variant != 2 then Set totals[6] to totals[6] + 1 End if
+                                If totals[6] > 511 then Return false End if
+                                Set signature to 7 * totals[0]
+                                Set signatures[signature] to owner
+                                Set signatures[signature + 1] to word(item, 16)
+                                Set signatures[signature + 2] to declarationMode(item)
+                                Set signatures[signature + 3] to totals[3]
+                                Set signatures[signature + 5] to start + word(item, 2)
+                                Set signatures[signature + 6] to start + word(item, 4)
+                                shadow = intrinsicShadow(signatures[signature + 5], signatures[signature + 6], start + size)
+                                If shadow >= 0 then Set edges[106 * owner + 97 + shadow] to 1 End if
+                                Set totals[0] to totals[0] + 1
+                            else
+                                If signature < 0 or totals[0] + totals[3] >= 4096 or signatures[signature + 4] >= 64 then Return false End if
+                                Set modes[totals[3]] to declarationMode(item)
+                                Set signatures[signature + 4] to signatures[signature + 4] + 1
+                                Set totals[3] to totals[3] + 1
+                            End if
+                            If signatures[signature + 1] % 2 == 1 and item[1] == 4 then Return false End if
+                        End if
+                    End if
+                End if
+            End if
+        End if
+        Increase event by 1
+    End while
+    Return layout < 0
+End function
+
+Function frameVariant(cursor: Int, count: Int) returns Int
+    If count == 0 then Return 0 End if
+    first = Read bytes from resolved at offset cursor + 12 up to 18 End read
+    If length(first) != 18 then Return -1 End if
+    Return if first[0] == 25 then variantFlag(word(first, 16)) else 0
+End function
+
+Function collectProject(units: Int, width: Int, directory: borrow mutable Array<Int>,
+    totals: borrow mutable Array<Int>, signatures: borrow mutable Array<Int>,
+    layouts: borrow mutable Array<Int>, modes: borrow mutable Array<Int>, claims: borrow mutable Array<Int>,
+    edges: borrow mutable Array<Int>) returns Bool
+    physical = newIntArray(3 * units, 0)
+    If not loadSources(physical, units) then Return false End if
+    cursor = 8
+    owner = 0
+    totalFrames = 0
+    Repeat units do
+        heading = Read bytes from resolved at offset cursor up to 12 End read
+        If length(heading) != 12 then Return false End if
+        pathSize = word(heading, 0)
+        size = boundedSize(heading, 2)
+        frames = word(heading, 6)
+        start = boundedSize(heading, 8)
+        If pathSize < 5 or pathSize > 1024 or size < 0 or start < 0 or frames == 0 or frames > 256
+            or totalFrames + frames > 1024 then Return false End if
+        path = Read bytes from resolved at offset cursor + 12 up to pathSize End read
+        If length(path) != pathSize or not matchSource(physical, units, owner, start, size, path) then Return false End if
+        Increase totalFrames by frames
+        Increase cursor by 12 + pathSize
+        base = owner * 5
+        Set directory[base] to start
+        Set directory[base + 1] to size
+        Set directory[base + 2] to pathSize
+        Set directory[base + 3] to frames
+        Set directory[base + 4] to cursor
+        frame = 0
+        remaining = size
+        pending = 0
+        pendingRows = 0
+        Repeat frames do
+            header = Read bytes from resolved at offset cursor up to 12 End read
+            If length(header) != 12 or header[0] != 83 or header[1] != 89 or header[2] != 69 or header[3] != 82
+                or header[4] != 11 or header[5] != 2 or header[6] != width or header[7] != 1 then Return false End if
+            segment = word(header, 8)
+            count = word(header, 10)
+            amount = 16 + 18 * count
+            If segment > 36855 or (segment == 0 and frames != 1)
+                or count > 4000 or amount > 16777212 - cursor then Return false End if
+            variant = frameVariant(cursor, count)
+            If variant < 0 then Return false End if
+            If variant == 2 then
+                If pending == 0 or segment != pending or count != pendingRows then Return false End if
+                Set pending to 0
+            else
+                If pending != 0 or segment > remaining then Return false End if
+                If variant == 1 then
+                    If segment == 0 or count < 4 then Return false End if
+                    Set pending to segment
+                    Set pendingRows to count
+                End if
+            End if
+            footer = Read bytes from resolved at offset cursor + amount - 4 up to 4 End read
+            If length(footer) != 4 or word(footer, 0) != 20292 or word(footer, 2) != 17742 then Return false End if
+            frameStart = start + size - remaining - (if variant == 2 then segment else 0)
+            If not collectFrame(cursor, owner, frame, count, segment, units, frameStart, variant,
+                totals, signatures, layouts, modes, claims, edges) then Return false End if
+            If variant != 2 then Decrease remaining by segment End if
+            Increase cursor by amount
+            Increase frame by 1
+        End repeat
+        If remaining != 0 or pending != 0 then Return false End if
+        Increase owner by 1
+    End repeat
+    tail = Read bytes from resolved at offset cursor up to 5 End read
+    Return length(tail) == 4 and word(tail, 0) == 20292 and word(tail, 2) == 17742
+End function
+
+Function visit(directory: borrow Array<Int>, edges: borrow Array<Int>, heights: borrow mutable Array<Int>,
+    owner: Int, depth: Int, next: Int) returns Int
+    base = 5 * owner
+    edgeBase = 106 * owner
+    start = directory[base]
+    size = directory[base + 2]
+    path = Read bytes from source at offset start - size up to size End read
+    If length(path) != size then Return -1 End if
+    prefix = size
+    While prefix > 0 and path[prefix - 1] != 47 do Decrease prefix by 1 End while
+    Set heights[owner] to -1
+    height = 0
+    index = 0
+    Repeat edges[edgeBase] do
+        target = edges[edgeBase + index + 1]
+        If depth == 16 or heights[target] == -1 then Return -1 End if
+        edge = Read bytes from resolved at offset directory[base + 4] + rowOffset(index) up to 18 End read
+        If length(edge) != 18 then Return -1 End if
+        first = word(edge, 2)
+        amount = word(edge, 4) - first
+        targetSize = directory[5 * target + 2]
+        key = directory[5 * target] - targetSize
+        If prefix + amount - 2 != targetSize or not sameRange(key, start - size, prefix)
+            or not sameRange(key + prefix, start + first + 1, amount - 2) then Return -1 End if
+        name = Read bytes from source at offset start + first up to amount End read
+        If length(name) != amount or name[0] != 34 or name[amount - 1] != 34 then Return -1 End if
+        If heights[target] == -2 then
+            If target != next then Return -1 End if
+            Set next to visit(directory, edges, heights, target, depth + 1, next + 1)
+            If next < 0 then Return -1 End if
+        End if
+        tail = heights[target] + 1
+        If depth + tail > 16 then Return -1 End if
+        If height < tail then Set height to tail End if
+        Increase index by 1
+    End repeat
+    Set heights[owner] to height
+    Return next
+End function
+
+Function callBase(id: Int, totals: borrow Array<Int>, signatures: borrow Array<Int>) returns Int
+    If id >= totals[0] then Return -1 End if
+    Return if variantFlag(signatures[7 * id + 1]) == 2 then id - 1 else id
+End function
+
+Function sameSpecializationRow(prior: borrow Array<Int>, current: borrow Array<Int>,
+    totals: borrow Array<Int>, signatures: borrow Array<Int>) returns Bool
+    op = current[0]
+    If prior[0] != op or ((prior[1] == 7 or current[1] == 7) and prior[1] != current[1]) then Return false End if
+    column = 2
+    While column < 10 do
+        If prior[column] != current[column] then Return false End if
+        Increase column by 1
+    End while
+    first = word(prior, 10)
+    second = word(current, 10)
+    leftFlags = word(prior, 16)
+    rightFlags = word(current, 16)
+    If op == 25 then
+        If leftFlags + 2 != rightFlags or (rightFlags < 8 and prior[1] != current[1]) then Return false End if
+    else
+        If leftFlags != rightFlags or (op == 26 and rightFlags == 0 and prior[1] != current[1]) then Return false End if
+    End if
+    If op == 20 then
+        Set first to callBase(first, totals, signatures)
+        Set second to callBase(second, totals, signatures)
+        If first < 0 or second < 0 then Return false End if
+    End if
+    Return first == second and (op == 62 or word(prior, 12) == word(current, 12))
+        and (op == 82 or word(prior, 14) == word(current, 14))
+End function
+
+Function validSpecializationPair(cursor: Int, count: Int, totals: borrow Array<Int>, signatures: borrow Array<Int>) returns Bool
+    previous = cursor - (16 + 18 * count)
+    event = 0
+    Repeat count do
+        offset = rowOffset(event)
+        prior = Read bytes from resolved at offset previous + offset up to 18 End read
+        current = Read bytes from resolved at offset cursor + offset up to 18 End read
+        If length(prior) != 18 or length(current) != 18 or not sameSpecializationRow(prior, current, totals, signatures) then Return false End if
+        Increase event by 1
+    End repeat
+    Return true
+End function
+
+Function beforeTrivia(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, at: Int) returns Int
+    cursor = at
+    While cursor > 0 do
+        value = sourcePages::get(src0, src1, src2, cursor - 1)
+        If value == 10 and sourcePages::get(src0, src1, src2, cursor - 2) == 13 then
+            Decrease cursor by 2
+        else
+            If value != 32 and value != 9 and value != 10 then Return cursor End if
+            Decrease cursor by 1
+        End if
+    End while
+    Return cursor
+End function
+
+Function exactName(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>, first: Int, last: Int) returns Bool
+    Return first < last and last - first <= 4096 and not namePart(sourcePages::get(src0, src1, src2, first - 1))
+        and afterName(src0, src1, src2, first) == last
+End function
+
+Function textCall(signature: Int, signatures: borrow Array<Int>, modes: borrow Array<Int>) returns Bool
+    result = signatures[signature + 2]
+    If result == 7 or ownedTag(result - 256) then Return true End if
+    index = signatures[signature + 3]
+    Repeat signatures[signature + 4] do
+        If modes[index] == 7 or borrowedText(modes[index]) or ownedTag(modes[index] - 256) then Return true End if
+        Increase index by 1
+    End repeat
+    Return false
+End function
+
+Function validTextCallOrigin(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    start: Int, first: Int, last: Int, signature: Int, signatures: borrow Array<Int>,
+    owner: Int, edges: borrow Array<Int>) returns Bool
+    declared = signatures[signature + 5]
+    If not exactName(src0, src1, src2, first, last) or last - first != signatures[signature + 6] - declared
+        or not sameRange(declared, start + first, last - first)
+        or skipSourcePunctuation(src0, src1, src2, afterTrivia(src0, src1, src2, last), 40) < 0 then Return false End if
+    preceding = beforeTrivia(src0, src1, src2, first)
+    qualified = preceding >= 2 and sourcePages::get(src0, src1, src2, preceding - 1) == 58
+        and sourcePages::get(src0, src1, src2, preceding - 2) == 58
+    target = signatures[signature]
+    If target == owner then Return not qualified End if
+    If not qualified then Return false End if
+    aliasEnd = beforeTrivia(src0, src1, src2, preceding - 2)
+    aliasFirst = aliasEnd
+    While aliasFirst > 0 and namePart(sourcePages::get(src0, src1, src2, aliasFirst - 1)) do Decrease aliasFirst by 1 End while
+    If not exactName(src0, src1, src2, aliasFirst, aliasEnd) then Return false End if
+    base = 106 * owner
+    index = 0
+    Repeat edges[base] do
+        If edges[base + 1 + index] == target then
+            alias = edges[base + 33 + 2 * index]
+            Return edges[base + 34 + 2 * index] - alias == aliasEnd - aliasFirst
+                and sameRange(alias, start + aliasFirst, aliasEnd - aliasFirst)
+        End if
+        Increase index by 1
+    End repeat
+    Return false
+End function
+
+Function validIntrinsicOrigin(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    id: Int, first: Int, last: Int, owner: Int, edges: borrow Array<Int>) returns Bool
+    If edges[106 * owner + 97 + id] != 0 then Return false End if
+    name = intrinsicName(id)
+    If afterWord(src0, src1, src2, first, name) != last
+        or skipSourcePunctuation(src0, src1, src2, afterTrivia(src0, src1, src2, last), 40) < 0 then Return false End if
+    separator = beforeTrivia(src0, src1, src2, first)
+    Return separator < 2 or sourcePages::get(src0, src1, src2, separator - 1) != 58
+        or sourcePages::get(src0, src1, src2, separator - 2) != 58
+End function
+
+Function fillSource(src0: borrow mutable Array<Int>, src1: borrow mutable Array<Int>,
+    src2: borrow mutable Array<Int>, start: Int, size: Int) returns Bool
+    offset = 0
+    While offset < size do
+        amount = if size - offset < 4096 then size - offset else 4096
+        page = Read bytes from source at offset start + offset up to amount End read
+        If length(page) != amount then Return false End if
+        Set offset to sourcePages::append(src0, src1, src2, offset, page)
+        If offset < 0 then Return false End if
+    End while
+    Return true
+End function
+
+Function vocabularyStart(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    cursor: Int, imports: Int) returns Int
+    at = afterTrivia(src0, src1, src2, 0)
+    event = 0
+    Repeat imports do
+        row = Read bytes from resolved at offset cursor + rowOffset(event) up to 18 End read
+        If length(row) != 18 or row[0] != 71 then Return -1 End if
+        Set at to preludeImportEnd(src0, src1, src2, at, row)
+        If at < 0 then Return -1 End if
+        If sourcePages::get(src0, src1, src2, at) == 46 then
+            Set at to afterTrivia(src0, src1, src2, at + 1)
+        End if
+        Increase event by 1
+    End repeat
+    Return at
+End function
+
+Function vocabularyOwner(entry: Int, start: Int, owner: Int, book: borrow Array<Int>,
+    edges: borrow Array<Int>) returns Int
+    alias = book[entry + 7]
+    If alias == 65535 then Return owner End if
+    size = book[entry + 8] - alias
+    If size < 1 or size > 4096 then Return -1 End if
+    base = 106 * owner
+    index = 0
+    Repeat edges[base] do
+        sourceAlias = edges[base + 33 + 2 * index]
+        If edges[base + 34 + 2 * index] - sourceAlias == size and sameRange(start + alias, sourceAlias, size) then
+            Return edges[base + 1 + index]
+        End if
+        Increase index by 1
+    End repeat
+    Return -1
+End function
+
+
+Function vocabularyArrayName(id: Int) returns Array<Int>
+    If id == 0 then Return [110, 101, 119, 73, 110, 116, 65, 114, 114, 97, 121] End if
+    If id == 1 then Return [110, 101, 119, 66, 111, 111, 108, 65, 114, 114, 97, 121] End if
+    Return [108, 101, 110, 103, 116, 104]
+End function
+
+Function vocabularyArrayTarget(first: Int, size: Int, arity: Int) returns Int
+    If size != 11 and size != 12 and size != 6 then Return -1 End if
+    raw = Read bytes from source at offset first up to size End read
+    If length(raw) != size then Return -1 End if
+    id = if size == 11 then 0 else if size == 12 then 1 else 2
+    name = vocabularyArrayName(id)
+    If arity != (if id == 2 then 1 else 2) then Return -1 End if
+    index = 0
+    Repeat size do
+        If name[index] != raw[index] then Return -1 End if
+        Increase index by 1
+    End repeat
+    Return 521 + id
+End function
+
+Function vocabularyTarget(entry: Int, start: Int, owner: Int, book: borrow Array<Int>,
+    totals: borrow Array<Int>, signatures: borrow Array<Int>, edges: borrow Array<Int>) returns Int
+    targetOwner = vocabularyOwner(entry, start, owner, book, edges)
+    first = book[entry + 5]
+    size = book[entry + 6] - first
+    arity = book[entry + 11]
+    If targetOwner < 0 or size < 1 or size > 4096 then Return -1 End if
+    index = 0
+    Repeat totals[0] do
+        offset = 7 * index
+        at = signatures[offset + 5]
+        flags = signatures[offset + 1]
+        If signatures[offset] == targetOwner and variantFlag(flags) != 2
+            and signatures[offset + 6] - at == size and sameRange(start + first, at, size) then
+            If (flags % 2 != 1 and targetOwner != owner) or signatures[offset + 4] != arity then Return -1 End if
+            Return index
+        End if
+        Increase index by 1
+    End repeat
+    If book[entry + 7] != 65535 then Return -1 End if
+    intrinsic = intrinsicShadow(start + first, start + first + size, start + first + size)
+    If intrinsic >= 0 then Return if intrinsicArity(intrinsic) == arity then 512 + intrinsic else -1 End if
+    Return vocabularyArrayTarget(start + first, size, arity)
+End function
+
+Function vocabularyTargets(start: Int, owner: Int, book: borrow Array<Int>, targets: borrow mutable Array<Int>,
+    totals: borrow Array<Int>, signatures: borrow Array<Int>, edges: borrow Array<Int>) returns Bool
+    id = 0
+    Repeat book[0] do
+        target = vocabularyTarget(3 + 60 * id, start, owner, book, totals, signatures, edges)
+        If target < 0 then Return false End if
+        Set targets[id] to target
+        Increase id by 1
+    End repeat
+    Return true
+End function
+
+
+Function validPhraseOrigin(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    head0: borrow Array<Int>, head1: borrow Array<Int>, head2: borrow Array<Int>,
+    book: borrow Array<Int>, targets: borrow Array<Int>, id: Int, first: Int, last: Int, expected: Int, arity: Int) returns Bool
+    If id < 0 or id >= book[0] or targets[id] != expected or expected < 0 then Return false End if
+    entry = 3 + 60 * id
+    If arity != book[entry + 11] or namePart(sourcePages::get(src0, src1, src2, first - 1)) then Return false End if
+    active = false
+    index = 3843
+    Repeat book[1] do
+        If book[index] == id then
+            Set active to true
+            Exit loop
+        End if
+        Increase index by 3
+    End repeat
+    If not active then Return false End if
+    position = first
+    Set index to entry + 12
+    Repeat book[entry + 10] do
+        pattern = book[index]
+        endPattern = book[index + 1]
+        If endPattern - pattern >= last - position then Return false End if
+        While pattern < endPattern do
+            If sourcePages::get(src0, src1, src2, position) != sourcePages::get(head0, head1, head2, pattern) then Return false End if
+            Increase pattern by 1
+            Increase position by 1
+        End while
+        If namePart(sourcePages::get(src0, src1, src2, position)) then Return false End if
+        Set position to afterTrivia(src0, src1, src2, position)
+        If sourcePages::get(src0, src1, src2, position) == 61 and sourcePages::get(src0, src1, src2, position + 1) != 61 then Return false End if
+        Increase index by 3
+    End repeat
+    Return position < last
+End function
+
+Function callableRow(op: Int) returns Bool
+    Return op == 20 or op == 37 or op == 38 or op == 95
+End function
+
+Function phraseCallable(op: Int, id: Int, tag: Int, totals: borrow Array<Int>, signatures: borrow Array<Int>) returns Int
+    If op == 20 then Return callBase(id, totals, signatures) End if
+    If op == 95 then Return 512 + id End if
+    If op == 38 then Return 523 End if
+    Return if tag == 3 then 521 else 522
+End function
+
+Function validTextPhrase(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, id: Int, first: Int, last: Int) returns Bool
+    arity = intrinsicArity(id)
+    If event < arity then Return false End if
+    inputRow = event - arity
+    patternRow = event - 1
+    inputOp = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, inputRow, 0)
+    patternOp = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, patternRow, 0)
+    If inputOp != 56 or patternOp != 56 then Return false End if
+    inputStart = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, inputRow, 2)
+    inputEnd = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, inputRow, 4)
+    patternStart = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, patternRow, 2)
+    patternEnd = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, patternRow, 4)
+    Return textPhrases::matches(src0, src1, src2, first, last, id, inputStart, inputEnd, patternStart, patternEnd)
+End function
+
+Function namedTextStatement(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>, op: Int, event: Int) returns Bool
+    If (op != 21 and op != 22) or event == 0 then Return false End if
+    tag = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event - 1, 1)
+    Return tag == 7 or ownedTag(tag)
+End function
+
+Function validTextNames(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>, wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, count: Int, start: Int, owner: Int,
+    signatures: borrow Array<Int>, modes: borrow Array<Int>, edges: borrow Array<Int>, totals: borrow Array<Int>,
+    head0: borrow Array<Int>, head1: borrow Array<Int>, head2: borrow Array<Int>,
+    book: borrow Array<Int>, targets: borrow Array<Int>, headerEnd: Int) returns Bool
+    declarations = newIntArray(count, -1)
+    event = 0
+    Repeat count do
+        op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+        tag = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1)
+        If op == 96 or op == 97 then
+            first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+            last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+            kind = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            bindingFirst = -1
+            bindingLast = -1
+            If op == 97 then
+                Set bindingFirst to wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event + 1, 2)
+                Set bindingLast to wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event + 1, 4)
+            End if
+            If not validReadOrigin(src0, src1, src2, op, kind, first, last, bindingFirst, bindingLast) then Return false End if
+        End if
+        If op == 98 or op == 99 then
+            first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+            last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+            If not legacyReadOrigin(src0, src1, src2, first, last) then Return false End if
+        End if
+        If op == 21 or op == 26 then
+            slot = if op == 26 then event - 1 else wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            Set declarations[slot] to event
+        End if
+        If op == 92 and tag == 7 then
+            slot = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+            Set declarations[slot] to event
+        End if
+        If traversalStart(op) then
+            slot = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            Set declarations[slot] to event
+            index = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+            If op == 76 or (op == 85 and index != 65535) then Set declarations[index] to event End if
+        End if
+        textStatement = namedTextStatement(wire0, wire1, wire2, wire3, wire4, wire5, op, event)
+        If callableRow(op) or textAccess(op, tag) or (op == 59 and ownedTag(tag)) or textStatement or op == 98 or op == 99 then
+            id = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+            last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+            marker = if callableRow(op) then wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 16) else 0
+            If callableRow(op) and first < headerEnd then Return false End if
+            If marker >= 65534 then
+                If op != 95 or id + marker != 65542 or edges[106 * owner + 97 + id] != 0
+                    or not validTextPhrase(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, event, id, first, last)
+                    or not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 16, 0) then Return false End if
+                Increase event by 1
+                Continue loop
+            End if
+            If marker != 0 then
+                expected = phraseCallable(op, id, tag, totals, signatures)
+                arity = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+                If not validPhraseOrigin(src0, src1, src2, head0, head1, head2, book, targets,
+                    marker - 1, first, last, expected, arity)
+                    or not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 16, 0) then Return false End if
+                Increase event by 1
+                Continue loop
+            End if
+            If op == 37 or op == 38 then
+                If book[1] > 0 then
+                    name = vocabularyArrayName(phraseCallable(op, id, tag, totals, signatures) - 521)
+                    If afterWord(src0, src1, src2, first, name) != last
+                        or skipSourcePunctuation(src0, src1, src2, afterTrivia(src0, src1, src2, last), 40) < 0 then Return false End if
+                End if
+                Increase event by 1
+                Continue loop
+            End if
+            If op == 95 then
+                If not validIntrinsicOrigin(src0, src1, src2, id, first, last, owner, edges) then Return false End if
+                Increase event by 1
+                Continue loop
+            End if
+            If op == 20 then
+                If (book[1] > 0 or textCall(7 * id, signatures, modes)) and not validTextCallOrigin(src0, src1, src2, start, first, last,
+                    7 * id, signatures, owner, edges) then Return false End if
+            else
+                declaration = declarations[id]
+                If declaration < 0 then Return false End if
+                declaredFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, declaration, 2)
+                declaredLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, declaration, 4)
+                kind = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, declaration, 0)
+                If kind == 92 then
+                    opener = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, declaration, 6)
+                    family = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, declaration, 10)
+                    Set declaredFirst to matchBinderOrigin(src0, src1, src2, opener, declaredFirst, declaredLast, family)
+                    Set declaredLast to afterName(src0, src1, src2, declaredFirst)
+                End if
+                If traversalStart(kind) then
+                    binder = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, declaration, 10)
+                    index = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, declaration, 12)
+                    indexed = kind == 76 or (kind == 85 and index != 65535)
+                    Set declaredFirst to traversalName(src0, src1, src2, declaredFirst, indexed, id != binder, kind == 85)
+                    Set declaredLast to afterName(src0, src1, src2, declaredFirst)
+                End if
+                If not exactName(src0, src1, src2, first, last) or not exactName(src0, src1, src2, declaredFirst, declaredLast)
+                    or not sourcePages::sameBytes(src0, src1, src2, first, last, declaredFirst, declaredLast) then Return false End if
+            End if
+        End if
+        Increase event by 1
+    End repeat
+    Return true
+End function
+
+
+Function capacityAt(owner: Int, first: Int, size: Int) returns Int
+    Display "ERROR B108 ", owner, " ", first, " ", first + size, " 65535 65535"
+    Return -108
+End function
+
+Function lowerFrame(cursor: Int, start: Int, frameOrigin: Int, size: Int, moduleEnd: Int, count: Int, owner: Int, frame: Int,
+    lastFrame: Bool, variant: Int, purePrelude: Bool, startsAtKeyword: Bool, totals: borrow mutable Array<Int>, signatures: borrow Array<Int>,
+    layouts: borrow Array<Int>, modes: borrow Array<Int>, claims: borrow Array<Int>, edges: borrow Array<Int>,
+    head0: borrow Array<Int>, head1: borrow Array<Int>, head2: borrow Array<Int>,
+    book: borrow Array<Int>, targets: borrow Array<Int>, emit: Bool) returns Int
+    src0 = newIntArray(4096, 0)
+    src1 = newIntArray(4096, 0)
+    src2 = newIntArray(4096, 0)
+    If not fillSource(src0, src1, src2, start, size) then Return 109 End if
+    headerEnd = if frameOrigin == 0 and book[0] > 0 then book[2] else 0
+    wire0 = newIntArray(4096, 0)
+    wire1 = newIntArray(4096, 0)
+    wire2 = newIntArray(4096, 0)
+    wire3 = newIntArray(4096, 0)
+    wire4 = newIntArray(4096, 0)
+    wire5 = newIntArray(4096, 0)
+    offset = 0
+    available = rowOffset(count)
+    While offset < available do
+        amount = if available - offset < 4096 then available - offset else 4096
+        page = Read bytes from resolved at offset cursor + offset up to amount End read
+        If length(page) != amount or not storePage(wire0, wire1, wire2, wire3, wire4, wire5, page, offset) then Return 109 End if
+        Increase offset by amount
+    End while
+    If variant == 2 and not validSpecializationPair(cursor, count, totals, signatures) then Return 109 End if
+    caps = newIntArray(16, 0)
+    literals = newIntArray(32, 0)
+    metadata = lowerRows(wire0, wire1, wire2, wire3, wire4, wire5, caps, literals, count, size, owner, frame, lastFrame, totals, claims, variant)
+    capCount = Field named capabilities of metadata
+    If capCount < 0 then Return 109 End if
+    If not validDeclarationOrigins(src0, src1, src2, cursor, start, size, moduleEnd, count, owner, variant,
+        purePrelude, startsAtKeyword, totals[1], layouts, edges[106 * owner], headerEnd) then Return 109 End if
+    If Field named tagged of metadata and not validTaggedOrigins(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, count) then Return 109 End if
+    If not validateTypes(wire0, wire1, wire2, wire3, wire4, wire5, count, owner, totals, signatures, layouts, modes, edges) then Return 109 End if
+    If not validOwnership(wire0, wire1, wire2, wire3, wire4, wire5, count) then Return 109 End if
+    If not validTextNames(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, count, start, owner, signatures, modes, edges, totals,
+        head0, head1, head2, book, targets, headerEnd) then Return 109 End if
+    literalCount = Field named literals of metadata
+    aliases = Field named aliases of metadata
+    headerStart = if headerEnd > 0 then vocabularyStart(src0, src1, src2, cursor, aliases) else -1
+    If headerEnd > 0 and (headerStart < 0 or headerStart >= headerEnd) then Return 109 End if
+    literalBytes = validLiteralOrigins(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, size, literals,
+        literalCount, aliases, headerStart, headerEnd)
+    If literalBytes < 0 then Return 109 End if
+    imageSize = metadataSize(wire0, wire1, wire2, wire3, wire4, wire5, count, caps, capCount, literalCount, literalBytes, aliases)
+    If literalBytes > 1024 or imageSize > 73728 or imageSize > 16777212 - totals[5] then Return capacityAt(owner, frameOrigin, size) End if
+    written = attachMetadata(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, count, caps, literals,
+        capCount, literalCount, aliases)
+    If written != imageSize then Return 109 End if
+    If variant == 1 then Set totals[7] to Field named literals of metadata End if
+    If variant != 2 then Set totals[4] to totals[4] + Field named literals of metadata End if
+    Set totals[5] to totals[5] + imageSize
+    Return if emit then publish(wire0, wire1, wire2, wire3, wire4, wire5, imageSize) else 0
+End function
+
+Function lower(emit: Bool) returns Int
+    prefix = Read bytes from resolved at offset 0 up to 8 End read
+    If length(prefix) != 8 or prefix[0] != 83 or prefix[1] != 89 or prefix[2] != 71 or prefix[3] != 82
+        or prefix[4] != 11 or (prefix[5] != 32 and prefix[5] != 64) or prefix[6] == 0
+        or prefix[6] > 33 or prefix[7] != 1 then Return 1 End if
+    units = prefix[6]
+    directory = newIntArray(5 * units, 0)
+    totals = [0, 0, 0, 0, 0, 8, 0, 0]
+    signatures = newIntArray(7 * 512, 0)
+    layouts = newIntArray(12 * 256, 0)
+    modes = newIntArray(4096, 0)
+    claims = newIntArray(32, 0)
+    edges = newIntArray(106 * units, 0)
+    If not collectProject(units, prefix[5], directory, totals, signatures, layouts, modes, claims, edges) then Return 1 End if
+    heights = newIntArray(units, -2)
+    If visit(directory, edges, heights, 0, 0, 1) != units then Return 1 End if
+    Set prefix[3] to 73
+    Set prefix[4] to 14
+    If emit then Write bytes from prefix to ir End write End if
+    owner = 0
+    Repeat units do
+        base = 5 * owner
+        start = directory[base]
+        moduleEnd = start + directory[base + 1]
+        pathSize = directory[base + 2]
+        frames = directory[base + 3]
+        cursor = directory[base + 4]
+        heading = Read bytes from resolved at offset cursor - pathSize - 12 up to 8 End read
+        path = Read bytes from source at offset start - pathSize up to pathSize End read
+        If length(heading) != 8 or length(path) != pathSize then Return 109 End if
+        If 8 + pathSize > 16777212 - totals[5] then Return 108 End if
+        Set totals[5] to totals[5] + 8 + pathSize
+        If emit then Write bytes from heading to ir End write End if
+        If emit then Write bytes from path to ir End write End if
+        firstHeader = Read bytes from resolved at offset cursor up to 12 End read
+        If length(firstHeader) != 12 then Return 109 End if
+        head0 = newIntArray(4096, 0)
+        head1 = newIntArray(4096, 0)
+        head2 = newIntArray(4096, 0)
+        If not fillSource(head0, head1, head2, start, word(firstHeader, 8)) then Return 109 End if
+        begin = vocabularyStart(head0, head1, head2, cursor, edges[106 * owner])
+        If begin < 0 then Return 109 End if
+        book = newIntArray(3939, 0)
+        finish = vocabulary::readHeader(head0, head1, head2, begin, book)
+        If finish < 0 or finish > word(firstHeader, 8) then Return 109 End if
+        targets = newIntArray(64, -1)
+        If not vocabularyTargets(start, owner, book, targets, totals, signatures, edges) then Return 109 End if
+        frame = 0
+        afterPrelude = false
+        Repeat frames do
+            header = Read bytes from resolved at offset cursor up to 12 End read
+            If length(header) != 12 then Return 1 End if
+            segment = word(header, 8)
+            count = word(header, 10)
+            variant = frameVariant(cursor, count)
+            segmentStart = start - (if variant == 2 then segment else 0)
+            If frame == 0 and frames > 1 and variant == 0 then
+                first = Read bytes from resolved at offset cursor + 12 up to 1 End read
+                If length(first) != 1 then Return 109 End if
+                Set afterPrelude to count == 0 or first[0] != 25
+            End if
+            status = lowerFrame(cursor, segmentStart, segmentStart - directory[base], segment, moduleEnd, count, owner, frame, frame + 1 == frames,
+                variant, afterPrelude and frame == 0, afterPrelude and frame == 1, totals, signatures, layouts, modes, claims, edges,
+                head0, head1, head2, book, targets, emit)
+            If status != 0 then Return status End if
+            Increase cursor by 16 + 18 * count
+            If variant != 2 then Increase start by segment End if
+            Increase frame by 1
+        End repeat
+        Increase owner by 1
+    End repeat
+    tail = [68, 79, 78, 69]
+    If emit then Write bytes from tail to ir End write End if
+    Return 0
+End function
+
+status = lower(false)
+If status == 0 then Set status to lower(true) End if
+If status == 108 then
+    Display "ERROR B108 0 0 65535 65535"
+else
+    If status != 0 and status != -108 then Display "ERROR B109 0 0 65535 65535" End if
+End if
+Yield if status == 0 then 0 else 1

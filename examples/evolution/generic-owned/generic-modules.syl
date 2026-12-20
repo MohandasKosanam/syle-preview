@@ -1,0 +1,6 @@
+Import "choices.syl" as choices
+
+number = choices::choose(-17, 81, true)
+flag = choices::choose(false, true, false)
+Display flag
+Yield number

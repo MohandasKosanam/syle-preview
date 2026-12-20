@@ -1,0 +1,128 @@
+(* Evolution development edition. Quoted terminals are case-sensitive whole tokens.
+   Named lexical classes and adjacent signed-literal handling are defined in EVOLUTION-v0.0.2.md.
+   SUM_START, NEW_RECORD and FIELD_ACCESS denote Sum of, New record and Field named
+   respectively, where the terminal class replaces the first contextual word after assignment lookahead.
+   In atom position, SOME_START, NONE_START, SUCCESS_START and FAILURE_START denote the
+   corresponding word followed by of, and MATCH_START denotes Match followed by option or result.
+   In atom position, PALINDROME_START denotes whether followed by an identifier and is a palindrome.
+   FIND_START denotes Find followed by first occurrence, which commits to the delimited find form.
+   COLLECT_START denotes Collect followed by of. COUNT_START denotes Count followed by elements for.
+   These additional words remain ordinary identifiers outside their phrase productions.
+   REPEAT_START denotes Repeat at a statement boundary when the next token is not =.
+   COMPUTE_START likewise denotes Compute at a statement boundary when the next token is not =.
+   EXIT_START and CONTINUE_START denote Exit and Continue at a statement boundary, followed
+   by loop without an immediately following =. All three words retain ordinary identifier uses.
+   A loop_transfer requires a lexically enclosing statement While, Repeat or For each in
+   the same body. It targets the nearest such block. This placement rule is checked separately.
+   MUTABLE_EACH denotes mutable only at the start of each_binding, when followed by an
+   identifier other than in or at. The word mutable remains an ordinary binder before
+   in or at and can also serve as the identifier after the modifier.
+   CONTEXT_READ denotes the in atom position when followed by result, current element,
+   or current index, with no = immediately after the phrase. These words keep ordinary
+   identifier uses outside their productions. Contextual binding resolution is checked separately.
+   INCREASE_START and DECREASE_START denote the respective names at a statement
+   boundary when the next token is not = and the token after it is by. The update
+   production then checks the target. IS_COMPARISON denotes is after
+   a complete sum when the following tokens complete one of its operator phrases.
+   The ordinary name is also used in the distinct palindrome atom.
+   In value_type, OPTION_TYPE and RESULT_TYPE denote Option and Result followed by <.
+   These classes replace only the first word, after assignment lookahead. The words remain
+   identifiers in ordinary positions. A generic header uses its declared type
+   parameter by name as a bare value type, including the contextual word borrow
+   when it stands alone. Type-name binding and required parameter use are checked
+   separately from the header shape. ADR-0027 defines the contextual Define and Use
+   header terminals. EXTENSION_ATOM represents the full activated pattern match at
+   atom position, with the template's fixed words and unary operands validated by
+   the source-local registry. Without activation, the terminal is absent.
+   TYPED_READ_AS denotes as after a Read binder without an immediately following =.
+   READ_LINE_START denotes Read in atom position with the next two tokens line as.
+   Each terminal replaces its first contextual word. The productions consume the rest.
+   EXTERNAL_START denotes External followed by Function in the prelude.
+   EXTERNAL_EXPORT_START denotes Export followed by External Function in the same position.
+   These terminals replace the first contextual word. Adapter spelling, target and arity are checked separately.
+   FILE_CLAIM_START denotes Require followed by input file or output file in a prelude.
+   READ_BYTES_START denotes Read bytes from in atom position. WRITE_BYTES_START denotes
+   Write bytes from at a statement boundary. ASSERT_START denotes Assert when not followed by =.
+   These classes replace their first words. Scope, mode and name spelling are validated separately.
+   ADR-0024 permits a return_statement in
+   nested function blocks and requires one outer return_statement to end a function. *)
+unit = prelude, { statement }, "Yield", expression, [ "." ], eof ;
+library = prelude, eof ;
+prelude = { import_declaration }, { expression_definition }, { expression_activation }, { file_claim }, { external_declaration }, { record_declaration }, { declaration } ;
+expression_definition = ? DEFINE_EXPRESSION_START ?, "expression", identifier, "version", decimal, literal, "using", identifier, [ "::", identifier ], "(", [ identifier, { ",", identifier } ], ")", "End", "expression", [ "." ] ;
+expression_activation = ? USE_EXPRESSION_START ?, "expression", identifier, "version", decimal, [ "." ] ;
+import_declaration = "Import", literal, "as", identifier, [ "." ] ;
+file_claim = ? FILE_CLAIM_START ?, ( "input" | "output" ), "file", capability_name, [ "." ] ;
+capability_name = ? FILE_CAPABILITY_NAME ? ;
+external_declaration = ( ? EXTERNAL_START ? | ? EXTERNAL_EXPORT_START ?, "External" ), "Function", identifier, "(", [ external_parameter, { ",", external_parameter } ], ")", "returns", "Int", "From", literal, "symbol", literal, "ABI", literal, "End", "external", [ "." ] ;
+external_parameter = identifier, ":", "Int" ;
+record_declaration = "Record", type_name, "(", field_declaration, { ",", field_declaration }, ")", [ "." ] ;
+field_declaration = identifier, ":", scalar ;
+declaration = [ "Export" ], "Function", identifier, ( concrete_header | generic_header ), { function_statement }, return_statement, "End", "function", [ "." ] ;
+concrete_header = "(", [ parameter, { ",", parameter } ], ")", "returns", value_type ;
+generic_header = "<", identifier, ">", "(", [ generic_parameter, { ",", generic_parameter } ], ")", "returns", ( value_type | "borrow" ) ;
+parameter = identifier, ":", ( value_type | "borrow", borrow_type ) ;
+generic_parameter = identifier, ":", ( value_type | "borrow", [ borrow_type ] ) ;
+borrow_type = resource_type | "mutable", array_type ;
+value_type = scalar | resource_type | tagged_type | type_name ;
+scalar = "Int" | "Bool" ;
+resource_type = "Text" | array_type ;
+array_type = "Array", "<", scalar, ">" ;
+tagged_type = ( ? OPTION_TYPE ? | ? RESULT_TYPE ? ), "<", tagged_payload_type, ">" ;
+tagged_payload_type = scalar | "Text" ;
+statement = simple_statement | if_block | while_block | each_block | repeat_block ;
+function_statement = simple_statement | function_if_block | function_while_block | function_each_block | function_repeat_block ;
+nested_function_statement = function_statement | return_statement ;
+simple_statement = binding | update | arithmetic_update | display | read | write_bytes | assert_statement | compute_statement | loop_transfer ;
+return_statement = "Return", expression, [ "." ] ;
+loop_transfer = ( ? EXIT_START ? | ? CONTINUE_START ? ), "loop", [ "." ] ;
+display = "Display", expression, { ",", expression }, [ "." ] ;
+read = "Read", identifier, [ ? TYPED_READ_AS ?, console_input_type ], [ "." ] ;
+console_input_type = "Int" | "Bool" | "Text" ;
+read_expression = ? READ_LINE_START ?, "line", "as", console_input_type, "End", "read" ;
+read_bytes = ? READ_BYTES_START ?, "bytes", "from", capability_name, "at", "offset", expression, "up", "to", expression, "End", "read" ;
+write_bytes = ? WRITE_BYTES_START ?, "bytes", "from", identifier, "to", capability_name, "End", "write", [ "." ] ;
+assert_statement = ? ASSERT_START ?, expression, [ "." ] ;
+literal = ? TEXT ? ;
+if_block = "If", expression, "then", { statement }, [ "else", { statement } ], "End", "if", [ "." ] ;
+while_block = "While", expression, "do", { statement }, "End", "while", [ "." ] ;
+each_block = "For", "each", each_binding, "in", identifier, "do", { statement }, "End", "for", [ "." ] ;
+repeat_block = ? REPEAT_START ?, expression, "do", { statement }, "End", "repeat", [ "." ] ;
+function_if_block = "If", expression, "then", { nested_function_statement }, [ "else", { nested_function_statement } ], "End", "if", [ "." ] ;
+function_while_block = "While", expression, "do", { nested_function_statement }, "End", "while", [ "." ] ;
+function_each_block = "For", "each", each_binding, "in", identifier, "do", { nested_function_statement }, "End", "for", [ "." ] ;
+function_repeat_block = ? REPEAT_START ?, expression, "do", { nested_function_statement }, "End", "repeat", [ "." ] ;
+compute_statement = ? COMPUTE_START ?, expression, "End", "compute", [ "." ] ;
+each_binding = ? MUTABLE_EACH ?, traversal_binding | traversal_binding ;
+traversal_binding = identifier, [ "at", identifier ] ;
+binding = ( "Let", identifier, ( "be" | "=" ) | bare_name, "=" ), expression, [ "." ] ;
+update = "Set", ( field_access | identifier, [ subscript ] ), "to", expression, [ "." ] ;
+arithmetic_update = ( ? INCREASE_START ? | ? DECREASE_START ? ), identifier, "by", expression, [ "." ] ;
+expression = "if", disjunction, "then", expression, "else", expression | disjunction ;
+disjunction = conjunction, { ( "or" | "||" ), conjunction } ;
+conjunction = inversion, { ( "and" | "&&" ), inversion } ;
+inversion = { "not" | "!" }, comparison ;
+comparison = sum, [ ( "==" | "equals" | "!=" | "<" | "<=" | ">" | "exceeds" | ">=" | word_comparison ), sum ] ;
+word_comparison = ? IS_COMPARISON ?, ( "equal", "to" | "not", "equal", "to" | "greater", "than" | "less", "than" | "at", ( "least" | "most" ) ) ;
+sum = product, { ( "+" | "plus" | "-" | "minus" ), product } ;
+product = unary, { ( "*" | "times" | "/" | "divided", "by" | "%" | "modulo" ), unary } ;
+unary = { "-" }, atom ;
+atom = ? EXTENSION_ATOM ? | decimal | literal | array_literal | aggregation | collect_expression | count_expression | record_constructor | field_access | tagged_constructor | match_expression | palindrome_expression | find_expression | context_reference | read_expression | read_bytes | identifier, [ invocation | subscript | "::", identifier, invocation ] | "true" | "false" | "(", expression, ")" ;
+context_reference = ? CONTEXT_READ ?, ( "result" | "current", ( "element" | "index" ) ) ;
+record_constructor = ? NEW_RECORD ?, "record", type_name, invocation ;
+field_access = ? FIELD_ACCESS ?, "named", identifier, "of", identifier ;
+aggregation = ? SUM_START ?, "of", expression, "for", traversal_binding, "in", identifier, [ "where", expression ], "End", "sum" ;
+collect_expression = ? COLLECT_START ?, "of", expression, "for", traversal_binding, "in", identifier, [ "where", expression ], "End", "collect" ;
+count_expression = ? COUNT_START ?, "elements", "for", traversal_binding, "in", identifier, "where", expression, "End", "count" ;
+tagged_constructor = ( ? SOME_START ? | ? SUCCESS_START ? ), "of", "(", expression, ")" | ? NONE_START ?, "of", tagged_payload_type | ? FAILURE_START ?, "of", tagged_payload_type, "(", expression, ")" ;
+match_expression = ? MATCH_START ?, ( "option", expression, "with", "Some", identifier, "then", expression, "None", "then", expression | "result", expression, "with", "Ok", identifier, "then", expression, "Error", identifier, "then", expression ), "End", "match" ;
+palindrome_expression = ? PALINDROME_START ?, identifier, "is", "a", "palindrome" ;
+find_expression = ? FIND_START ?, "first", "occurrence", "of", identifier, "in", identifier, "End", "find" ;
+invocation = "(", [ expression, { ",", expression } ], ")" ;
+subscript = "[", expression, "]" ;
+array_literal = "[", expression, { ",", expression }, "]" ;
+decimal = ? DECIMAL ? ;
+bare_name = ? IDENT ? ;
+identifier = type_name | "borrow" | "Int" | "Bool" | "Text" | "Array" ;
+type_name = bare_name | "Display" | "Read" | "If" | "While" | "End" | "while" | "do" | "For" | "each" | "in" | "for" | "Sum" | "of" | "where" | "sum" | "at" | "Function" | "returns" | "Return" | "function" | "mutable" | "Record" | "New" | "record" | "Field" | "named" | "Import" | "Export" | "as" | "Option" | "Result" | "Some" | "None" | "Success" | "Failure" | "Match" | "option" | "result" | "with" | "Ok" | "Error" | "match" ;
+eof = ? EOF ? ;

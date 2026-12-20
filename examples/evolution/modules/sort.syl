@@ -1,0 +1,14 @@
+Export Function insertionSort(values: borrow mutable Array<Int>) returns Int
+    i = 1
+    While i < length(values) do
+        key = values[i]
+        position = i
+        While position > 0 and values[position - 1] > key do
+            Set values[position] to values[position - 1]
+            Set position to position - 1
+        End while
+        Set values[position] to key
+        Set i to i + 1
+    End while
+    Return length(values)
+End function

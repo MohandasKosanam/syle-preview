@@ -1,0 +1,119 @@
+Export Function sum(values: borrow Array<Int>) returns Int
+    Return Sum of value for value in values End sum
+End function
+
+Export Function sumOfSquares(values: borrow Array<Int>) returns Int
+    Return Sum of value * value for value in values End sum
+End function
+
+Export Function contains(values: borrow Array<Int>, target: Int) returns Bool
+    Return indexOf(values, target) >= 0
+End function
+
+Export Function indexOf(values: borrow Array<Int>, target: Int) returns Int
+    size = length(values)
+    index = 0
+    While index < size and values[index] != target do
+        Set index to index + 1
+    End while
+    Return if index < size then index else -1
+End function
+
+Export Function count(values: borrow Array<Int>, target: Int) returns Int
+    Return Sum of 1 for value in values where value == target End sum
+End function
+
+Export Function minimumOr(values: borrow Array<Int>, fallback: Int) returns Int
+    size = length(values)
+    minimum = fallback
+    If size > 0 then
+        Set minimum to values[0]
+        index = 1
+        While index < size do
+            value = values[index]
+            If value < minimum then
+                Set minimum to value
+            End if
+            Set index to index + 1
+        End while
+    End if
+    Return minimum
+End function
+
+Export Function maximumOr(values: borrow Array<Int>, fallback: Int) returns Int
+    size = length(values)
+    maximum = fallback
+    If size > 0 then
+        Set maximum to values[0]
+        index = 1
+        While index < size do
+            value = values[index]
+            If value > maximum then
+                Set maximum to value
+            End if
+            Set index to index + 1
+        End while
+    End if
+    Return maximum
+End function
+
+Export Function isSorted(values: borrow Array<Int>) returns Bool
+    size = length(values)
+    index = 1
+    While index < size and values[index - 1] <= values[index] do
+        Set index to index + 1
+    End while
+    Return index >= size
+End function
+
+Export Function reverseInPlace(values: borrow mutable Array<Int>) returns Int
+    size = length(values)
+    left = 0
+    right = size - 1
+    While left < right do
+        saved = values[left]
+        Set values[left] to values[right]
+        Set values[right] to saved
+        Set left to left + 1
+        Set right to right - 1
+    End while
+    Return size
+End function
+
+Export Function sortInPlace(values: borrow mutable Array<Int>) returns Int
+    size = length(values)
+    index = 1
+    While index < size do
+        value = values[index]
+        position = index
+        While position > 0 and values[position - 1] > value do
+            Set values[position] to values[position - 1]
+            Set position to position - 1
+        End while
+        Set values[position] to value
+        Set index to index + 1
+    End while
+    Return size
+End function
+
+Export Function countTrue(values: borrow Array<Bool>) returns Int
+    Return Sum of 1 for value in values where value End sum
+End function
+
+Export Function anyTrue(values: borrow Array<Bool>) returns Bool
+    size = length(values)
+    index = 0
+    While index < size and not values[index] do
+        Set index to index + 1
+    End while
+    Return index < size
+End function
+
+Export Function allTrue(values: borrow Array<Bool>) returns Bool
+    size = length(values)
+    index = 0
+    While index < size and values[index] do
+        Set index to index + 1
+    End while
+    Return index == size
+End function

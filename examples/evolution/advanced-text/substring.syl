@@ -1,0 +1,14 @@
+hello = "Hello World"
+world = "World"
+motif = "aé界"
+symbol = "界"
+overlap = "aaaaa"
+repeated = "aaa"
+empty = ""
+missing = "far"
+Display Match option textIndexOf(hello, world) with Some index then index None then -1 End match
+Display Match option textIndexOf(motif, symbol) with Some index then index None then -1 End match
+Display Match option textIndexOf(overlap, repeated) with Some index then index None then -1 End match
+Display Match option textIndexOf(hello, empty) with Some index then index None then -1 End match
+Display Match option textIndexOf(hello, missing) with Some index then index None then -1 End match
+Yield 0

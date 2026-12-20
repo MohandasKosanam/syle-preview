@@ -1,0 +1,8 @@
+Import "messages.syl" as messages
+
+name = "Syle"
+greeting = messages::welcome(name)
+result = messages::forward(greeting)
+Display result
+Display name
+Yield byteLength(result)

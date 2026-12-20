@@ -1,0 +1,3 @@
+Export Function wireVersion() returns Int
+    Return 3
+End function

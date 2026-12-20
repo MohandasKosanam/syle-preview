@@ -1,0 +1,10 @@
+Function amount(value: Int) returns Int
+    Display value
+    Return value - 3
+End function
+
+total = 21
+Set total to total + (amount(7) - 1)
+Display total
+Set total to total - (amount(11) + 2)
+Yield total

@@ -1,0 +1,4 @@
+flags = [true, false, true]
+Set flags[1] to flags[0] and not flags[1]
+Display flags[1]
+Yield length(flags)

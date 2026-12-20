@@ -1,0 +1,10 @@
+Import "native.syl" as math
+Define expression squared version 1 "the square of {value}" using math::square(value) End expression
+Use expression squared version 1
+
+Display "Enter an integer"
+Read input as Int
+squared = the square of input
+Display "Native square: ", squared
+Display "Weighted score: ", math::weighted(input, 2, 3, 4, 5, 6)
+Yield if squared < 0 then squared else squared + 7

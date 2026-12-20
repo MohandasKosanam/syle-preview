@@ -1,0 +1,13 @@
+Function gcd(left: Int, right: Int) returns Int
+    If right is equal to 0 then Return left End if
+    Return gcd(right, left % right)
+End function
+
+Function choose<T>(left: T, right: T, first: Bool) returns T
+    If first then Return left End if
+    Return right
+End function
+
+Display choose(gcd(1071, 462), gcd(18, 12), true)
+Display choose(false, true, false)
+Yield gcd(18, 12)

@@ -1,0 +1,60 @@
+id	edition	source	input	p32	p64	drops	fail
+TX-001	evolution	@text-byte-length	-	ok:350a	ok:350a	1	0
+TX-002	evolution	@text-equality	-	ok:310a	ok:310a	2,1	0
+TX-003	evolution	@text-concat	-	ok:48656c6c6f2053796c650a48656c6c6f0a2053796c650a31300a	ok:48656c6c6f2053796c650a48656c6c6f0a2053796c650a31300a	3,2,1	0
+TX-004	evolution	@text-duplicate	-	ok:48656c6c6f0a48656c6c6f0a300a	ok:48656c6c6f0a48656c6c6f0a300a	2,1	0
+TX-005	evolution	@text-unicode	-	ok:320a66616c73650ac3a965cc810a350a	ok:320a66616c73650ac3a965cc810a350a	3,2,1	0
+TX-006	evolution	x="" Yield byteLength(x)	-	ok:300a	ok:300a	1	0
+TX-007	evolution	x="🧪" Yield byteLength(x)	-	ok:340a	ok:340a	1	0
+TX-008	evolution	x="λ" Display x Yield byteLength((x))	-	ok:cebb0a320a	ok:cebb0a320a	1	0
+TX-009	evolution	x="\n\t\"\\" Yield byteLength(x)	-	ok:340a	ok:340a	1	0
+TX-010	evolution	x="a" Display textEquals(x,x) Yield byteLength(x)	-	ok:747275650a310a	ok:747275650a310a	1	0
+TX-011	evolution	x="A" y="a" Display textEquals(x,y) Yield 0	-	ok:66616c73650a300a	ok:66616c73650a300a	2,1	0
+TX-012	evolution	x="a" y="a " Display textEquals(x,y) Yield 0	-	ok:66616c73650a300a	ok:66616c73650a300a	2,1	0
+TX-013	evolution	x="ab" y="ac" Display textEquals(x,y) Yield 0	-	ok:66616c73650a300a	ok:66616c73650a300a	2,1	0
+TX-014	evolution	x="" y="" Display textEquals(x,y) Yield 0	-	ok:747275650a300a	ok:747275650a300a	2,1	0
+TX-015	evolution	x="" y="end" z=concat(x,y) Display z Display x Yield byteLength(y)	-	ok:656e640a0a330a	ok:656e640a0a330a	3,2,1	0
+TX-016	evolution	x="" y=concat(x,x) Display y Yield byteLength(y)	-	ok:0a300a	ok:0a300a	2,1	0
+TX-017	evolution	x="a" y=concat(x,x) Display y Display x Yield 0	-	ok:61610a610a300a	ok:61610a610a300a	2,1	0
+TX-018	evolution	x="" y=clone(x) Set x to "nonempty" Display y Yield byteLength(x)	-	ok:0a380a	ok:0a380a	1,3,2	0
+TX-019	evolution	x="é" y=clone(x) Set x to "\n" Display y Yield byteLength(x)	-	ok:c3a90a310a	ok:c3a90a310a	1,3,2	0
+TX-020	evolution	x="copy" Set x to clone(x) Display x Yield 0	-	ok:636f70790a300a	ok:636f70790a300a	1,2	0
+TX-021	evolution	x="move" y=clone(x) z=x Display z Display y Yield 0	-	ok:6d6f76650a6d6f76650a300a	ok:6d6f76650a6d6f76650a300a	1,2	0
+TX-022	evolution	x="target" y=concat(x,x) x2=y Display x2 Yield byteLength(x)	-	ok:7461726765747461726765740a360a	ok:7461726765747461726765740a360a	2,1	0
+TX-023	evolution	Function inspect(x:borrow Text) returns Int Display textEquals(x,x) Return byteLength(x) End function a="safe" Yield inspect(a)	-	ok:747275650a340a	ok:747275650a340a	1	0
+TX-024	evolution	Function copied(x:borrow Text) returns Text Return clone(x) End function a="one" b=copied(a) Display b Yield byteLength(a)	-	ok:6f6e650a330a	ok:6f6e650a330a	2,1	0
+TX-025	evolution	Function twice(x:borrow Text) returns Text Return concat(x,x) End function a="dup" Display twice(a) Yield byteLength(a)	-	ok:6475706475700a330a	ok:6475706475700a330a	2,1	0
+TX-026	evolution	Function f(x:Text) returns Int Return byteLength(x) End function a="held" Yield f(a)	-	ok:340a	ok:340a	1	0
+TX-027	evolution	Function f(x:Text) returns Text Return x End function a="held" Display f(clone(a)) Yield byteLength(a)	-	ok:68656c640a340a	ok:68656c640a340a	2,1	0
+TX-028	evolution	Function byteLength(n:Int) returns Int Return n+1 End function byteLength=4 Yield byteLength(byteLength)	-	ok:350a	ok:350a	-	0
+TX-029	evolution	Function textEquals(x:Bool,y:Bool) returns Bool Return x==y End function Yield if textEquals(true,true) then 1 else 0	-	ok:310a	ok:310a	-	0
+TX-030	evolution	Function concat(x:Int) returns Int Return x+1 End function Function clone(x:Int) returns Int Return concat(x) End function Yield clone(5)	-	ok:360a	ok:360a	-	0
+TX-031	genesis	clone=8 concat=3 byteLength=2 textEquals=4 Yield clone+concat+byteLength+textEquals	-	ok:31370a	ok:31370a	-	0
+TX-032	evolution	x="count" byteLength=2 Yield byteLength(x)+byteLength	-	ok:370a	ok:370a	1	0
+TX-033	evolution	x="x" y=if false then byteLength(x) else 4 Display x Yield y	-	ok:780a340a	ok:780a340a	1	0
+TX-034	evolution	x="x" Display false and textEquals(x,x) Yield byteLength(x)	-	ok:66616c73650a310a	ok:66616c73650a310a	1	0
+TX-035	evolution	x="ok" n=0 While n<byteLength(x) do y=clone(x) Display y Set n to n+1 End while Yield n	-	ok:6f6b0a6f6b0a320a	ok:6f6b0a6f6b0a320a	2,3,1	0
+TX-036	evolution	x="x" If true then y=x End if Set x to "reset" Yield byteLength(x)	-	ok:350a	ok:350a	1,2	0
+TX-037	evolution	x="x" Display "prior" y=clone(x) Display y Yield 1/0	-	R002:7072696f720a780a	R002:7072696f720a780a	2,1	0
+TX-038	evolution	x="x" Display x y=clone(x) Yield 0	-	R006:780a	R006:780a	1	2
+TX-039	evolution	x="x" y="y" Display x z=concat(x,y) Yield 0	-	R006:780a	R006:780a	2,1	3
+TX-040	evolution	Function copied(v:borrow Text) returns Text Return clone(v) End function x="x" Display x y=copied(x) Yield 0	-	R006:780a	R006:780a	1	2
+TX-041	evolution	Function f(v:Text,n:Int) returns Int Return n End function a="x" Display a Yield f(clone(a),1/0)	-	R002:780a	R002:780a	2,1	0
+TX-042	evolution	Yield byteLength(5)	-	G005@6..16	G005@6..16	-	0
+TX-043	evolution	Yield byteLength()	-	G005@6..16	G005@6..16	-	0
+TX-044	evolution	x="x" Yield byteLength(x,x)	-	G005@12..22	G005@12..22	-	0
+TX-045	evolution	x="x" Yield if textEquals(x,true) then 1 else 0	-	G005@15..25	G005@15..25	-	0
+TX-046	evolution	x="x" y=concat(x) Yield 1	-	G005@8..14	G005@8..14	-	0
+TX-047	evolution	y=clone(false) Yield 1	-	G005@2..7	G005@2..7	-	0
+TX-048	evolution	Yield byteLength("tmp")	-	G017@17..22	G017@17..22	-	0
+TX-049	evolution	a="x" Display byteLength(clone(a)) Yield 0	-	G017@25..30	G017@25..30	-	0
+TX-050	evolution	a="x" Display concat(a,"tmp") Yield 0	-	G017@23..28	G017@23..28	-	0
+TX-051	evolution	a="x" b=a Yield byteLength(a)	-	G017@27..28/8..9	G017@27..28/8..9	-	0
+TX-052	evolution	a="x" If false then b=a End if Yield byteLength(a)	-	G017@48..49/22..23	G017@48..49/22..23	-	0
+TX-053	evolution	a="x" b=a c=clone(a) Yield 0	-	G017@18..19/8..9	G017@18..19/8..9	-	0
+TX-054	evolution	a="x" b=a Display textEquals(b,a) Yield 0	-	G017@31..32/8..9	G017@31..32/8..9	-	0
+TX-055	evolution	a="x" Yield a == a	-	G005@14..16	G005@14..16	-	0
+TX-056	evolution	Yield byteLength(missing)	-	G001@17..24	G001@17..24	-	0
+TX-057	evolution	Yield ByteLength(0)	-	G001@6..16	G001@6..16	-	0
+TX-058	genesis	Yield byteLength(1)	-	G006@16..17	G006@16..17	-	0
+TX-059	evolution	Function clone(x:Int) returns Int Return x End function a="x" Display clone(a) Yield 0	-	G005@70..75	G005@70..75	-	0

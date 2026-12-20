@@ -1,0 +1,297 @@
+Require input file resolved
+Require output file ir
+
+Function readU16(bytes: borrow Array<Int>, at: Int) returns Int
+    Return bytes[at] + 256 * bytes[at + 1]
+End function
+
+Function writeU16(bytes: borrow mutable Array<Int>, at: Int, value: Int) returns Int
+    Set bytes[at] to value % 256
+    Set bytes[at + 1] to value / 256
+    Return value
+End function
+
+Function rowOffset(ordinal: Int) returns Int
+    Return 12 + 18 * (ordinal - 1)
+End function
+
+Function checkedCount(wire: borrow Array<Int>) returns Int
+    If length(wire) < 16 then Return 0 End if
+    If wire[0] != 83 or wire[1] != 89 or wire[2] != 69 or wire[3] != 82 then Return 0 End if
+    If wire[4] != 1 or wire[5] != 1 or (wire[6] != 32 and wire[6] != 64) or wire[7] != 1 then
+        Return 0
+    End if
+    sourceLength = readU16(wire, 8)
+    count = readU16(wire, 10)
+    If sourceLength < 1 or sourceLength > 2048 or count < 2 or count > 224 then Return 0 End if
+    trailer = rowOffset(count + 1)
+    If length(wire) != trailer + 4 then Return 0 End if
+    If wire[trailer] != 68 or wire[trailer + 1] != 79 or wire[trailer + 2] != 78 or wire[trailer + 3] != 69 then
+        Return 0
+    End if
+    Return count
+End function
+
+Function validPayload(wire: borrow Array<Int>, at: Int) returns Bool
+    operation = wire[at]
+    payload = at + 10
+    If operation == 1 then
+        If wire[6] == 64 then Return true End if
+        extension = if wire[payload + 3] >= 128 then 255 else 0
+        Return wire[payload + 4] == extension and wire[payload + 5] == extension
+            and wire[payload + 6] == extension and wire[payload + 7] == extension
+    End if
+
+    If operation == 2 and readU16(wire, payload) > 1 then Return false End if
+    If operation == 2 or operation == 3 or operation == 21 or operation == 22 then Increase payload by 2 End if
+    If operation == 20 then Increase payload by 4 End if
+    While payload < at + 18 do
+        If wire[payload] != 0 then Return false End if
+        Increase payload by 1
+    End while
+    Return true
+End function
+
+Function validRow(wire: borrow Array<Int>, at: Int, sourceLength: Int) returns Bool
+    operation = wire[at]
+    ty = wire[at + 1]
+    first = readU16(wire, at + 2)
+    last = readU16(wire, at + 4)
+    If operation < 1 or operation > 27 or first >= last or last > sourceLength then Return false End if
+
+    hasValueType = operation <= 16 or operation == 19 or operation == 20 or operation == 25 or operation == 26
+    If hasValueType then
+        If ty != 1 and ty != 2 then Return false End if
+    else
+        If ty != 0 then Return false End if
+    End if
+
+    relatedFirst = readU16(wire, at + 6)
+    relatedLast = readU16(wire, at + 8)
+    If relatedFirst != 65535 or relatedLast != 65535 then
+        If operation != 17 and operation != 19 then Return false End if
+        If relatedFirst >= relatedLast or relatedLast > sourceLength then Return false End if
+    End if
+    Return validPayload(wire, at)
+End function
+
+Function collectFunctions(wire: borrow Array<Int>, count: Int,
+    starts: borrow mutable Array<Int>, counts: borrow mutable Array<Int>) returns Int
+    sourceLength = readU16(wire, 8)
+    phase = 0
+    functions = 0
+    at = 12
+    Repeat count do
+        If not validRow(wire, at, sourceLength) then Return -1 End if
+        operation = wire[at]
+        If operation == 25 then
+            If phase != 0 then Return -1 End if
+            Set starts[functions] to at
+            Increase functions by 1
+            Set phase to 1
+        else
+            If operation == 26 then
+                If phase != 1 or counts[functions - 1] == 64 then Return -1 End if
+                Set counts[functions - 1] to counts[functions - 1] + 1
+            else
+                If operation == 27 then
+                    If phase != 3 then Return -1 End if
+                    Set phase to 0
+                else
+                    If phase == 0 then Set phase to 4 End if
+                    If phase == 1 then Set phase to 2 End if
+                    If phase != 2 and phase != 4 then Return -1 End if
+                    If operation == 23 then
+                        If phase != 2 then Return -1 End if
+                        Set phase to 3
+                    End if
+                    If operation == 24 then
+                        If phase != 4 then Return -1 End if
+                        Set phase to 5
+                    End if
+                End if
+            End if
+        End if
+        Increase at by 18
+    End repeat
+    Return if phase == 5 then functions else -1
+End function
+
+Function isSyntheticBool(wire: borrow Array<Int>, literal: Int, operatorAt: Int, value: Int) returns Bool
+    Return wire[literal] == 2 and readU16(wire, literal + 10) == value
+        and readU16(wire, literal + 2) == readU16(wire, operatorAt + 2)
+        and readU16(wire, literal + 4) == readU16(wire, operatorAt + 4)
+End function
+
+Function validJoin(wire: borrow Array<Int>, branchAt: Int, elseAt: Int, joinAt: Int) returns Bool
+    relatedFirst = readU16(wire, branchAt + 6)
+    relatedLast = readU16(wire, branchAt + 8)
+    elseFirst = readU16(wire, elseAt + 2)
+    elseLast = readU16(wire, elseAt + 4)
+    joinFirst = readU16(wire, joinAt + 2)
+    joinLast = readU16(wire, joinAt + 4)
+    If relatedFirst != 65535 then
+        Return readU16(wire, joinAt + 6) == 65535 and joinFirst == relatedFirst and joinLast == relatedLast
+            and relatedFirst < readU16(wire, branchAt + 2) and readU16(wire, branchAt + 4) <= elseFirst
+            and elseLast < relatedLast and elseLast - elseFirst == 4
+    End if
+
+    If readU16(wire, joinAt + 6) != elseFirst or readU16(wire, joinAt + 8) != elseLast then Return false End if
+    If readU16(wire, branchAt + 4) > elseFirst or elseLast > joinFirst then Return false End if
+    operatorWidth = elseLast - elseFirst
+    If operatorWidth < 2 or operatorWidth > 3 then Return false End if
+    If operatorWidth == 2 and elseAt == branchAt + 36 and isSyntheticBool(wire, branchAt + 18, elseAt, 1) then
+        Return true
+    End if
+    Return joinAt == elseAt + 36 and isSyntheticBool(wire, elseAt + 18, elseAt, 0)
+End function
+
+Function lowerRows(wire: borrow mutable Array<Int>, count: Int, functions: Int,
+    starts: borrow Array<Int>, counts: borrow Array<Int>) returns Bool
+    values = newIntArray(count, 0)
+    bindings = newIntArray(count, 0)
+    branchRows = newIntArray(count, 0)
+    elseRows = newIntArray(count, 0)
+    branchBases = newIntArray(count, 0)
+    firstTypes = newIntArray(count, 0)
+    depth = 0
+    floor = 0
+    branches = 0
+    available = 0
+    returnType = 0
+    ordinal = 1
+    Repeat count do
+        at = rowOffset(ordinal)
+        operation = wire[at]
+        declaredType = wire[at + 1]
+        resultType = 0
+        If operation == 1 then Set resultType to 1 End if
+        If operation == 2 then Set resultType to 2 End if
+        If operation == 3 then
+            identity = readU16(wire, at + 10)
+            If identity >= available then Return false End if
+            Set resultType to bindings[identity]
+        End if
+        If operation >= 4 and operation <= 16 then
+            unary = operation == 9 or operation == 16
+            operands = if unary then 1 else 2
+            If depth - floor < operands then Return false End if
+            Decrease depth by operands
+            left = values[depth]
+            If unary then
+                expected = if operation == 16 then 2 else 1
+                If left != expected then Return false End if
+            else
+                If left != values[depth + 1] then Return false End if
+                If operation != 14 and operation != 15 and left != 1 then Return false End if
+            End if
+            Set resultType to if operation >= 10 then 2 else 1
+        End if
+        If operation == 17 then
+            If depth == floor then Return false End if
+            Decrease depth by 1
+            If values[depth] != 2 then Return false End if
+            Set branchRows[branches] to ordinal
+            Set elseRows[branches] to 0
+            Set branchBases[branches] to depth
+            Increase branches by 1
+            Set floor to depth
+        End if
+        If operation == 18 then
+            If branches == 0 or depth != floor + 1 then Return false End if
+            branch = branches - 1
+            If elseRows[branch] != 0 then Return false End if
+            Set elseRows[branch] to ordinal
+            Set firstTypes[branch] to values[floor]
+            Set depth to floor
+        End if
+        If operation == 19 then
+            If branches == 0 or depth != floor + 1 then Return false End if
+            branch = branches - 1
+            branchRow = branchRows[branch]
+            elseRow = elseRows[branch]
+            If elseRow == 0 or firstTypes[branch] != values[floor] then Return false End if
+            branchAt = rowOffset(branchRow)
+            elseAt = rowOffset(elseRow)
+            If not validJoin(wire, branchAt, elseAt, at) then Return false End if
+            branchElse = writeU16(wire, branchAt + 10, elseRow)
+            branchJoin = writeU16(wire, branchAt + 12, ordinal)
+            elseJoin = writeU16(wire, elseAt + 10, ordinal)
+            joinBranch = writeU16(wire, at + 10, branchRow)
+            Set resultType to values[floor]
+            Set depth to floor
+            Set branches to branch
+            Set floor to if branches == 0 then 0 else branchBases[branches - 1]
+        End if
+        If operation == 20 then
+            callee = readU16(wire, at + 10)
+            arguments = readU16(wire, at + 12)
+            If callee >= functions or arguments > depth - floor then Return false End if
+            If arguments != counts[callee] then Return false End if
+            Decrease depth by arguments
+            signature = starts[callee]
+            argument = 0
+            While argument < arguments do
+                parameter = signature + 18 * (argument + 1)
+                If values[depth + argument] != wire[parameter + 1] then Return false End if
+                Increase argument by 1
+            End while
+            Set resultType to wire[signature + 1]
+        End if
+        If operation >= 21 and operation <= 24 then
+            If branches != 0 or depth != 1 then Return false End if
+            valueType = values[0]
+            identity = readU16(wire, at + 10)
+            If operation == 21 then
+                If identity != available then Return false End if
+                Set bindings[available] to valueType
+                Increase available by 1
+            End if
+            If operation == 22 then
+                If identity >= available or bindings[identity] != valueType then Return false End if
+            End if
+            If operation >= 23 then
+                expected = if operation == 23 then returnType else 1
+                If valueType != expected then Return false End if
+            End if
+            Set depth to 0
+        End if
+        If operation >= 25 then
+            If depth != 0 or branches != 0 then Return false End if
+            If operation == 26 then
+                Set bindings[available] to declaredType
+                Increase available by 1
+            else
+                Set available to 0
+                Set returnType to declaredType
+            End if
+        else
+            If declaredType != resultType then Return false End if
+        End if
+        If resultType != 0 then
+            Set values[depth] to resultType
+            Increase depth by 1
+        End if
+        Increase ordinal by 1
+    End repeat
+    Return depth == 0 and branches == 0
+End function
+
+Function lower() returns Bool
+    wire = Read bytes from resolved at offset 0 up to 4049 End read
+    count = checkedCount(wire)
+    If count == 0 then Return false End if
+    starts = newIntArray(count, 0)
+    counts = newIntArray(count, 0)
+    functions = collectFunctions(wire, count, starts, counts)
+    If functions < 0 then Return false End if
+    If not lowerRows(wire, count, functions, starts, counts) then Return false End if
+
+    Set wire[3] to 73
+    Write bytes from wire to ir End write
+    Return true
+End function
+
+success = lower()
+If not success then Display "ERROR B109 0 0 65535 65535" End if
+Yield if success then 0 else 1

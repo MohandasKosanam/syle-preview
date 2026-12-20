@@ -1,0 +1,8 @@
+Export External Function square(value: Int) returns Int
+    From "math" symbol "syle_ext_square" ABI "windows-x64-c-v1"
+End external
+
+Export External Function weighted(first: Int, second: Int, third: Int,
+                                  fourth: Int, fifth: Int, sixth: Int) returns Int
+    From "math" symbol "syle_ext_score" ABI "windows-x64-c-v1"
+End external

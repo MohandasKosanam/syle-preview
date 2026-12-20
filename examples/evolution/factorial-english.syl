@@ -1,0 +1,7 @@
+Let n be 5
+Let result be 1
+While n exceeds 1 do
+    Set result to result times n
+    Set n to n minus 1
+End while
+Yield result

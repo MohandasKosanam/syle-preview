@@ -1,0 +1,7 @@
+values = [1, 2, 3]
+For each mutable value in values do
+    local = "pending"
+    Display value
+    Set value to value / (value - 2)
+End for
+Yield 0

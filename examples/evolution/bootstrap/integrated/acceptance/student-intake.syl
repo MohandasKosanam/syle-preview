@@ -1,0 +1,28 @@
+Import "selection.syl" as policy
+Define expression scalarCount version 2 "the scalar count of {word}"
+    using scalarLength(word)
+End expression
+Use expression scalarCount version 2
+
+Function intake() returns Result<Text>
+    Return Read line as Text End read
+End function
+
+answer = intake()
+title = policy::asOptional(answer)
+label = Match option title with Some word then word None then "unnamed" End match
+Read cutoff as Int
+Read includeDrafts as Bool
+marks = [82, 51, 96, 69]
+draft = [false, false, true, false]
+kept = newBoolArray(length(marks), false)
+For each mutable flag at index in kept do
+    allowed = policy::choose(true, includeDrafts, not draft[index])
+    Set flag to allowed and marks[index] >= cutoff
+End for
+selected = Collect of marks[position] for flag at position in kept where flag End collect
+total = Sum of score for score in selected End sum
+Display "Report ", label
+Display "Label scalars ", the scalar count of label
+Display "Passing marks ", total
+Yield total

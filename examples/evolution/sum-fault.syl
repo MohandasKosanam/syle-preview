@@ -1,0 +1,8 @@
+Function quotient(value: Int) returns Int
+    local = "owned"
+    Display value
+    Return 10 / value
+End function
+
+values = [2, 0, 1]
+Yield Sum of quotient(x) for x in values End sum

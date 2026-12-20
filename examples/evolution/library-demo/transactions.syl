@@ -1,0 +1,9 @@
+Import "core/arrays.syl" as arrays
+Import "transaction-summary.syl" as summary
+
+entries = [-2599, 18000, -1200, -645, 2200]
+Display "Net change (cents)"
+Display arrays::sum(entries)
+Display "Total spending (cents)"
+Display summary::spendingCents(entries)
+Yield 0

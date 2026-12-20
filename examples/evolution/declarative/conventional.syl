@@ -1,0 +1,19 @@
+values = [1, 2, 3, 4, 5, 6]
+total = 0
+count = 0
+weights = 0
+For each value at index in values do
+    If value % 2 == 0 then
+        Set total to total + value * value
+        Set count to count + 1
+    End if
+    Set weights to weights + value * index
+End for
+Display total
+Display count
+Display count
+Display weights
+Display 0
+Display 0
+Display count
+Yield 0

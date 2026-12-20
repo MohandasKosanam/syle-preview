@@ -1,0 +1,282 @@
+Require input file tape
+Require output file tree
+
+Record TapeInfo(sourceSize: Int, recordCount: Int, lexicalError: Int, unsupported: Int)
+Record ParseState(cursor: Int, nodeCount: Int, code: Int, first: Int, last: Int)
+
+Function readU16(bytes: borrow Array<Int>, offset: Int) returns Int
+    Return bytes[offset] + 256 * bytes[offset + 1]
+End function
+
+Function tokenKind(tokens: borrow Array<Int>, cursor: Int) returns Int
+    Return tokens[3 * cursor]
+End function
+
+Function tokenStart(tokens: borrow Array<Int>, cursor: Int) returns Int
+    Return tokens[3 * cursor + 1]
+End function
+
+Function tokenEnd(tokens: borrow Array<Int>, cursor: Int) returns Int
+    Return tokens[3 * cursor + 2]
+End function
+
+Function validWidth(kind: Int, width: Int, fixedWidths: borrow Array<Int>) returns Bool
+    If kind == 1 or kind == 2 then Return width >= 1 End if
+    If kind == 240 then Return width == 1 End if
+    If kind == 241 then Return width >= 1 and width <= 4 End if
+    If kind == 242 then Return width >= 2 End if
+    If kind < 3 or kind > 21 then Return false End if
+    Return width == fixedWidths[kind]
+End function
+
+Function decodeTape(bytes: borrow Array<Int>, size: Int, tokens: borrow mutable Array<Int>) returns TapeInfo
+    invalid = New record TapeInfo(0, 0, -1, -1)
+    If size < 13 or size > 2568 then Return invalid End if
+    payloadSize = size - 8
+    count = payloadSize / 5
+    If payloadSize != count * 5 then Return invalid End if
+    If bytes[0] != 83 or bytes[1] != 89 or bytes[2] != 76 or bytes[3] != 84 then Return invalid End if
+    If bytes[4] != 1 or bytes[5] != 0 then Return invalid End if
+    sourceSize = readU16(bytes, 6)
+    If sourceSize > 2048 then Return invalid End if
+
+    fixedWidths = [0, 0, 0, 1, 3, 2, 5, 1, 1, 4, 1, 1, 1, 2, 1, 7, 2, 4, 4, 4, 5, 2]
+    priorEnd = 0
+    lexicalError = -1
+    unsupported = -1
+    cursor = 0
+    While cursor < count do
+        offset = 8 + 5 * cursor
+        kind = bytes[offset]
+        first = readU16(bytes, offset + 1)
+        last = readU16(bytes, offset + 3)
+        If cursor == count - 1 then
+            If kind != 0 or first != sourceSize or last != sourceSize then Return invalid End if
+        else
+            If first < priorEnd or last <= first or last > sourceSize then Return invalid End if
+            If not validWidth(kind, last - first, fixedWidths) then Return invalid End if
+            If kind >= 240 then
+                If cursor != count - 2 then Return invalid End if
+                Set lexicalError to cursor
+            End if
+            If unsupported == -1 and kind >= 14 and kind <= 20 then
+                Set unsupported to cursor
+            End if
+        End if
+        Set tokens[3 * cursor] to kind
+        Set tokens[3 * cursor + 1] to first
+        Set tokens[3 * cursor + 2] to last
+        Set priorEnd to last
+        Increase cursor by 1
+    End while
+    Return New record TapeInfo(sourceSize, count, lexicalError, unsupported)
+End function
+
+Function errorAt(tokens: borrow Array<Int>, cursor: Int, code: Int) returns ParseState
+    Return New record ParseState(cursor, 0, code, tokenStart(tokens, cursor), tokenEnd(tokens, cursor))
+End function
+
+Function appendNode(state: ParseState, nodes: borrow mutable Array<Int>, kind: Int, first: Int, last: Int, childA: Int, childB: Int) returns ParseState
+    count = Field named nodeCount of state
+    If count == 512 then Return New record ParseState(0, 0, 101, first, last) End if
+    offset = 5 * count
+    Set nodes[offset] to kind
+    Set nodes[offset + 1] to first
+    Set nodes[offset + 2] to last
+    Set nodes[offset + 3] to childA
+    Set nodes[offset + 4] to childB
+    Return New record ParseState(Field named cursor of state, count + 1, 0, 0, 0)
+End function
+
+Function parseAtom(start: ParseState, tokens: borrow Array<Int>, nodes: borrow mutable Array<Int>, depth: Int) returns ParseState
+    cursor = Field named cursor of start
+    kind = tokenKind(tokens, cursor)
+    If kind == 1 or kind == 2 then
+        state = New record ParseState(cursor + 1, Field named nodeCount of start, 0, 0, 0)
+        nodeKind = if kind == 1 then 2 else 1
+        Return appendNode(state, nodes, nodeKind, tokenStart(tokens, cursor), tokenEnd(tokens, cursor), 0, 0)
+    End if
+    If kind == 11 then
+        If depth == 24 then Return errorAt(tokens, cursor, 101) End if
+        inner = New record ParseState(cursor + 1, Field named nodeCount of start, 0, 0, 0)
+        parsed = parseExpression(inner, tokens, nodes, depth + 1)
+        If Field named code of parsed != 0 then Return parsed End if
+        closing = Field named cursor of parsed
+        If tokenKind(tokens, closing) != 12 then Return errorAt(tokens, closing, 6) End if
+        Return New record ParseState(closing + 1, Field named nodeCount of parsed, 0, 0, 0)
+    End if
+    If kind == 21 then Return errorAt(tokens, cursor, 12) End if
+    Return errorAt(tokens, cursor, 4)
+End function
+
+Function parseProduct(start: ParseState, tokens: borrow Array<Int>, nodes: borrow mutable Array<Int>, depth: Int) returns ParseState
+    state = parseAtom(start, tokens, nodes, depth)
+    While Field named code of state == 0 do
+        operator = Field named cursor of state
+        If tokenKind(tokens, operator) != 10 then Exit loop End if
+        left = Field named nodeCount of state
+        next = New record ParseState(operator + 1, left, 0, 0, 0)
+        right = parseAtom(next, tokens, nodes, depth)
+        If Field named code of right != 0 then Return right End if
+        Set state to appendNode(right, nodes, 4, tokenStart(tokens, operator), tokenEnd(tokens, operator), left, Field named nodeCount of right)
+    End while
+    Return state
+End function
+
+Function parseExpression(start: ParseState, tokens: borrow Array<Int>, nodes: borrow mutable Array<Int>, depth: Int) returns ParseState
+    state = parseProduct(start, tokens, nodes, depth)
+    While Field named code of state == 0 do
+        operator = Field named cursor of state
+        kind = tokenKind(tokens, operator)
+        If kind != 8 and kind != 9 then Exit loop End if
+        left = Field named nodeCount of state
+        next = New record ParseState(operator + 1, left, 0, 0, 0)
+        right = parseProduct(next, tokens, nodes, depth)
+        If Field named code of right != 0 then Return right End if
+        Set state to appendNode(right, nodes, 3, tokenStart(tokens, operator), tokenEnd(tokens, operator), left, Field named nodeCount of right)
+    End while
+    Return state
+End function
+
+Function consumePeriod(state: ParseState, tokens: borrow Array<Int>) returns ParseState
+    If Field named code of state != 0 then Return state End if
+    cursor = Field named cursor of state
+    If tokenKind(tokens, cursor) != 7 then Return state End if
+    If tokenKind(tokens, cursor + 1) == 7 then Return errorAt(tokens, cursor + 1, 10) End if
+    Return New record ParseState(cursor + 1, Field named nodeCount of state, 0, 0, 0)
+End function
+
+Function reservedBinder(kind: Int) returns Bool
+    Return (kind >= 4 and kind <= 6) or kind == 9 or (kind >= 15 and kind <= 21)
+End function
+
+Function parseBinding(start: ParseState, tokens: borrow Array<Int>, nodes: borrow mutable Array<Int>) returns ParseState
+    binder = Field named cursor of start
+    explicit = tokenKind(tokens, binder) == 4
+    If explicit then Increase binder by 1 End if
+    binderKind = tokenKind(tokens, binder)
+    If explicit and reservedBinder(binderKind) then Return errorAt(tokens, binder, 13) End if
+    If binderKind != 1 then Return errorAt(tokens, binder, 6) End if
+    introducer = tokenKind(tokens, binder + 1)
+    If introducer != 3 and not (explicit and introducer == 5) then
+        If not explicit and introducer != 13 then Return errorAt(tokens, binder, 2) End if
+        Return errorAt(tokens, binder + 1, 6)
+    End if
+    initializer = New record ParseState(binder + 2, Field named nodeCount of start, 0, 0, 0)
+    parsed = parseExpression(initializer, tokens, nodes, 0)
+    If Field named code of parsed != 0 then Return parsed End if
+    bound = appendNode(parsed, nodes, 5, tokenStart(tokens, binder), tokenEnd(tokens, binder), Field named nodeCount of parsed, 0)
+    Return consumePeriod(bound, tokens)
+End function
+
+Function parseYield(start: ParseState, tokens: borrow Array<Int>, nodes: borrow mutable Array<Int>) returns ParseState
+    firstToken = Field named cursor of start + 1
+    expression = New record ParseState(firstToken, Field named nodeCount of start, 0, 0, 0)
+    parsed = parseExpression(expression, tokens, nodes, 0)
+    If Field named code of parsed != 0 then Return parsed End if
+    lastToken = Field named cursor of parsed - 1
+    result = appendNode(parsed, nodes, 6, tokenStart(tokens, firstToken), tokenEnd(tokens, lastToken), Field named nodeCount of parsed, 0)
+    state = consumePeriod(result, tokens)
+    If Field named code of state != 0 then Return state End if
+    cursor = Field named cursor of state
+    kind = tokenKind(tokens, cursor)
+    If kind == 0 then Return state End if
+    If kind == 1 or kind == 4 or kind == 6 then Return errorAt(tokens, cursor, 11) End if
+    Return errorAt(tokens, cursor, 6)
+End function
+
+Function parseUnit(tokens: borrow Array<Int>, nodes: borrow mutable Array<Int>) returns ParseState
+    state = New record ParseState(0, 0, 0, 0, 0)
+    While Field named code of state == 0 do
+        cursor = Field named cursor of state
+        kind = tokenKind(tokens, cursor)
+        If kind == 0 then Return errorAt(tokens, cursor, 11) End if
+        If reservedBinder(kind) and tokenKind(tokens, cursor + 1) == 3 then Return errorAt(tokens, cursor, 13) End if
+        If kind == 6 then Return parseYield(state, tokens, nodes) End if
+        Set state to parseBinding(state, tokens, nodes)
+    End while
+    Return state
+End function
+
+Function parseTape(info: TapeInfo, tokens: borrow Array<Int>, nodes: borrow mutable Array<Int>) returns ParseState
+    If Field named recordCount of info == 0 then Return New record ParseState(0, 0, 102, 0, 0) End if
+    lexicalError = Field named lexicalError of info
+    If lexicalError >= 0 then Return errorAt(tokens, lexicalError, tokenKind(tokens, lexicalError) - 234) End if
+    unsupported = Field named unsupported of info
+    If unsupported >= 0 then Return errorAt(tokens, unsupported, 103) End if
+    Return parseUnit(tokens, nodes)
+End function
+
+Function lowByte(value: Int) returns Int
+    Return value - 256 * (value / 256)
+End function
+
+Function encodeNodes(nodes: borrow Array<Int>, start: Int, count: Int) returns Array<Int>
+    bytes = newIntArray(9 * count, 0)
+    index = 0
+    While index < count do
+        nodeOffset = 5 * (start + index)
+        byteOffset = 9 * index
+        Set bytes[byteOffset] to nodes[nodeOffset]
+        field = 1
+        While field <= 4 do
+            value = nodes[nodeOffset + field]
+            Set bytes[byteOffset + 2 * field - 1] to lowByte(value)
+            Set bytes[byteOffset + 2 * field] to value / 256
+            Increase field by 1
+        End while
+        Increase index by 1
+    End while
+    Return bytes
+End function
+
+bytes = newIntArray(2568, 0)
+size = 0
+overflow = false
+While true do
+    chunk = Read bytes from tape at offset size up to 64 End read
+    If length(chunk) == 0 then Exit loop End if
+    If size + length(chunk) > 2568 then
+        Set overflow to true
+        Exit loop
+    End if
+    For each byte in chunk do
+        Set bytes[size] to byte
+        Increase size by 1
+    End for
+End while
+
+tokens = newIntArray(3 * 512, 0)
+info = New record TapeInfo(0, 0, -1, -1)
+If not overflow then Set info to decodeTape(bytes, size, tokens) End if
+nodes = newIntArray(5 * 512, 0)
+parsed = parseTape(info, tokens, nodes)
+code = Field named code of parsed
+If code == 0 then
+    sourceSize = Field named sourceSize of info
+    count = Field named nodeCount of parsed
+    header = [83, 89, 76, 65, 1, 0, lowByte(sourceSize), sourceSize / 256, lowByte(count), count / 256]
+    Write bytes from header to tree End write
+
+    written = 0
+    While written < count do
+        remaining = count - written
+        chunkCount = if remaining > 64 then 64 else remaining
+        encoded = encodeNodes(nodes, written, chunkCount)
+        Write bytes from encoded to tree End write
+        Increase written by chunkCount
+    End while
+else
+    first = Field named first of parsed
+    last = Field named last of parsed
+    If code >= 100 then
+        Display "ERROR B", code, " ", first, " ", last
+    else
+        If code < 10 then
+            Display "ERROR G00", code, " ", first, " ", last
+        else
+            Display "ERROR G0", code, " ", first, " ", last
+        End if
+    End if
+End if
+Yield if code == 0 then 0 else 1

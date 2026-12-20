@@ -1,0 +1,1 @@
+Let left be 7 Let right be 5 Let total be left plus right Yield if total exceeds 10 then total else 0

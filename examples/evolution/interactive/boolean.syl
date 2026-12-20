@@ -1,0 +1,10 @@
+Display "Enter true or false"
+answer = Read line as Bool End read
+accepted = Match result answer with Ok value then value Error code then false End match
+code = Match result answer with Ok value then 0 Error error then error End match
+If code == 0 then
+    Display "Accepted: ", accepted
+else
+    Display "Invalid Boolean input (code ", code, ")"
+End if
+Yield code

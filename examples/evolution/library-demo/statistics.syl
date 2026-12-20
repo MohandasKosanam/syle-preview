@@ -1,0 +1,17 @@
+Import "core/math.syl" as math
+Import "core/arrays.syl" as arrays
+
+temperatures = [-4, 2, 5, 7, 10]
+observations = length(temperatures)
+mean = arrays::sum(temperatures) / observations
+lowest = arrays::minimumOr(temperatures, 0)
+highest = arrays::maximumOr(temperatures, 0)
+largestDeviation = math::max(mean - lowest, highest - mean)
+
+Display "Temperature observations"
+Display observations
+Display "Mean temperature (C)"
+Display mean
+Display "Largest deviation from the mean (C)"
+Display largestDeviation
+Yield 0

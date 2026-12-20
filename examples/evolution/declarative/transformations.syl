@@ -1,0 +1,18 @@
+values = [1, 2, 3, 4, 5, 6]
+evens = Collect of value for value in values where value % 2 == 0 End collect
+squares = Collect of value * value for value in evens End collect
+Display Sum of square for square in squares End sum
+flags = Collect of value % 2 == 0 for value in values End collect
+Display Count elements for flag in flags where flag End count
+numbers = Collect of (if flag then 1 else 0) for flag in flags End collect
+Display Sum of number for number in numbers End sum
+weighted = Collect of value * index for value at index in values End collect
+Display Sum of value for value in weighted End sum
+empty = newIntArray(0, 0)
+fromEmpty = Collect of value for value in empty End collect
+excluded = Collect of value for value in values where value < 0 End collect
+Display length(fromEmpty)
+Display length(excluded)
+moved = squares
+Display length(moved)
+Yield 0

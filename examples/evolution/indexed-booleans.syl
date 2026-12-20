@@ -1,0 +1,6 @@
+flags = [true, false, true]
+For each flag at index in flags do
+    Display index
+    Display flag
+End for
+Yield 0

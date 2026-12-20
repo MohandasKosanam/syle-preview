@@ -1,0 +1,68 @@
+id	edition	source	input	p32	p64	drops	fail
+FE-001	evolution	@for-each-integers	-	ok:36300a	ok:36300a	1	0
+FE-002	evolution	@for-each-booleans	-	ok:320a	ok:320a	1	0
+FE-003	evolution	@for-each-empty	-	ok:31300a	ok:31300a	1	0
+FE-004	evolution	@for-each-nested	-	ok:31330a31340a32330a32340a37340a	ok:31330a31340a32330a32340a37340a	2,1	0
+FE-005	evolution	@for-each-borrowed	-	ok:31310a330a	ok:31310a330a	1	0
+FE-006	evolution	@for-each-reborrow	-	ok:360a360a	ok:360a360a	1	0
+FE-007	evolution	@for-each-local-copy	-	ok:39390a31300a	ok:39390a31300a	1	0
+FE-008	evolution	@for-each-fault	-	R001:310a320a	R001:310a320a	2,3,1	0
+FE-009	evolution	values=[10,20,30] total=0 For each value in values do Set total to total+value End for Yield total	-	ok:36300a	ok:36300a	1	0
+FE-010	evolution	values=[10,20,30]. total=0. For each value in values do Set total to total+value. End for. Yield total.	-	ok:36300a	ok:36300a	1	0
+FE-011	evolution	a=newIntArray(4096,2) t=0 For each x in a do Set t to t+x End for Yield t	-	ok:383139320a	ok:383139320a	1	0
+FE-012	evolution	a=newBoolArray(4096,true) c=0 For each x in a do Set c to c+(if x then 1 else 0) End for Yield c	-	ok:343039360a	ok:343039360a	1	0
+FE-013	evolution	a=newBoolArray(0,false) For each x in a do Display x End for Yield length(a)	-	ok:300a	ok:300a	1	0
+FE-014	evolution	a=[2,5] m=0 For each x in a do For each y in a do Display x*10+y Set m to m+x*y End for End for Yield m	-	ok:32320a32350a35320a35350a34390a	ok:32320a32350a35320a35350a34390a	1	0
+FE-015	evolution	a=[2,3] t=0 For each x in a do Set t to t+x+a[0]+length(a) End for Yield t	-	ok:31330a	ok:31330a	1	0
+FE-016	evolution	Function see(v:borrow Array<Int>) returns Int Return v[0] End function Function total(a:borrow Array<Int>) returns Int t=0 For each x in a do Set t to t+x+see(a) End for Return t End function a=[2,5] Yield total(a)	-	ok:31310a	ok:31310a	1	0
+FE-017	evolution	Function add(b:borrow mutable Array<Int>,n:Int) returns Int Set b[0] to b[0]+n Return 0 End function a=[2,3] b=[0] For each x in a do status=add(b,x) End for Yield b[0]	-	ok:350a	ok:350a	2,1	0
+FE-018	evolution	a=[2] b=[0] For each x in a do Set b[0] to x End for Yield b[0]	-	ok:320a	ok:320a	2,1	0
+FE-019	evolution	a=[1,2] t=0 If false then For each x in a do Display x End for else Set t to 5 End if Yield t	-	ok:350a	ok:350a	1	0
+FE-020	evolution	a=[1,3] total=0 For each x in a do j=0 While j<x do Set total to total+1 Set j to j+1 End while End for Yield total	-	ok:340a	ok:340a	1	0
+FE-021	evolution	a=[1,2] i=0 total=0 While i<3 do For each x in a do Set total to total+x End for Set i to i+1 End while Yield total	-	ok:390a	ok:390a	1	0
+FE-022	evolution	a=[true,false] For each b in a do Set b to not b Display b End for Display a[0] Yield length(a)	-	ok:66616c73650a747275650a747275650a320a	ok:66616c73650a747275650a747275650a320a	1	0
+FE-023	evolution	a=[3] For each x in a do Read x Display x End for Yield a[0]	31320a	ok:31320a330a	ok:31320a330a	1	0
+FE-024	evolution	a=[3] For each x in a do Display x Read x End for Yield a[0]	3f0a	R003:330a	R003:330a	1	0
+FE-025	evolution	a=[1] For each x in a do Display x Display a[1] End for Yield 0	-	R007:310a	R007:310a	1	0
+FE-026	evolution	a=[1,2] For each x in a do local=newIntArray(1,x) Display local[0] End for Yield a[1]	-	ok:310a320a320a	ok:310a320a320a	2,3,1	0
+FE-027	evolution	t="old" a=[1,2] For each x in a do u=t Set t to "new" Display u End for Display t Yield 0	-	ok:6f6c640a6e65770a6e65770a300a	ok:6f6c640a6e65770a6e65770a300a	1,3,4,2	0
+FE-028	evolution	a=[1] b=a v=[1,2] For each x in v do Set a to [x] c=a Display c[0] End for Yield b[0]	-	ok:310a320a310a	ok:310a320a310a	3,4,2,1	0
+FE-029	evolution	a=newIntArray(0,0) For each x in a do Display x End for Set a to [9] Yield a[0]	-	ok:390a	ok:390a	1,2	0
+FE-030	evolution	a=[7,11,15] For each x in a do Display x t="local" Display t End for Yield 0	-	R006:370a6c6f63616c0a31310a	R006:370a6c6f63616c0a31310a	2,1	3
+FE-031	evolution	a=[5] For each x in a do End for b=a Yield b[0]	-	ok:350a	ok:350a	1	0
+FE-032	evolution	For=newIntArray(1,6) each=7 in=9 for=5 For each q in For do Set each to each+q End for Yield each+in+for	-	ok:32370a	ok:32370a	1	0
+FE-033	evolution	Function For(each:Int) returns Int Return each End function Function each(in:Int) returns Int Return in End function a=[2] total=0 For each for in a do Set total to each(For(for)) End for Yield total	-	ok:320a	ok:320a	1	0
+FE-034	evolution	a=[1] For each x in a do Display x End for x=9 Yield x	-	ok:310a390a	ok:310a390a	1	0
+FE-035	evolution	a=[1,2] For each x in a do End for For each x in a do Display x End for Yield 0	-	ok:310a320a300a	ok:310a320a300a	1	0
+FE-036	evolution	Function both(a:borrow Array<Bool>,b:borrow Array<Bool>) returns Int c=0 For each x in a do For each y in b do Set c to c+(if x and y then 1 else 0) End for End for Return c End function flags=[true,false,true] Yield both(flags,flags)	-	ok:340a	ok:340a	1	0
+FE-037	evolution	Function count(a:borrow Array<Int>,n:Int) returns Int t=0 For each x in a do Set t to if n==0 then x else count(a,n-1)+x End for Return t End function a=[1] Yield count(a,127)	-	ok:3132380a	ok:3132380a	1	0
+FE-038	evolution	Function count(a:borrow Array<Int>,n:Int) returns Int t=0 For each x in a do Set t to if n==0 then x else count(a,n-1)+x End for Return t End function a=[1] Yield count(a,128)	-	R005:-	R005:-	1	0
+FE-039	evolution	a=[1] For each x0 in a do For each x1 in a do For each x2 in a do For each x3 in a do For each x4 in a do For each x5 in a do For each x6 in a do For each x7 in a do For each x8 in a do For each x9 in a do For each x10 in a do For each x11 in a do For each x12 in a do For each x13 in a do For each x14 in a do For each x15 in a do For each x16 in a do For each x17 in a do For each x18 in a do For each x19 in a do For each x20 in a do For each x21 in a do For each x22 in a do For each x23 in a do For each x24 in a do For each x25 in a do For each x26 in a do For each x27 in a do For each x28 in a do For each x29 in a do For each x30 in a do For each x31 in a do For each x32 in a do For each x33 in a do For each x34 in a do For each x35 in a do For each x36 in a do For each x37 in a do For each x38 in a do For each x39 in a do For each x40 in a do For each x41 in a do For each x42 in a do For each x43 in a do For each x44 in a do For each x45 in a do For each x46 in a do For each x47 in a do Display x47 End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for Yield 0	-	ok:310a300a	ok:310a300a	1	0
+FE-040	evolution	a=[1] For each x in a do b=a End for Yield x	-	G001@43..44/15..16	G001@43..44/15..16	-	0
+FE-041	evolution	a=[1] For each x in a do b=a End for Yield 0	-	G017@27..28/20..21	G017@27..28/20..21	-	0
+FE-042	evolution	a=[1] For each x in a do Set a to [2] End for Yield 0	-	G017@29..30/20..21	G017@29..30/20..21	-	0
+FE-043	evolution	a=[1] For each x in a do Set a[0] to x End for Yield 0	-	G017@29..30/20..21	G017@29..30/20..21	-	0
+FE-044	evolution	Function mut(a:borrow mutable Array<Int>) returns Int Return a[0] End function a=[1] For each x in a do Display mut(a) End for Yield 0	-	G017@116..117/99..100	G017@116..117/99..100	-	0
+FE-045	evolution	a=[1] b=a For each x in a do End for Yield 0	-	G017@24..25/8..9	G017@24..25/8..9	-	0
+FE-046	evolution	a=[1] For each x in a do End for Yield x	-	G001@39..40/15..16	G001@39..40/15..16	-	0
+FE-047	evolution	a=[1] x=2 For each x in a do End for Yield x	-	G009@19..20/6..7	G009@19..20/6..7	-	0
+FE-048	evolution	a=[1] For each a in a do End for Yield 0	-	G009@15..16/0..1	G009@15..16/0..1	-	0
+FE-049	evolution	For each a in a do End for Yield 0	-	G001@14..15	G001@14..15	-	0
+FE-050	evolution	a=1 For each x in a do End for Yield 0	-	G005@18..19	G005@18..19	-	0
+FE-051	evolution	a="word" For each x in a do End for Yield 0	-	G005@23..24	G005@23..24	-	0
+FE-052	evolution	a=[1] For each x in a do For each x in a do End for End for Yield 0	-	G009@34..35/15..16	G009@34..35/15..16	-	0
+FE-053	evolution	a=newIntArray(0,0) For each x in a do Set a[0] to 1 End for Yield 0	-	G017@42..43/33..34	G017@42..43/33..34	-	0
+FE-054	evolution	a=[1] b=[0] For each x in a do c=b End for Yield 0	-	G016@33..34/26..27	G016@33..34/26..27	-	0
+FE-055	evolution	a=[1] For each x in a do End while Yield 0	-	G006@29..34	G006@29..34	-	0
+FE-056	evolution	a=[1] For each x in a do . End for Yield 0	-	G006@25..26	G006@25..26	-	0
+FE-057	evolution	a=[1] For each x in a do End for.. Yield 0	-	G010@33..34	G010@33..34	-	0
+FE-058	evolution	a=[1] For Each x in a do End for Yield 0	-	G006@10..14	G006@10..14	-	0
+FE-059	evolution	a=[1] For each x a do End for Yield 0	-	G006@17..18	G006@17..18	-	0
+FE-060	evolution	a=[1] For each x in [1] do End for Yield 0	-	G006@20..21	G006@20..21	-	0
+FE-061	evolution	a=[1] For each x in a End for Yield 0	-	G006@22..25	G006@22..25	-	0
+FE-062	evolution	a=[1] For each x in a do	-	G006@24..24	G006@24..24	-	0
+FE-063	evolution	a=[1] For each x in a do If true then End for End if Yield 0	-	G006@42..45	G006@42..45	-	0
+FE-064	evolution	a=[1] For each x in a do Yield 0 End for	-	G011@25..30	G011@25..30	-	0
+FE-065	evolution	a=[1] For each x0 in a do For each x1 in a do For each x2 in a do For each x3 in a do For each x4 in a do For each x5 in a do For each x6 in a do For each x7 in a do For each x8 in a do For each x9 in a do For each x10 in a do For each x11 in a do For each x12 in a do For each x13 in a do For each x14 in a do For each x15 in a do For each x16 in a do For each x17 in a do For each x18 in a do For each x19 in a do For each x20 in a do For each x21 in a do For each x22 in a do For each x23 in a do For each x24 in a do For each x25 in a do For each x26 in a do For each x27 in a do For each x28 in a do For each x29 in a do For each x30 in a do For each x31 in a do For each x32 in a do For each x33 in a do For each x34 in a do For each x35 in a do For each x36 in a do For each x37 in a do For each x38 in a do For each x39 in a do For each x40 in a do For each x41 in a do For each x42 in a do For each x43 in a do For each x44 in a do For each x45 in a do For each x46 in a do For each x47 in a do For each x48 in a do End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for End for Yield 0	-	C001@1004..1007	C001@1004..1007	-	0
+FE-066	evolution	a=[1] q=0 While q==0 do For each x in a do End for Set q to q+1 End while Yield x	-	G001@80..81/33..34	G001@80..81/33..34	-	0
+FE-067	genesis	For each x in v do End for Yield 0	-	G002@0..3	G002@0..3	-	0

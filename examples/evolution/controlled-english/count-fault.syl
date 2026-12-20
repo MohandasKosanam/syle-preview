@@ -1,0 +1,5 @@
+Display "before"
+Repeat 2 / 0 do
+    Display "unreachable"
+End repeat
+Yield 0

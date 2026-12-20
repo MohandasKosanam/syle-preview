@@ -1,0 +1,6 @@
+Import "core/arrays.syl" as arrays
+
+message = "Computing sum of squares"
+values = [2147483647, -2147483648, 2147483647]
+Display message
+Yield arrays::sumOfSquares(values)

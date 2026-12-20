@@ -1,0 +1,12 @@
+Import "audit-rules.syl" as rules
+
+amounts = [17, 24, 39]
+total = 0
+Compute 20 End compute.
+For each amount at position in amounts do
+    If rules::eligible(the current element, the result) then
+        Increase total by rules::adjustment(amount, the current index)
+    End if.
+End for.
+Display the result.
+Yield total

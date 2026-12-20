@@ -1,0 +1,13 @@
+Import "messages.syl" as messages
+
+pending = messages::relay(messages::wrap("accepted"))
+Display Match result pending with
+    Ok text then text
+    Error code then "failed"
+End match
+Set pending to messages::wrap("discarded")
+Set pending to messages::failed(-57)
+Display Match result pending with Ok text then byteLength(text) Error code then code End match
+notice = messages::optional("ready")
+Display Match option notice with Some text then text None then "missing" End match
+Yield 0

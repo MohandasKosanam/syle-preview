@@ -1,0 +1,8 @@
+values = [10, 20, 30]
+total = 0
+i = 0
+While i < length(values) do
+    Set total to total + values[i]
+    Set i to i + 1
+End while
+Yield total

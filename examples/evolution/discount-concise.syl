@@ -1,0 +1,1 @@
+price = 500 quantity = 4 total = price * quantity Set total to total - 200 Yield total

@@ -1,0 +1,21 @@
+Function weightedReading(reading: Int, position: Int) returns Int
+    Compute reading times (position plus 1) End compute.
+    Return the result
+End function.
+
+readings = [12, -5, 3, 9]
+total = 0
+Compute 4 End compute.
+For each reading at position in readings do
+    Compute weightedReading(the current element, the current index) End compute.
+    If the result is at least 0 then
+        Increase total by the result
+    else
+        Decrease total by 0 minus the result
+    End if.
+    Display the result
+End for.
+Assert the result equals 4.
+Compute total divided by the result End compute.
+Display total modulo 4.
+Yield the result

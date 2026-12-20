@@ -1,0 +1,7 @@
+values = [10, 20, 30, 40]
+
+For each mutable value in values do
+    Set value to value * 2
+End for
+
+Yield Sum of value for value in values End sum

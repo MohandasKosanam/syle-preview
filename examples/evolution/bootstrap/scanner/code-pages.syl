@@ -1,0 +1,43 @@
+Import "storage.syl" as storage
+
+Export Function rowCapacity(version: Int) returns Int
+    Return if version == 4 then 4000 else 2000
+End function
+
+Export Function secondBankCells(version: Int) returns Int
+    Return if version == 4 then 4096 else 0
+End function
+
+Export Function packedGet(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    fourth: borrow Array<Int>, fifth: borrow Array<Int>, sixth: borrow Array<Int>, offset: Int) returns Int
+    If offset < 36864 then Return storage::packedGet(first, second, third, offset) End if
+    Return storage::packedGet(fourth, fifth, sixth, offset - 36864)
+End function
+
+Export Function packedSet(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>, third: borrow mutable Array<Int>,
+    fourth: borrow mutable Array<Int>, fifth: borrow mutable Array<Int>, sixth: borrow mutable Array<Int>,
+    offset: Int, value: Int) returns Bool
+    If offset < 36864 then Return storage::packedSet(first, second, third, offset, value) End if
+    Return storage::packedSet(fourth, fifth, sixth, offset - 36864, value)
+End function
+
+Export Function packedReadU16(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    fourth: borrow Array<Int>, fifth: borrow Array<Int>, sixth: borrow Array<Int>, offset: Int) returns Int
+    If offset < 36863 then Return storage::packedReadU16(first, second, third, offset) End if
+    If offset > 36863 then Return storage::packedReadU16(fourth, fifth, sixth, offset - 36864) End if
+    low = storage::packedGet(first, second, third, 36863)
+    high = storage::packedGet(fourth, fifth, sixth, 0)
+    Return if low < 0 or high < 0 then -1 else low + 256 * high
+End function
+
+Export Function packedWriteU16(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>, third: borrow mutable Array<Int>,
+    fourth: borrow mutable Array<Int>, fifth: borrow mutable Array<Int>, sixth: borrow mutable Array<Int>,
+    offset: Int, value: Int) returns Bool
+    If offset < 36863 then Return storage::packedWriteU16(first, second, third, offset, value) End if
+    If offset > 36863 then Return storage::packedWriteU16(fourth, fifth, sixth, offset - 36864, value) End if
+    If value < 0 or value > 65535 or storage::packedGet(first, second, third, 36863) < 0
+        or storage::packedGet(fourth, fifth, sixth, 0) < 0 then Return false End if
+    low = storage::packedSet(first, second, third, 36863, value % 256)
+    high = storage::packedSet(fourth, fifth, sixth, 0, value / 256)
+    Return low and high
+End function

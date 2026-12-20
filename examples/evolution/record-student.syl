@@ -1,0 +1,5 @@
+Record Student(id: Int, marks: Int, passed: Bool)
+student = New record Student(101, 85, true)
+Display Field named marks of student
+Display Field named passed of student
+Yield Field named id of student

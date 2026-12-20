@@ -1,0 +1,9 @@
+Let price be 0
+Let quantity be 0
+Read price
+Read quantity
+Let total be price times quantity
+Display "Subtotal:"
+Display total
+Set total to total minus 2
+Yield total

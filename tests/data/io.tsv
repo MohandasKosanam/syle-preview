@@ -1,0 +1,93 @@
+id	edition	source_or_example	stdin_hex	p32	p64
+IO-001	evolution	@hello	-	ok:48656c6c6f2c2053796c65210a300a	ok:48656c6c6f2c2053796c65210a300a
+IO-002	evolution	@interactive-add	31300a32300a	ok:456e7465722074776f20696e7465676572733a0a33300a	ok:456e7465722074776f20696e7465676572733a0a33300a
+IO-003	evolution	@interactive-factorial	300a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a310a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a310a
+IO-004	evolution	@interactive-factorial	310a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a310a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a310a
+IO-005	evolution	@interactive-factorial	350a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a3132300a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a3132300a
+IO-006	evolution	@interactive-factorial	31300a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a333632383830300a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a333632383830300a
+IO-007	evolution	@interactive-factorial	2d370a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a300a	ok:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a466163746f7269616c20726573756c743a0a300a
+IO-008	evolution	@interactive-factorial	32310a	R001:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a	R001:456e7465722061206e6f6e6e6567617469766520696e74656765723a0a
+IO-009	evolution	@multiplication-table	35	ok:350a31300a31350a32300a32350a33300a33350a34300a34350a35300a300a	ok:350a31300a31350a32300a32350a33300a33350a34300a34350a35300a300a
+IO-010	evolution	@boolean-output	-	ok:747275650a66616c73650a300a	ok:747275650a66616c73650a300a
+IO-011	evolution	x=0 Read x Display x Read x Yield x	2d370a34320a	ok:2d370a34320a	ok:2d370a34320a
+IO-012	evolution	x=0 Read x Yield x	6162630a	R003:-	R003:-
+IO-013	evolution	x=0 Read x Yield x	0a	R003:-	R003:-
+IO-014	evolution	x=0 Read x Yield x	312e32350a	R003:-	R003:-
+IO-015	evolution	x=0 Read x Yield x	39323233333732303336383534373735383038	R003:-	R003:-
+IO-016	evolution	x=0 Read x Yield x	2d39323233333732303336383534373735383039	R003:-	R003:-
+IO-017	evolution	x=0 Read x Yield x	2b0a	R003:-	R003:-
+IO-018	evolution	x=0 Read x Yield x	2d	R003:-	R003:-
+IO-019	evolution	x=0 Read x Yield x	-	R003:-	R003:-
+IO-020	evolution	x=0 Read x Yield x	20090a	R003:-	R003:-
+IO-021	evolution	x=0 Read x Yield x	316534	R003:-	R003:-
+IO-022	evolution	x=0 Read x Yield x	312c303030	R003:-	R003:-
+IO-023	evolution	x=0 Read x Yield x	312032	R003:-	R003:-
+IO-024	evolution	x=0 Read x Yield x	2d2d31	R003:-	R003:-
+IO-025	evolution	x=0 Read x Yield x	330d	R003:-	R003:-
+IO-026	evolution	x=0 Read x Yield x	370d390a	R003:-	R003:-
+IO-027	evolution	x=0 Read x Yield x	efbc91efbc92	R003:-	R003:-
+IO-028	evolution	x=0 Read x Yield x	2b2031	R003:-	R003:-
+IO-029	evolution	x=0 Read x Yield x	3200	R003:-	R003:-
+IO-030	evolution	x=0 Read x Yield x	307831	R003:-	R003:-
+IO-031	evolution	x=0 Read x Yield x	30303032	ok:320a	ok:320a
+IO-032	evolution	x=0 Read x Yield x	202b30303030090a	ok:300a	ok:300a
+IO-033	evolution	x=0 Read x Yield x	2d300d0a	ok:300a	ok:300a
+IO-034	evolution	x=0 Read x Yield x	09202d30303520090d0a	ok:2d350a	ok:2d350a
+IO-035	evolution	x=0 Read x Yield x	2b3432	ok:34320a	ok:34320a
+IO-036	evolution	x=0 Read x Yield x	32313437343833363437	ok:323134373438333634370a	ok:323134373438333634370a
+IO-037	evolution	x=0 Read x Yield x	2d32313437343833363438	ok:2d323134373438333634380a	ok:2d323134373438333634380a
+IO-038	evolution	x=0 Read x Yield x	32313437343833363438	R003:-	ok:323134373438333634380a
+IO-039	evolution	x=0 Read x Yield x	2d32313437343833363439	R003:-	ok:2d323134373438333634390a
+IO-040	evolution	x=0 Read x Yield x	39323233333732303336383534373735383037	R003:-	ok:393232333337323033363835343737353830370a
+IO-041	evolution	x=0 Read x Yield x	2d39323233333732303336383534373735383038	R003:-	ok:2d393232333337323033363835343737353830380a
+IO-042	evolution	x=0 If false then Read x Display "Unreachable" End if Yield x	-	ok:300a	ok:300a
+IO-043	evolution	Display "Starting" Yield 10/0	-	R002:5374617274696e670a	R002:5374617274696e670a
+IO-044	evolution	Display "नमस्ते 世界 🌍" Yield 0	-	ok:e0a4a8e0a4aee0a4b8e0a58de0a4a4e0a58720e4b896e7958c20f09f8c8d0a300a	ok:e0a4a8e0a4aee0a4b8e0a58de0a4a4e0a58720e4b896e7958c20f09f8c8d0a300a
+IO-045	evolution	@business-english	31320a330a	ok:537562746f74616c3a0a33360a33340a	ok:537562746f74616c3a0a33360a33340a
+IO-046	evolution	@business-concise	31320a330a	ok:537562746f74616c3a0a33360a33340a	ok:537562746f74616c3a0a33360a33340a
+IO-047	evolution	x=0 Display "Enter a number:" Read x Yield x*2	32330d0a	ok:456e7465722061206e756d6265723a0a34360a	ok:456e7465722061206e756d6265723a0a34360a
+IO-048	evolution	Display "" Yield 0	-	ok:0a300a	ok:0a300a
+IO-049	evolution	Display "\"" Yield 0	-	ok:220a300a	ok:220a300a
+IO-050	evolution	Display "\\" Yield 0	-	ok:5c0a300a	ok:5c0a300a
+IO-051	evolution	Display "a\n" Yield 0	-	ok:610a0a300a	ok:610a0a300a
+IO-052	evolution	Display "a\tb" Yield 0	-	ok:6109620a300a	ok:6109620a300a
+IO-053	evolution	Display " End if. Read x " Yield 0	-	ok:20456e642069662e20526561642078200a300a	ok:20456e642069662e20526561642078200a300a
+IO-054	evolution	Display "a".Display "b".Yield 0.	-	ok:610a620a300a	ok:610a620a300a
+IO-055	evolution	Display false Display true Yield 1	-	ok:66616c73650a747275650a310a	ok:66616c73650a747275650a310a
+IO-056	evolution	Display -2147483648 Display 2147483647 Yield 0	-	ok:2d323134373438333634380a323134373438333634370a300a	ok:2d323134373438333634380a323134373438333634370a300a
+IO-057	evolution	x=10 Display x Set x to x+5 Display x Yield x	-	ok:31300a31350a31350a	ok:31300a31350a31350a
+IO-058	evolution	Display if true then false else true Yield 0	-	ok:66616c73650a300a	ok:66616c73650a300a
+IO-059	evolution	Display false and 1/0>2 Yield 0	-	ok:66616c73650a300a	ok:66616c73650a300a
+IO-060	evolution	While false do Display 7 End while Yield 2	-	ok:320a	ok:320a
+IO-061	evolution	If false then Display 2 else Display 1 End if Yield 9	-	ok:310a390a	ok:310a390a
+IO-062	evolution	Read=4 Display=5 Display Read+Display Yield Read	-	ok:390a340a	ok:390a340a
+IO-063	evolution	Let Display be true Display Display Yield 2	-	ok:747275650a320a	ok:747275650a320a
+IO-064	evolution	i=0 While i<2 do j=0 While j<=i do Display i+j Set j to j+1 End while Set i to i+1 End while Yield i	-	ok:300a310a320a320a	ok:300a310a320a320a
+IO-065	evolution	x=0 Read x Display x Read x Yield x	380a	R003:380a	R003:380a
+IO-066	evolution	x=0 Read x Display x Read x Yield x	380a780a	R003:380a	R003:380a
+IO-067	evolution	Read=0 Read Read Display Read Yield Read	33330a	ok:33330a33330a	ok:33330a33330a
+IO-068	evolution	x=0 While false do Read x End while Read x Yield x	39	ok:390a	ok:390a
+IO-069	evolution	x=0 If false then Read x else Read x End if Read x Yield x	330d0a34	ok:340a	ok:340a
+IO-070	evolution	Display 3 Display 1/0 Yield 0	-	R002:330a	R002:330a
+IO-071	evolution	x=0 Read x Yield 2	310a696e76616c6964	ok:320a	ok:320a
+IO-072	evolution	Display "a" Display "b" Yield 1%0	-	R002:610a620a	R002:610a620a
+IO-073	evolution	Display "pre" Display 9223372036854775807+1 Yield 0	-	G008@22..41	R001:7072650a
+IO-074	evolution	Read missing Yield 0	-	G001@5..12	G001@5..12
+IO-075	evolution	b=true Read b Yield 0	-	G005@12..13	G005@12..13
+IO-076	evolution	If true then x=1 End if Read x Yield 0	-	G001@29..30	G001@29..30
+IO-077	evolution	Display "abc	-	G014@8..12	G014@8..12
+IO-078	evolution	Display "ab\q" Yield 0	-	G014@11..13	G014@11..13
+IO-079	evolution	Yield "x"	-	G004@6..9	G004@6..9
+IO-080	evolution	x="text" Yield 2	-	G004@2..8	G004@2..8
+IO-081	evolution	Display 2+"x" Yield 0	-	G004@10..13	G004@10..13
+IO-082	evolution	If false then Read missing End if Yield 0	-	G001@19..26	G001@19..26
+IO-083	evolution	While false do Display unknown End while Yield 0	-	G001@23..30	G001@23..30
+IO-084	evolution	Read 1 Yield 0	-	G006@5..6	G006@5..6
+IO-085	evolution	Display Yield 1	-	G004@8..13	G004@8..13
+IO-086	evolution	Display (true+1) Yield 0	-	G005@13..14	G005@13..14
+IO-087	evolution	x=1 Read x x Yield 0	-	G002@11..12	G002@11..12
+IO-088	evolution	Display "abc" + 1 Yield 0	-	G006@14..15	G006@14..15
+IO-089	evolution	Yield 0 Display 1	-	G006@8..15	G006@8..15
+IO-090	genesis	Display "hi" Yield 0	-	G006@8..9	G006@8..9
+IO-091	evolution	Display it Yield 1	-	G012@8..10	G012@8..10
+IO-092	genesis	Read=2 Display=3 Yield Read+Display	-	ok:350a	ok:350a

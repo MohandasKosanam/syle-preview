@@ -1,0 +1,7 @@
+first = "Hello"
+second = " Syle"
+result = concat(first, second)
+Display result
+Display first
+Display second
+Yield byteLength(result)

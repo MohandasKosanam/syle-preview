@@ -1,0 +1,15 @@
+Function blend(left: borrow mutable Array<Int>, right: borrow mutable Array<Int>) returns Int
+    For each mutable a in left do
+        For each mutable b in right do
+            Increase a by b
+            Increase b by 1
+        End for
+    End for
+    Set left[0] to left[0] + 1
+    Return Sum of value for value in left End sum
+End function
+
+left = [1, 5]
+right = [2, 3]
+Display blend(left, right)
+Yield left[1] + right[1]

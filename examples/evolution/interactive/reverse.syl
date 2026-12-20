@@ -1,0 +1,9 @@
+Function original(outcome: Result<Text>) returns Text
+    Return Match result outcome with Ok text then text Error code then "Unavailable" End match
+End function
+Display "Enter text to reverse"
+outcome = Read line as Text End read
+line = original(outcome)
+Display "Original: ", line
+Display "Reversed by Unicode scalar: ", reverseText(line)
+Yield scalarLength(line)

@@ -1,0 +1,10 @@
+Function visit(remaining: Int, value: borrow Text) returns Int
+    current = remaining
+    Display value
+    Return if current == 0 then 0 else visit(current - 1, value) + current
+End function
+
+message = "Recursive"
+status = visit(3, message)
+Display message
+Yield status

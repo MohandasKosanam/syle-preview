@@ -1,0 +1,19 @@
+id	edition	source	input	p32	p64	drops	fail
+EQ-001	evolution	@while-sum	-	ok:36300a	ok:36300a	1	0
+EQ-002	evolution	@for-each-integers	-	ok:36300a	ok:36300a	1	0
+EQ-003	evolution	@sum-basic	-	ok:36300a	ok:36300a	1	0
+EQ-004	evolution	@while-filtered-sum	-	ok:31320a	ok:31320a	1	0
+EQ-005	evolution	@for-each-filtered-sum	-	ok:31320a	ok:31320a	1	0
+EQ-006	evolution	@sum-filtered	-	ok:31320a	ok:31320a	1	0
+EQ-007	evolution	@transaction-iteration	-	ok:3733300a	ok:3733300a	1	0
+EQ-008	evolution	@transaction-sum	-	ok:3733300a	ok:3733300a	1	0
+EQ-009	evolution	@for-each-squares	-	ok:35350a	ok:35350a	1	0
+EQ-010	evolution	@sum-squares	-	ok:35350a	ok:35350a	1	0
+EQ-011	evolution	@for-each-booleans	-	ok:320a	ok:320a	1	0
+EQ-012	evolution	@sum-booleans	-	ok:320a	ok:320a	1	0
+EQ-013	evolution	Function keep(x:Int) returns Bool Display x Return x>=0 End function Function project(x:Int) returns Int Display x*10 Return 10/x End function a=[2,-1,0,1] t=0 i=0 While i<length(a) do x=a[i] If keep(x) then Set t to t+project(x) End if Set i to i+1 End while Yield t	-	R002:320a32300a2d310a300a300a	R002:320a32300a2d310a300a300a	1	0
+EQ-014	evolution	Function keep(x:Int) returns Bool Display x Return x>=0 End function Function project(x:Int) returns Int Display x*10 Return 10/x End function a=[2,-1,0,1] t=0 For each x in a do If keep(x) then Set t to t+project(x) End if End for Yield t	-	R002:320a32300a2d310a300a300a	R002:320a32300a2d310a300a300a	1	0
+EQ-015	evolution	Function keep(x:Int) returns Bool Display x Return x>=0 End function Function project(x:Int) returns Int Display x*10 Return 10/x End function a=[2,-1,0,1] Yield Sum of project(x) for x in a where keep(x) End sum	-	R002:320a32300a2d310a300a300a	R002:320a32300a2d310a300a300a	1	0
+EQ-016	evolution	a=[2147483647,1,-1] Display 4 t=0 i=0 While i<length(a) do Set t to t+a[i] Set i to i+1 End while Yield t	-	R001:340a	ok:340a323134373438333634370a	1	0
+EQ-017	evolution	a=[2147483647,1,-1] Display 4 t=0 For each x in a do Set t to t+x End for Yield t	-	R001:340a	ok:340a323134373438333634370a	1	0
+EQ-018	evolution	a=[2147483647,1,-1] Display 4 Yield Sum of x for x in a End sum	-	R001:340a	ok:340a323134373438333634370a	1	0

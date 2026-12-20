@@ -1,0 +1,9 @@
+Function isEven(n: Int) returns Bool
+    Return if n == 0 then true else isOdd(n - 1)
+End function
+
+Function isOdd(n: Int) returns Bool
+    Return if n == 0 then false else isEven(n - 1)
+End function
+
+Yield if isEven(10) then 1 else 0

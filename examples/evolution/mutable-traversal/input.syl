@@ -1,0 +1,6 @@
+values = [1, 2]
+For each mutable value in values do
+    Read value
+    Display the current element
+End for
+Yield Sum of value for value in values End sum

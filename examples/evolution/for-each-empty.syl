@@ -1,0 +1,6 @@
+values = newIntArray(0, 0)
+total = 10
+For each value in values do
+    Set total to total + value
+End for
+Yield total

@@ -1,0 +1,15 @@
+Function identity<T>(value: T) returns T
+    Return value
+End function
+
+Function select<T>(first: T, second: T, chooseFirst: Bool) returns T
+    Return if chooseFirst then first else second
+End function
+
+number = identity(100)
+flag = identity(true)
+Display number
+Display flag
+Display select(14, -2, false)
+Display select(false, true, true)
+Yield 0

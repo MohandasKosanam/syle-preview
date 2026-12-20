@@ -1,0 +1,8 @@
+Import "tools.syl" as tools
+
+haystack = "aé界"
+needle = "界"
+Display tools::flipped(haystack)
+Display haystack
+position = tools::scan(haystack, needle)
+Yield Match option position with Some index then index None then -1 End match

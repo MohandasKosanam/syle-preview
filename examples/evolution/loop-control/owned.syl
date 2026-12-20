@@ -1,0 +1,16 @@
+Function pick(values: borrow Array<Int>) returns Option<Text>
+    For each value in values do
+        scratch = [value, value + 1]
+        description = "débit"
+        If value is less than 0 then Continue loop End if
+        If value is equal to 0 then Exit loop End if
+        If scratch[1] is greater than 4 then Return Some of (description) End if
+    End for
+    Return None of Text
+End function
+
+present = [-1, 1, 4]
+absent = [-1, 1, 0, 4]
+Display Match option pick(present) with Some label then scalarLength(label) None then -1 End match
+Display Match option pick(absent) with Some label then scalarLength(label) None then -1 End match
+Yield 0

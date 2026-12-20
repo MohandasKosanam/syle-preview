@@ -1,0 +1,6 @@
+flags = [true, false, true]
+For each mutable flag in flags do
+    Set flag to not the current element
+    Display flag
+End for
+Yield Count elements for flag in flags where flag End count

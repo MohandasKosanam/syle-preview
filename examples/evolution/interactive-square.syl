@@ -1,0 +1,8 @@
+Function square(x: Int) returns Int
+    Return x times x
+End function
+
+number = 0
+Display "Enter an integer:"
+Read number
+Yield square(number)

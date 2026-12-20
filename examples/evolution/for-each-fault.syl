@@ -1,0 +1,9 @@
+values = [1, 2, 3]
+For each value in values do
+    local = "owned"
+    Display value
+    If value == 2 then
+        checked = 2147483647 * 2147483647 * 3
+    End if
+End for
+Yield 0

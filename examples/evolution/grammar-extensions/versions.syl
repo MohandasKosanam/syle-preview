@@ -1,0 +1,7 @@
+Define expression adjustment version 1 "the adjusted score of {value}" using square(value) End expression
+Define expression adjustment version 2 "the adjusted score of {value}" using twice(value) End expression
+Use expression adjustment version 2
+Function square(value: Int) returns Int Return value * value End function
+Function twice(value: Int) returns Int Return value * 2 End function
+Display the adjusted score of 9
+Yield the adjusted score of (5 + 2)

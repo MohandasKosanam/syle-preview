@@ -1,0 +1,6 @@
+values = [10]
+For each value in values do
+    Set value to 99
+    Display value
+End for
+Yield values[0]

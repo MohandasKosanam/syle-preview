@@ -1,0 +1,8 @@
+amounts = [480, -20, 600, 99, 100, 150]
+total = 0
+For each amount in amounts do
+    If amount >= 100 and amount <= 500 then
+        Set total to total + amount
+    End if
+End for
+Yield total

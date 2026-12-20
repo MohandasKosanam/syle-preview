@@ -1,0 +1,567 @@
+Import "source-pages.syl" as sourcePages
+Require input file source
+Require output file tokens
+
+Record Token(kind: Int, start: Int, finish: Int)
+
+Function digit(value: Int) returns Bool
+    Return value >= 48 and value <= 57
+End function
+
+Function nameStart(value: Int) returns Bool
+    Return (value >= 65 and value <= 90) or (value >= 97 and value <= 122) or value == 95
+End function
+
+Function nameEnd(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int) returns Int
+    position = start
+    While true do
+        value = sourcePages::get(first, second, third, position)
+        If not (nameStart(value) or digit(value)) then Exit loop End if
+        Increase position by 1
+    End while
+    Return position
+End function
+
+Function digitEnd(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int) returns Int
+    position = start
+    While digit(sourcePages::get(first, second, third, position)) do Increase position by 1 End while
+    Return position
+End function
+
+Function keyword(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int, size: Int) returns Int
+    If size < 2 or size > 8 then Return 1 End if
+    If size == 2 then
+        one = sourcePages::get(first, second, third, start)
+        two = sourcePages::get(first, second, third, start + 1)
+        If one == 98 and two == 101 then Return 5 End if
+        If one == 111 and two == 114 then Return 25 End if
+        If one == 105 and two == 102 then Return 26 End if
+        If one == 116 and two == 111 then Return 39 End if
+        If one == 105 and two == 116 then Return 41 End if
+        If one == 100 and two == 111 then Return 56 End if
+        If one == 105 and two == 110 then Return 62 End if
+        If one == 111 and two == 102 then Return 68 End if
+        If one == 97 and two == 116 then Return 72 End if
+        If one == 98 and two == 121 then Return 79 End if
+        If one == 97 and two == 115 then Return 87 End if
+        If one == 79 and two == 107 then Return 140 End if
+        If one == 73 and two == 102 then Return 54 End if
+        If one == 117 and two == 112 then Return 74 End if
+        If one == 105 and two == 115 then Return 96 End if
+    End if
+    If size == 3 then
+        one = sourcePages::get(first, second, third, start)
+        two = sourcePages::get(first, second, third, start + 1)
+        three = sourcePages::get(first, second, third, start + 2)
+        If one == 76 and two == 101 and three == 116 then Return 4 End if
+        If one == 110 and two == 111 and three == 116 then Return 23 End if
+        If one == 97 and two == 110 and three == 100 then Return 24 End if
+        If one == 69 and two == 110 and three == 100 then Return 33 End if
+        If one == 73 and two == 110 and three == 116 then Return 34 End if
+        If one == 83 and two == 101 and three == 116 then Return 38 End if
+        If one == 70 and two == 111 and three == 114 then Return 60 End if
+        If one == 102 and two == 111 and three == 114 then Return 63 End if
+        If one == 78 and two == 101 and three == 119 then Return 64 End if
+        If one == 83 and two == 117 and three == 109 then Return 114 End if
+        If one == 115 and two == 117 and three == 109 then Return 115 End if
+        If one == 85 and two == 115 and three == 101 then Return 40 End if
+        If one == 116 and two == 104 and three == 101 then Return 105 End if
+    End if
+    If size == 4 then
+        one = sourcePages::get(first, second, third, start)
+        two = sourcePages::get(first, second, third, start + 1)
+        three = sourcePages::get(first, second, third, start + 2)
+        four = sourcePages::get(first, second, third, start + 3)
+        If one == 112 and two == 108 and three == 117 and four == 115 then Return 8 End if
+        If one == 116 and two == 114 and three == 117 and four == 101 then Return 21 End if
+        If one == 116 and two == 104 and three == 101 and four == 110 then Return 27 End if
+        If one == 101 and two == 108 and three == 115 and four == 101 then Return 28 End if
+        If one == 66 and two == 111 and three == 111 and four == 108 then Return 35 End if
+        If one == 102 and two == 105 and three == 108 and four == 101 then Return 46 End if
+        If one == 101 and two == 97 and three == 99 and four == 104 then Return 61 End if
+        If one == 82 and two == 101 and three == 97 and four == 100 then Return 69 End if
+        If one == 102 and two == 114 and three == 111 and four == 109 then Return 71 End if
+        If one == 114 and two == 101 and three == 97 and four == 100 then Return 75 End if
+        If one == 69 and two == 120 and three == 105 and four == 116 then Return 80 End if
+        If one == 108 and two == 111 and three == 111 and four == 112 then Return 82 End if
+        If one == 84 and two == 101 and three == 120 and four == 116 then
+            Return 85
+        End if
+        If one == 119 and two == 105 and three == 116 and four == 104 then Return 140 End if
+        If one == 83 and two == 111 and three == 109 and four == 101 then Return 140 End if
+        If one == 78 and two == 111 and three == 110 and four == 101 then Return 140 End if
+        If one == 108 and two == 101 and three == 115 and four == 115 then Return 99 End if
+        If one == 116 and two == 104 and three == 97 and four == 110 then Return 100 End if
+        If one == 109 and two == 111 and three == 115 and four == 116 then Return 102 End if
+    End if
+    If size == 5 then
+        one = sourcePages::get(first, second, third, start)
+        two = sourcePages::get(first, second, third, start + 1)
+        three = sourcePages::get(first, second, third, start + 2)
+        four = sourcePages::get(first, second, third, start + 3)
+        five = sourcePages::get(first, second, third, start + 4)
+        If one == 89 and two == 105 and three == 101 and four == 108 and five == 100 then Return 6 End if
+        If one == 102 and two == 97 and three == 108 and four == 115 and five == 101 then Return 22 End if
+        If one == 105 and two == 110 and three == 112 and four == 117 and five == 116 then Return 44 End if
+        If one == 65 and two == 114 and three == 114 and four == 97 and five == 121 then Return 50 End if
+        If one == 87 and two == 104 and three == 105 and four == 108 and five == 101 then Return 55 End if
+        If one == 119 and two == 104 and three == 105 and four == 108 and five == 101 then Return 57 End if
+        If one == 70 and two == 105 and three == 101 and four == 108 and five == 100 then Return 66 End if
+        If one == 110 and two == 97 and three == 109 and four == 101 and five == 100 then Return 67 End if
+        If one == 98 and two == 121 and three == 116 and four == 101 and five == 115 then Return 70 End if
+        If one == 87 and two == 114 and three == 105 and four == 116 and five == 101 then Return 76 End if
+        If one == 119 and two == 114 and three == 105 and four == 116 and five == 101 then Return 77 End if
+        If one == 119 and two == 104 and three == 101 and four == 114 and five == 101 then Return 113 End if
+        If two == 111 and three == 117 and four == 110 and five == 116 then
+            If one == 67 then Return 110 End if
+            If one == 99 then Return 111 End if
+        End if
+        If one == 77 and two == 97 and three == 116 and four == 99 and five == 104 then Return 140 End if
+        If one == 109 and two == 97 and three == 116 and four == 99 and five == 104 then Return 140 End if
+        If one == 69 and two == 114 and three == 114 and four == 111 and five == 114 then Return 140 End if
+        If one == 109 and two == 105 and three == 110 and four == 117 and five == 115 then Return 91 End if
+        If one == 116 and two == 105 and three == 109 and four == 101 and five == 115 then Return 92 End if
+        If one == 101 and two == 113 and three == 117 and four == 97 and five == 108 then Return 97 End if
+        If one == 108 and two == 101 and three == 97 and four == 115 and five == 116 then Return 101 End if
+        If one == 105 and two == 110 and three == 100 and four == 101 and five == 120 then Return 109 End if
+    End if
+    If size == 6 then
+        one = sourcePages::get(first, second, third, start)
+        two = sourcePages::get(first, second, third, start + 1)
+        three = sourcePages::get(first, second, third, start + 2)
+        four = sourcePages::get(first, second, third, start + 3)
+        five = sourcePages::get(first, second, third, start + 4)
+        six = sourcePages::get(first, second, third, start + 5)
+        If one == 114 and two == 101 and three == 99 and four == 111 and five == 114 and six == 100 then Return 65 End if
+        If one == 82 and two == 101 and three == 116 and four == 117 and five == 114 and six == 110 then Return 31 End if
+        If one == 111 and two == 117 and three == 116 and four == 112 and five == 117 and six == 116 then Return 45 End if
+        If one == 82 and two == 101 and three == 99 and four == 111 and five == 114 and six == 100 then Return 47 End if
+        If one == 98 and two == 111 and three == 114 and four == 114 and five == 111 and six == 119 then Return 48 End if
+        If one == 82 and two == 101 and three == 112 and four == 101 and five == 97 and six == 116 then Return 58 End if
+        If one == 114 and two == 101 and three == 112 and four == 101 and five == 97 and six == 116 then Return 59 End if
+        If one == 111 and two == 102 and three == 102 and four == 115 and five == 101 and six == 116 then Return 73 End if
+        If one == 73 and two == 109 and three == 112 and four == 111 and five == 114 and six == 116 then Return 86 End if
+        If one == 69 and two == 120 and three == 112 and four == 111 and five == 114 and six == 116 then Return 88 End if
+        If one == 79 and two == 112 and three == 116 and four == 105 and five == 111 and six == 110 then Return 140 End if
+        If one == 82 and two == 101 and three == 115 and four == 117 and five == 108 and six == 116 then Return 140 End if
+        If one == 111 and two == 112 and three == 116 and four == 105 and five == 111 and six == 110 then Return 140 End if
+        If one == 114 and two == 101 and three == 115 and four == 117 and five == 108 and six == 116 then Return 106 End if
+        If one == 109 and two == 111 and three == 100 and four == 117 and five == 108 and six == 111 then Return 94 End if
+        If one == 101 and two == 113 and three == 117 and four == 97 and five == 108 and six == 115 then Return 95 End if
+        If one == 65 and two == 115 and three == 115 and four == 101 and five == 114 and six == 116 then Return 90 End if
+        If one == 68 and two == 101 and three == 102 and four == 105 and five == 110 and six == 101 then Return 40 End if
+    End if
+    If size == 7 then
+        one = sourcePages::get(first, second, third, start)
+        two = sourcePages::get(first, second, third, start + 1)
+        three = sourcePages::get(first, second, third, start + 2)
+        four = sourcePages::get(first, second, third, start + 3)
+        five = sourcePages::get(first, second, third, start + 4)
+        six = sourcePages::get(first, second, third, start + 5)
+        seven = sourcePages::get(first, second, third, start + 6)
+        If one == 101 and two == 120 and three == 99 and four == 101 and five == 101 and six == 100 and seven == 115 then Return 14 End if
+        If one == 114 and two == 101 and three == 116 and four == 117 and five == 114 and six == 110 and seven == 115 then Return 32 End if
+        If one == 82 and two == 101 and three == 113 and four == 117 and five == 105 and six == 114 and seven == 101 then Return 43 End if
+        If one == 109 and two == 117 and three == 116 and four == 97 and five == 98 and six == 108 and seven == 101 then Return 49 End if
+        If one == 68 and two == 105 and three == 115 and four == 112 and five == 108 and six == 97 and seven == 121 then Return 83 End if
+        If one == 83 and two == 117 and three == 99 and four == 99 and five == 101 and six == 115 and seven == 115 then Return 140 End if
+        If one == 70 and two == 97 and three == 105 and four == 108 and five == 117 and six == 114 and seven == 101 then Return 140 End if
+        If one == 100 and two == 105 and three == 118 and four == 105 and five == 100 and six == 101 and seven == 100 then Return 93 End if
+        If one == 67 and two == 111 and three == 109 and four == 112 and five == 117 and six == 116 and seven == 101 then Return 103 End if
+        If one == 103 and two == 114 and three == 101 and four == 97 and five == 116 and six == 101 and seven == 114 then Return 98 End if
+        If one == 99 and two == 111 and three == 109 and four == 112 and five == 117 and six == 116 and seven == 101 then Return 104 End if
+        If one == 99 and two == 117 and three == 114 and four == 114 and five == 101 and six == 110 and seven == 116 then Return 107 End if
+        If one == 101 and two == 108 and three == 101 and four == 109 and five == 101 and six == 110 and seven == 116 then Return 108 End if
+    End if
+    If size == 8 then
+        one = sourcePages::get(first, second, third, start)
+        two = sourcePages::get(first, second, third, start + 1)
+        three = sourcePages::get(first, second, third, start + 2)
+        four = sourcePages::get(first, second, third, start + 3)
+        five = sourcePages::get(first, second, third, start + 4)
+        six = sourcePages::get(first, second, third, start + 5)
+        seven = sourcePages::get(first, second, third, start + 6)
+        eight = sourcePages::get(first, second, third, start + 7)
+        If one == 70 and two == 117 and three == 110 and four == 99 and five == 116 and six == 105 and seven == 111 and eight == 110 then Return 29 End if
+        If one == 102 and two == 117 and three == 110 and four == 99 and five == 116 and six == 105 and seven == 111 and eight == 110 then Return 30 End if
+        If one == 73 and two == 110 and three == 99 and four == 114 and five == 101 and six == 97 and seven == 115 and eight == 101 then Return 78 End if
+        If one == 101 and two == 108 and three == 101 and four == 109 and five == 101 and six == 110 and seven == 116 and eight == 115 then Return 112 End if
+        If one == 67 and two == 111 and three == 110 and four == 116 and five == 105 and six == 110 and seven == 117 and eight == 101 then Return 81 End if
+        If one == 68 and two == 101 and three == 99 and four == 114 and five == 101 and six == 97 and seven == 115 and eight == 101 then
+            Return 84
+        End if
+    End if
+    Return 1
+End function
+
+Function contextual(kind: Int) returns Bool
+    Return (kind >= 29 and kind <= 35) or (kind >= 47 and kind <= 50)
+        or (kind >= 54 and kind <= 57) or (kind >= 60 and kind <= 69)
+        or kind == 72 or kind == 78 or (kind >= 83 and kind <= 88) or kind == 90
+        or (kind >= 113 and kind <= 115) or kind == 140
+End function
+
+Function skipTrivia(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int) returns Int
+    position = start
+    While true do
+        value = sourcePages::get(first, second, third, position)
+        If value == 32 or value == 9 or value == 10 then
+            Increase position by 1
+            Continue loop
+        End if
+        If value == 13 and sourcePages::get(first, second, third, position + 1) == 10 then
+            Increase position by 2
+            Continue loop
+        End if
+        Exit loop
+    End while
+    Return position
+End function
+
+Function continuation(value: Int) returns Bool
+    Return value >= 128 and value <= 191
+End function
+
+Function utf8Width(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int, lead: Int) returns Int
+    If lead < 194 or lead > 244 then Return -1 End if
+    following = sourcePages::get(first, second, third, start + 1)
+    If not continuation(following) then Return -1 End if
+    If lead <= 223 then Return 2 End if
+    If (lead == 224 and following < 160) or (lead == 237 and following > 159)
+        or (lead == 240 and following < 144) or (lead == 244 and following > 143) then Return -1 End if
+    If not continuation(sourcePages::get(first, second, third, start + 2)) then Return -2 End if
+    If lead <= 239 then Return 3 End if
+    Return if continuation(sourcePages::get(first, second, third, start + 3)) then 4 else -3
+End function
+
+Function integerToken(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int, digitByte: Int) returns Token
+    plain = digitEnd(first, second, third, start + 1)
+    If sourcePages::get(first, second, third, plain) == 46 and digit(sourcePages::get(first, second, third, plain + 1)) then
+        Return New record Token(242, start, digitEnd(first, second, third, plain + 2))
+    End if
+    finish = nameEnd(first, second, third, plain)
+    If finish != plain or (digitByte == 48 and plain - start > 1) then
+        Return New record Token(242, start, finish)
+    End if
+    Return New record Token(2, start, finish)
+End function
+
+Function textToken(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int) returns Token
+    position = start + 1
+    While true do
+        value = sourcePages::get(first, second, third, position)
+        If value == -1 then Return New record Token(244, start, position) End if
+        If value == 34 then Return New record Token(53, start, position + 1) End if
+        If value == 92 then
+            escaped = sourcePages::get(first, second, third, position + 1)
+            If escaped == 34 or escaped == 92 or escaped == 110 or escaped == 116 then
+                Increase position by 2
+                Continue loop
+            End if
+            If escaped == -1 then Return New record Token(244, position, position + 1) End if
+            If escaped >= 128 then
+                escapeWidth = utf8Width(first, second, third, position + 1, escaped)
+                If escapeWidth < 0 then Return New record Token(241, position + 1, position + 1 - escapeWidth) End if
+                Return New record Token(244, position, position + 1 + escapeWidth)
+            End if
+            Return New record Token(244, position, position + 2)
+        End if
+        If value < 32 or value == 127 then Return New record Token(244, position, position + 1) End if
+        If value >= 128 then
+            width = utf8Width(first, second, third, position, value)
+            If width < 0 then Return New record Token(241, position, position - width) End if
+            If value == 194 and sourcePages::get(first, second, third, position + 1) <= 159 then
+                Return New record Token(244, position, position + width)
+            End if
+            Return New record Token(243, position, position + width)
+        End if
+        Increase position by 1
+    End while
+    Return New record Token(244, start, position)
+End function
+
+Function punctuation(value: Int, following: Int, start: Int) returns Token
+    If value == 61 then
+        If following == 61 then Return New record Token(13, start, start + 2) End if
+        Return New record Token(3, start, start + 1)
+    End if
+    If value == 62 then
+        If following == 61 then Return New record Token(16, start, start + 2) End if
+        Return New record Token(14, start, start + 1)
+    End if
+    If value == 60 then
+        If following == 61 then Return New record Token(17, start, start + 2) End if
+        Return New record Token(15, start, start + 1)
+    End if
+    If value == 33 then
+        If following == 61 then Return New record Token(18, start, start + 2) End if
+        Return New record Token(23, start, start + 1)
+    End if
+    If value == 38 and following == 38 then Return New record Token(24, start, start + 2) End if
+    If value == 124 and following == 124 then Return New record Token(42, start, start + 2) End if
+    If value == 58 and following == 58 then Return New record Token(89, start, start + 2) End if
+    If value == 46 then Return New record Token(7, start, start + 1) End if
+    If value == 43 then Return New record Token(8, start, start + 1) End if
+    If value == 45 then Return New record Token(9, start, start + 1) End if
+    If value == 47 then Return New record Token(10, start, start + 1) End if
+    If value == 40 then Return New record Token(11, start, start + 1) End if
+    If value == 41 then Return New record Token(12, start, start + 1) End if
+    If value == 42 then Return New record Token(19, start, start + 1) End if
+    If value == 37 then Return New record Token(20, start, start + 1) End if
+    If value == 58 then Return New record Token(36, start, start + 1) End if
+    If value == 44 then Return New record Token(37, start, start + 1) End if
+    If value == 91 then Return New record Token(51, start, start + 1) End if
+    If value == 93 then Return New record Token(52, start, start + 1) End if
+    Return New record Token(240, start, start + 1)
+End function
+
+Function assigned(position: Int) returns Bool
+    cursor = position
+    While cursor < 2097152 do
+        pair = Read bytes from source at offset cursor up to 2 End read
+        If length(pair) == 0 then Return false End if
+        value = pair[0]
+        If value == 61 then Return length(pair) == 1 or pair[1] != 61 End if
+        If value == 13 and length(pair) == 2 and pair[1] == 10 then
+            Increase cursor by 2
+        else
+            If value != 32 and value != 9 and value != 10 then Return false End if
+            Increase cursor by 1
+        End if
+    End while
+    Return false
+End function
+
+Function scanToken(base: Int, first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int) returns Token
+    value = sourcePages::get(first, second, third, start)
+    If nameStart(value) then
+        finish = nameEnd(first, second, third, start + 1)
+        kind = keyword(first, second, third, start, finish - start)
+        If contextual(kind) then
+            following = skipTrivia(first, second, third, finish)
+            look = sourcePages::get(first, second, third, following)
+            If look == 61 and sourcePages::get(first, second, third, following + 1) >= 0 then
+                If sourcePages::get(first, second, third, following + 1) != 61 then Set kind to 1 End if
+            else
+                If look == -1 or look == 13 or look == 61 then
+                    If assigned(base + following) then Set kind to 1 End if
+                End if
+            End if
+        End if
+        If kind == 140 then Set kind to 40 End if
+        Return New record Token(kind, start, finish)
+    End if
+    If digit(value) then Return integerToken(first, second, third, start, value) End if
+    If value == 34 then Return textToken(first, second, third, start) End if
+    If value >= 32 and value <= 126 then Return punctuation(value, sourcePages::get(first, second, third, start + 1), start) End if
+    width = utf8Width(first, second, third, start, value)
+    Return New record Token(241, start, start + (if width > 0 then width else 1))
+End function
+
+Function encodeRows(wire: borrow mutable Array<Int>, kinds: borrow Array<Int>, starts: borrow Array<Int>, ends: borrow Array<Int>, firstRow: Int, count: Int) returns Int
+    row = firstRow
+    offset = 0
+    Repeat count do
+        start = starts[row]
+        finish = ends[row]
+        Set wire[offset] to kinds[row]
+        Set wire[offset + 1] to start % 256
+        Set wire[offset + 2] to start / 256
+        Set wire[offset + 3] to finish % 256
+        Set wire[offset + 4] to finish / 256
+        Increase offset by 5
+        Increase row by 1
+    End repeat
+    Return row
+End function
+
+Function writeTape(size: Int, count: Int, kinds: borrow Array<Int>, starts: borrow Array<Int>, ends: borrow Array<Int>) returns Int
+    version = 5
+    header = [83, 89, 69, 84, version, 2, 0, 1, size % 256, size / 256, count % 256, count / 256]
+    completePages = count / 819
+    finalRows = count % 819
+    wire = newIntArray(if completePages > 0 then 4095 else 0, 0)
+    tail = newIntArray(finalRows * 5, 0)
+    footer = [68, 79, 78, 69]
+    Write bytes from header to tokens End write
+    row = 0
+    Repeat completePages do
+        Set row to encodeRows(wire, kinds, starts, ends, row, 819)
+        Write bytes from wire to tokens End write
+    End repeat
+    If finalRows > 0 then
+        finish = encodeRows(tail, kinds, starts, ends, row, finalRows)
+        Write bytes from tail to tokens End write
+    End if
+    Write bytes from footer to tokens End write
+    Return 0
+End function
+
+Function loadWindow(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>, third: borrow mutable Array<Int>, base: Int) returns Int
+    Set first[0] to 0
+    Set second[0] to 0
+    Set third[0] to 0
+    capacity = sourcePages::capacity()
+    size = 0
+    While size < capacity do
+        amount = if capacity - size < 4096 then capacity - size else 4096
+        chunk = Read bytes from source at offset base + size up to amount End read
+        nextSize = sourcePages::append(first, second, third, size, chunk)
+        If nextSize < 0 then Return -1 End if
+        Set size to nextSize
+        If length(chunk) < amount then Exit loop End if
+    End while
+    Return size
+End function
+
+Function moreBytes(position: Int) returns Bool
+    excess = Read bytes from source at offset position up to 1 End read
+    Return length(excess) > 0
+End function
+
+Function exhausted(position: Int) returns Int
+    Display "ERROR B108 ", position, " ", position + 1, " 65535 65535"
+    Return 1
+End function
+
+Function invalid(kind: Int, start: Int, finish: Int) returns Int
+    If kind == 240 then Display "ERROR G006 ", start, " ", finish, " 65535 65535" End if
+    If kind == 241 then Display "ERROR G007 ", start, " ", finish, " 65535 65535" End if
+    If kind == 242 then Display "ERROR G008 ", start, " ", finish, " 65535 65535" End if
+    If kind == 243 then Display "ERROR B108 ", start, " ", finish, " 65535 65535" End if
+    If kind == 244 then Display "ERROR G014 ", start, " ", finish, " 65535 65535" End if
+    Return 1
+End function
+
+Function completeFrame(publish: Bool, size: Int, count: Int, kinds: borrow mutable Array<Int>, starts: borrow mutable Array<Int>, ends: borrow mutable Array<Int>) returns Int
+    If not publish then Return 0 End if
+    Set kinds[count] to 0
+    Set starts[count] to size
+    Set ends[count] to size
+    Return writeTape(size, count + 1, kinds, starts, ends)
+End function
+
+Function scanUnit(publish: Bool) returns Int
+    limit = sourcePages::capacity()
+    first = newIntArray(4096, 0)
+    second = newIntArray(4096, 0)
+    third = newIntArray(4096, 0)
+    kinds = newIntArray(4096, 0)
+    starts = newIntArray(4096, 0)
+    ends = newIntArray(4096, 0)
+    base = 0
+    size = 0
+    refill = true
+    more = true
+    position = 0
+    origin = 0
+    count = 0
+    total = 0
+    frames = 0
+    prelude = true
+    remaining = 0
+    inRecord = false
+    inFunction = false
+    closed = false
+    While true do
+        If refill then
+            Set base to position
+            Set size to loadWindow(first, second, third, base)
+            If size < 0 then Return exhausted(base) End if
+            Set more to size == limit and moreBytes(base + size)
+            Set refill to false
+        End if
+        local = skipTrivia(first, second, third, position - base)
+        Set position to base + local
+        If more and local == size - 1 and sourcePages::get(first, second, third, local) == 13 then
+            Set refill to true
+            Continue loop
+        End if
+        If closed and (local < size or not more) then
+            boundary = origin + ends[count - 1]
+            If sourcePages::get(first, second, third, local) == 46 then
+                If count == 4095 or total == 65536 or position - origin >= limit then Return exhausted(position) End if
+                Set kinds[count] to 7
+                Set starts[count] to position - origin
+                Increase position by 1
+                Set ends[count] to position - origin
+                Increase count by 1
+                Increase total by 1
+                Set boundary to position
+            End if
+            If frames == 256 then Return exhausted(origin) End if
+            written = completeFrame(publish, boundary - origin, count, kinds, starts, ends)
+            Increase frames by 1
+            Set origin to boundary
+            Set count to 0
+            Set inFunction to false
+            Set closed to false
+            Continue loop
+        End if
+        If position - origin > limit and not closed then Return exhausted(origin + limit) End if
+        If local == size then
+            If more then
+                Set refill to true
+                Continue loop
+            End if
+            If count == 0 and position == origin and frames > 0 then Return 0 End if
+            If frames == 256 then Return exhausted(origin) End if
+            Return completeFrame(publish, position - origin, count, kinds, starts, ends)
+        End if
+        token = scanToken(base, first, second, third, local)
+        kind = Field named kind of token
+        start = base + Field named start of token
+        finish = base + Field named finish of token
+        If more and finish + 3 >= base + size then
+            If local == 0 then Return exhausted(position) End if
+            Set refill to true
+            Continue loop
+        End if
+        If kind >= 240 then Return invalid(kind, start, finish) End if
+        If prelude then
+            If remaining > 0 then
+                Decrease remaining by 1
+            else
+                If inRecord then
+                    If kind == 12 then Set inRecord to false End if
+                else
+                    If kind == 86 or kind == 43 then
+                        Set remaining to 3
+                    else
+                        If kind == 47 then
+                            Set inRecord to true
+                        else
+                            If kind != 7 then
+                                Set prelude to false
+                                If (kind == 29 or kind == 88) and count > 0 then
+                                    saved = completeFrame(publish, start - origin, count, kinds, starts, ends)
+                                    Increase frames by 1
+                                    Set origin to start
+                                    Set count to 0
+                                End if
+                            End if
+                        End if
+                    End if
+                End if
+            End if
+        End if
+        If count == 0 then Set inFunction to kind == 29 or kind == 88 End if
+        If count == 4095 or total == 65536 or finish - origin > limit then Return exhausted(position) End if
+        Set closed to inFunction and kind == 30 and count > 0 and kinds[count - 1] == 33
+        Set kinds[count] to kind
+        Set starts[count] to start - origin
+        Set ends[count] to finish - origin
+        Increase count by 1
+        Increase total by 1
+        Set position to finish
+    End while
+    Return 1
+End function
+
+Function scan() returns Int
+    If moreBytes(2097152) then Return exhausted(2097152) End if
+    If scanUnit(false) != 0 then Return 1 End if
+    Return scanUnit(true)
+End function
+
+Yield scan()

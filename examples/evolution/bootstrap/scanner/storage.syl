@@ -1,0 +1,116 @@
+Function rawGet(page: borrow Array<Int>, offset: Int) returns Int
+    If offset >= length(page) then Return -1 End if
+    value = page[offset]
+    Return if value >= 0 and value <= 255 then value else -1
+End function
+
+Export Function get(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, offset: Int) returns Int
+    If offset < 0 or offset >= 12288 then Return -1 End if
+    If offset < 4096 then Return rawGet(first, offset) End if
+    If offset < 8192 then Return rawGet(second, offset - 4096) End if
+    Return rawGet(third, offset - 8192)
+End function
+
+Function rawSet(page: borrow mutable Array<Int>, offset: Int, value: Int) returns Bool
+    If offset >= length(page) then Return false End if
+    Set page[offset] to value
+    Return true
+End function
+
+Export Function setCell(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>, third: borrow mutable Array<Int>, offset: Int, value: Int) returns Bool
+    If offset < 0 or offset >= 12288 or value < 0 or value > 255 then Return false End if
+    If offset < 4096 then Return rawSet(first, offset, value) End if
+    If offset < 8192 then Return rawSet(second, offset - 4096, value) End if
+    Return rawSet(third, offset - 8192, value)
+End function
+
+Export Function snapshotLength(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>) returns Int
+    firstSize = length(first)
+    secondSize = length(second)
+    thirdSize = length(third)
+    If secondSize > 0 and firstSize != 4096 then Return -1 End if
+    If thirdSize > 0 and secondSize != 4096 then Return -1 End if
+    Return firstSize + secondSize + thirdSize
+End function
+
+Export Function sameBytes(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, aStart: Int, aEnd: Int, bStart: Int, bEnd: Int) returns Bool
+    size = snapshotLength(first, second, third)
+    If size < 0 or aStart < 0 or bStart < 0 or aEnd < aStart or bEnd < bStart then Return false End if
+    If aEnd > size or bEnd > size or aEnd - aStart != bEnd - bStart then Return false End if
+    left = aStart
+    right = bStart
+    While left < aEnd do
+        value = get(first, second, third, left)
+        If value < 0 or value != get(first, second, third, right) then Return false End if
+        Increase left by 1
+        Increase right by 1
+    End while
+    Return true
+End function
+
+Export Function readU16(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, offset: Int) returns Int
+    low = get(first, second, third, offset)
+    If low < 0 then Return -1 End if
+    high = get(first, second, third, offset + 1)
+    Return if high < 0 then -1 else low + 256 * high
+End function
+
+Export Function writeU16(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>, third: borrow mutable Array<Int>, offset: Int, value: Int) returns Bool
+    If value < 0 or value > 65535 or readU16(first, second, third, offset) < 0 then Return false End if
+    low = setCell(first, second, third, offset, value % 256)
+    high = setCell(first, second, third, offset + 1, value / 256)
+    Return low and high
+End function
+
+Function digitWeight(offset: Int) returns Int
+    digit = offset % 3
+    If digit == 0 then Return 1 End if
+    Return if digit == 1 then 256 else 65536
+End function
+
+Function packedPageGet(page: borrow Array<Int>, offset: Int) returns Int
+    cell = offset / 3
+    If cell >= length(page) then Return -1 End if
+    value = page[cell]
+    If value < 0 or value > 16777215 then Return -1 End if
+    Return value / digitWeight(offset) % 256
+End function
+
+Export Function packedGet(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, offset: Int) returns Int
+    If offset < 0 or offset >= 36864 then Return -1 End if
+    If offset < 12288 then Return packedPageGet(first, offset) End if
+    If offset < 24576 then Return packedPageGet(second, offset - 12288) End if
+    Return packedPageGet(third, offset - 24576)
+End function
+
+Function packedPageSet(page: borrow mutable Array<Int>, offset: Int, value: Int) returns Bool
+    cell = offset / 3
+    If cell >= length(page) then Return false End if
+    stored = page[cell]
+    If stored < 0 or stored > 16777215 then Return false End if
+    weight = digitWeight(offset)
+    previous = stored / weight % 256
+    Set page[cell] to stored + (value - previous) * weight
+    Return true
+End function
+
+Export Function packedSet(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>, third: borrow mutable Array<Int>, offset: Int, value: Int) returns Bool
+    If offset < 0 or offset >= 36864 or value < 0 or value > 255 then Return false End if
+    If offset < 12288 then Return packedPageSet(first, offset, value) End if
+    If offset < 24576 then Return packedPageSet(second, offset - 12288, value) End if
+    Return packedPageSet(third, offset - 24576, value)
+End function
+
+Export Function packedReadU16(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, offset: Int) returns Int
+    low = packedGet(first, second, third, offset)
+    If low < 0 then Return -1 End if
+    high = packedGet(first, second, third, offset + 1)
+    Return if high < 0 then -1 else low + 256 * high
+End function
+
+Export Function packedWriteU16(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>, third: borrow mutable Array<Int>, offset: Int, value: Int) returns Bool
+    If value < 0 or value > 65535 or packedReadU16(first, second, third, offset) < 0 then Return false End if
+    low = packedSet(first, second, third, offset, value % 256)
+    high = packedSet(first, second, third, offset + 1, value / 256)
+    Return low and high
+End function

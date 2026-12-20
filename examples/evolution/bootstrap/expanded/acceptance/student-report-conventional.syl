@@ -1,0 +1,34 @@
+Import "selection.syl" as policy
+
+Function passStatus(mark: Int) returns Result<Bool>
+    Return if mark >= 0 then Success of (mark >= 60) else Failure of Bool(-1)
+End function
+
+Function preserve(value: Text) returns Text
+    Return value
+End function
+
+marks = [82, 51, 96, -5, 69]
+submitted = [true, true, false, true, true]
+passed = newBoolArray(length(marks), false)
+For each mutable flag at studentIndex in passed do
+    available = policy::choose(submitted[studentIndex], false, marks[studentIndex] >= 0)
+    decision = passStatus(marks[studentIndex])
+    meetsCutoff = Match result decision with
+        Ok meets then meets
+        Error code then false
+    End match
+    Set flag to available and meetsCutoff
+End for
+
+passingMarks = Collect of marks[position] for flag at position in passed where flag End collect
+label = "été🙂été"
+ownedLabel = preserve(label)
+Display "Report ", ownedLabel
+Display "Label scalars ", scalarLength(ownedLabel)
+Display "Label palindrome ", isPalindrome(ownedLabel)
+Display "Passing students ", length(passingMarks)
+total = Sum of mark for mark in passingMarks End sum
+Display "Combined passing marks ", total
+Yield total
+

@@ -1,0 +1,29 @@
+Function count(value: Int) returns Int
+    Display value
+    Return value
+End function
+
+total = 0
+remaining = count(2)
+While remaining > 0 do
+    amount = 5
+    left = 2
+    While left > 0 do
+        buffer = [amount, 1]
+        Set total to total + (buffer[0] + buffer[1])
+        Set amount to amount - 1
+        Set left to left - 1
+    End while
+    Set remaining to remaining - 1
+End while
+Set remaining to count(0)
+While remaining > 0 do
+    Display 89
+    Set remaining to remaining - 1
+End while
+Set remaining to count(-2)
+While remaining > 0 do
+    Display 90
+    Set remaining to remaining - 1
+End while
+Yield total

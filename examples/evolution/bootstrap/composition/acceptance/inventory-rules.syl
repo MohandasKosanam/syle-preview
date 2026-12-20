@@ -1,0 +1,11 @@
+Export Function needRestock(stock: borrow Array<Int>, targets: borrow Array<Int>) returns Int
+    Return Count elements for units at slot in stock
+        where the current element is less than targets[the current index]
+    End count
+End function.
+
+Export Function unitsToOrder(stock: borrow Array<Int>, targets: borrow Array<Int>) returns Int
+    Return Sum of targets[the current index] minus the current element for units at slot in stock
+        where targets[the current index] is greater than the current element
+    End sum
+End function.

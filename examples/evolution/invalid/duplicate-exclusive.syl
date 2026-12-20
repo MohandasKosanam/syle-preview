@@ -1,0 +1,5 @@
+Function update(first: borrow mutable Array<Int>, second: borrow mutable Array<Int>) returns Int
+    Return length(first) + length(second)
+End function
+values = [1]
+Yield update(values, values)

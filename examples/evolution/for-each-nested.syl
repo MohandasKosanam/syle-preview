@@ -1,0 +1,11 @@
+rows = [1, 2]
+columns = [3, 4]
+total = 0
+For each row in rows do
+    For each column in columns do
+        cell = row * 10 + column
+        Display cell
+        Set total to total + cell
+    End for
+End for
+Yield total

@@ -1,0 +1,20 @@
+Function remainingBudget(reserved: Int, units: Int, rate: Int) returns Int
+    Compute reserved minus units times rate End compute.
+    Return the result
+End function.
+
+budget = 52
+Compute budget End compute.
+Repeat 3 do
+    Compute remainingBudget(budget, 4, 3) End compute.
+    Set budget to the result
+    Display the result
+End repeat.
+If budget is less than the result then
+    Compute budget is at most 16 End compute.
+    Display the result
+End if.
+Assert budget is not equal to the result.
+Assert the result is greater than budget.
+Assert not budget is equal to the result.
+Yield budget

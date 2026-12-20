@@ -1,0 +1,11 @@
+Function calculateDiscount(amount: Int) returns Int
+    If amount is less than 500 then
+        Return 0
+    End if
+    Compute amount * 10 / 100 End compute
+    Return the result
+End function
+
+Display calculateDiscount(1000)
+Display calculateDiscount(300)
+Yield 0

@@ -1,0 +1,18 @@
+marks = [85, 32, 76, 25, 91]
+offsets = [4, 8]
+passingCount = Count elements for mark in marks where mark >= 35 End count
+Display passingCount
+
+weighted = Collect of mark + position
+    for mark at position in marks where mark >= 35
+End collect
+
+total = 0
+For each score at row in weighted do
+    saved = score
+    Set total to total + (Sum of offset + score + row + column
+        for offset at column in offsets
+    End sum)
+    Display saved
+End for
+Yield total

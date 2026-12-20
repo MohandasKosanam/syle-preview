@@ -1,0 +1,811 @@
+Import "code-pages.syl" as codePages
+Import "source-pages.syl" as sourcePages
+
+Require input file source
+Require input file resolved
+Require output file ir
+
+Record Metadata(capabilities: Int, literals: Int)
+
+Function rowOffset(event: Int) returns Int
+    Return 12 + 18 * event
+End function
+
+Function byteAt(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, column: Int) returns Int
+    Return codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, rowOffset(event) + column)
+End function
+
+Function wordAt(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, column: Int) returns Int
+    Return codePages::packedReadU16(wire0, wire1, wire2, wire3, wire4, wire5, rowOffset(event) + column)
+End function
+
+Function setWord(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, event: Int, column: Int, value: Int) returns Bool
+    Return codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, rowOffset(event) + column, value)
+End function
+
+Function storePage(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, page: borrow Array<Int>, start: Int) returns Bool
+    index = 0
+    While index < length(page) do
+        If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, start + index, page[index]) then Return false End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Function loadRows(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    first: borrow Array<Int>, sourceLength: Int) returns Int
+    If length(first) < 16 then Return 0 End if
+    If first[0] != 83 or first[1] != 89 or first[2] != 69 or first[3] != 82 then Return 0 End if
+    version = first[4]
+    If (version < 2 or version > 4) or first[5] != 2 or (first[6] != 32 and first[6] != 64) or first[7] != 1 then
+        Return 0
+    End if
+    sourceLimit = if version == 2 then 12288 else sourcePages::capacity()
+    count = first[10] + 256 * first[11]
+    If sourceLength > sourceLimit or first[8] + 256 * first[9] != sourceLength or
+        count < 2 or count > codePages::rowCapacity(version) then
+        Return 0
+    End if
+    trailer = rowOffset(count)
+    size = trailer + 4
+    initial = if size < 4096 then size else 4096
+    If length(first) != initial or not storePage(wire0, wire1, wire2, wire3, wire4, wire5, first, 0) then Return 0 End if
+    offset = initial
+    While offset < size do
+        page = Read bytes from resolved at offset offset up to 4096 End read
+        expected = if size - offset < 4096 then size - offset else 4096
+        If length(page) != expected or not storePage(wire0, wire1, wire2, wire3, wire4, wire5, page, offset) then Return 0 End if
+        Increase offset by expected
+    End while
+    excess = Read bytes from resolved at offset size up to 1 End read
+    If length(excess) != 0 then Return 0 End if
+    If codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, trailer) != 68
+        or codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, trailer + 1) != 79
+        or codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, trailer + 2) != 78
+        or codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, trailer + 3) != 69 then Return 0 End if
+    Return count
+End function
+
+Function validTag(op: Int, tag: Int, nominal: Bool) returns Bool
+    If op == 1 or (op >= 4 and op <= 9) or op == 33 or op == 38 or op == 49 then Return tag == 1 End if
+    If op == 2 or (op >= 10 and op <= 16) then Return tag == 2 End if
+    If op == 34 or op == 37 or op == 53 or (op >= 56 and op <= 59) or op == 64 then Return tag == 3 End if
+    If op == 68 or op == 69 then Return tag == 7 End if
+    If op == 39 then Return tag == 4 End if
+    If op == 3 then Return tag >= 1 and tag <= 4 and (not nominal or tag != 3) End if
+    If op == 19 then Return tag >= 1 and tag <= (if nominal then 2 else 4) End if
+    If op == 20 or op == 25 then Return tag == 1 or tag == 2 or tag == 4 or (nominal and tag == 3) End if
+    If op == 26 then Return tag == 1 or tag == 2 or tag == 5 or tag == 6 or (nominal and tag == 4) End if
+    If op == 31 or op == 40 then Return tag == 1 or tag == 2 End if
+    Return tag == 0
+End function
+
+Function validPayload(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, op: Int, count: Int, width: Int, nominal: Bool) returns Bool
+    If op == 1 then
+        If width == 64 then Return true End if
+        extension = if byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 13) >= 128 then 65535 else 0
+        Return wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 14) == extension
+            and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 16) == extension
+    End if
+    p2 = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 14)
+    hasRecordType = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) == 4 and op != 19
+    If nominal and (hasRecordType or op == 40 or op == 61) then
+        If p2 >= count then Return false End if
+    else
+        If p2 != 0 then Return false End if
+    End if
+    If wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 16) != 0 then Return false End if
+    p0 = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+    p1 = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+    If op == 20 then Return p0 < count and p1 <= 64 End if
+    If op == 37 then Return p0 == 0 and p1 == 2 End if
+    If op == 38 then Return p0 == 0 and p1 == 1 End if
+    If op == 39 then Return p0 == p2 and p1 >= 1 and p1 <= 8 End if
+    If op == 40 or op == 61 then Return p0 < count and p1 < 8 End if
+    If op == 62 then Return p0 >= 1 and p0 <= 4096 and p1 == 1 End if
+    If p1 != 0 then Return false End if
+    If op == 2 then Return p0 <= 1 End if
+    If op == 3 or op == 21 or op == 22 or op == 34 or op == 49 or (op >= 56 and op <= 59) or op == 63 or op == 69 then
+        Return p0 < count
+    End if
+    If op == 51 or op == 52 then Return p0 < event End if
+    If op == 53 or op == 54 then Return p0 < 2 End if
+    Return p0 == 0
+End function
+
+Function validRow(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, count: Int, sourceLength: Int, width: Int, nominal: Bool) returns Bool
+    op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+    first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+    last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+    If op < 1 or op > 69 or (op > 58 and (not nominal or op == 60)) or first >= last or last > sourceLength then
+        Return false
+    End if
+    If not validTag(op, byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1), nominal) then Return false End if
+    relatedFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 6)
+    relatedLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 8)
+    If relatedFirst != 65535 or relatedLast != 65535 then
+        If (op != 17 and op != 19) or relatedFirst >= relatedLast or relatedLast > sourceLength then Return false End if
+    End if
+    Return validPayload(wire0, wire1, wire2, wire3, wire4, wire5, event, op, count, width, nominal)
+End function
+
+Function syntheticBool(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int, operator: Int, value: Int) returns Bool
+    Return byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0) == 2
+        and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10) == value
+        and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2) == wordAt(wire0, wire1, wire2, wire3, wire4, wire5, operator, 2)
+        and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4) == wordAt(wire0, wire1, wire2, wire3, wire4, wire5, operator, 4)
+End function
+
+Function validJoin(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    branch: Int, otherwise: Int, join: Int) returns Bool
+    branchFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 2)
+    branchLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 4)
+    relatedFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 6)
+    relatedLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, branch, 8)
+    elseFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, otherwise, 2)
+    elseLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, otherwise, 4)
+    joinFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, join, 2)
+    joinLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, join, 4)
+    joinRelatedFirst = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, join, 6)
+    joinRelatedLast = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, join, 8)
+    If branch + 1 >= otherwise or otherwise + 1 >= join then Return false End if
+    If relatedFirst != 65535 then
+        Return joinRelatedFirst == 65535 and joinFirst == relatedFirst and joinLast == relatedLast
+            and relatedFirst < branchFirst and branchLast <= elseFirst and elseLast < relatedLast and elseLast - elseFirst == 4
+    End if
+    If joinRelatedFirst != elseFirst or joinRelatedLast != elseLast or branchLast > elseFirst or elseLast > joinFirst then
+        Return false
+    End if
+    operatorWidth = elseLast - elseFirst
+    If operatorWidth < 2 or operatorWidth > 3 then Return false End if
+    If operatorWidth == 2 and otherwise == branch + 2 and syntheticBool(wire0, wire1, wire2, wire3, wire4, wire5, branch + 1, otherwise, 1) then
+        Return true
+    End if
+    Return join == otherwise + 2 and syntheticBool(wire0, wire1, wire2, wire3, wire4, wire5, otherwise + 1, otherwise, 0)
+End function
+
+Function invalidMetadata() returns Metadata
+    Return New record Metadata(-1, -1)
+End function
+
+Function statementBoundary(op: Int) returns Bool
+    Return (op >= 21 and op <= 24) or op == 35 or op == 36 or (op >= 41 and op <= 52)
+        or op == 54 or op == 55 or op == 61 or (op >= 65 and op <= 67)
+End function
+
+Function literalOperation(op: Int) returns Bool
+    Return op == 55 or op == 65 or op == 68
+End function
+
+Function displayOperation(op: Int) returns Bool
+    Return op == 55 or (op >= 65 and op <= 67)
+End function
+
+Function lowerRows(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, caps: borrow mutable Array<Int>, literals: borrow mutable Array<Int>,
+    count: Int, sourceLength: Int) returns Metadata
+    branches = newIntArray(count, 0)
+    alternates = newIntArray(count, -1)
+    frames = newIntArray(48, 0)
+    openers = newIntArray(48, 0)
+    width = codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, 6)
+    nominal = codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, 4) == 4
+    capCount = 0
+    literalCount = 0
+    previousLiteralEnd = 0
+    fields = 0
+    parameters = 0
+    functions = 0
+    phase = 0
+    bodyStart = 0
+    lazyDepth = 0
+    depth = 0
+    event = -1
+    Repeat count do
+        Increase event by 1
+        If not validRow(wire0, wire1, wire2, wire3, wire4, wire5, event, count, sourceLength, width, nominal) then Return invalidMetadata() End if
+        op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+        If op == 28 or op == 29 then
+            If phase != 0 or capCount == 2 then Return invalidMetadata() End if
+            If capCount == 1 and byteAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[0], 0) == op then Return invalidMetadata() End if
+            Set caps[capCount] to event
+            Increase capCount by 1
+            Continue loop
+        End if
+        If op == 30 then
+            If phase != 0 and (not nominal or phase != 2 or functions != 0) then Return invalidMetadata() End if
+            Set fields to 0
+            Set phase to 1
+            Continue loop
+        End if
+        If op == 31 then
+            If phase != 1 or fields == 8 then Return invalidMetadata() End if
+            Increase fields by 1
+            Continue loop
+        End if
+        If op == 32 then
+            If phase != 1 or fields == 0 then Return invalidMetadata() End if
+            Set phase to 2
+            Continue loop
+        End if
+        If op == 25 then
+            If phase != 0 and phase != 2 then Return invalidMetadata() End if
+            If byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) == 4 and fields == 0 then Return invalidMetadata() End if
+            Set phase to 3
+            Set parameters to 0
+            Increase functions by 1
+            Continue loop
+        End if
+        If op == 26 then
+            If phase != 3 or parameters == 64 then Return invalidMetadata() End if
+            Increase parameters by 1
+            Continue loop
+        End if
+        If op == 27 then
+            If phase != 4 or depth != 0 or lazyDepth != 0 or byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event - 1, 0) != 23 then
+                Return invalidMetadata()
+            End if
+            Set phase to 2
+            Continue loop
+        End if
+
+        If phase == 1 then Return invalidMetadata() End if
+        If phase == 0 or phase == 2 then
+            Set phase to 5
+            Set bodyStart to event
+        End if
+        If phase == 3 then
+            Set phase to 4
+            Set bodyStart to event
+        End if
+        If op == 23 and phase != 4 then Return invalidMetadata() End if
+        If op == 24 then
+            If phase != 5 or event != count - 1 or depth != 0 then Return invalidMetadata() End if
+            Set phase to 6
+        End if
+
+        If statementBoundary(op) then
+            If lazyDepth > 0 then Return invalidMetadata() End if
+            If nominal and op != 45 and depth > 0 and frames[depth - 1] == 44 then Return invalidMetadata() End if
+        End if
+        If op == 17 then
+            Set branches[lazyDepth] to event
+            Set alternates[lazyDepth] to -1
+            Increase lazyDepth by 1
+        End if
+        If op == 18 then
+            If lazyDepth == 0 or alternates[lazyDepth - 1] >= 0 then Return invalidMetadata() End if
+            Set alternates[lazyDepth - 1] to event
+        End if
+        If op == 19 then
+            If lazyDepth == 0 then Return invalidMetadata() End if
+            Decrease lazyDepth by 1
+            branch = branches[lazyDepth]
+            otherwise = alternates[lazyDepth]
+            If otherwise < 0 or not validJoin(wire0, wire1, wire2, wire3, wire4, wire5, branch, otherwise, event) then Return invalidMetadata() End if
+            If not setWord(wire0, wire1, wire2, wire3, wire4, wire5, branch, 10, otherwise + 1)
+                or not setWord(wire0, wire1, wire2, wire3, wire4, wire5, branch, 12, event + 1)
+                or not setWord(wire0, wire1, wire2, wire3, wire4, wire5, otherwise, 10, event + 1)
+                or not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 10, branch + 1) then Return invalidMetadata() End if
+        End if
+
+        If op == 41 or op == 44 or op == 47 or op == 49 then
+            If depth == 48 then Return invalidMetadata() End if
+            Set frames[depth] to op
+            Set openers[depth] to event
+            Increase depth by 1
+        End if
+        If op == 42 or op == 45 then
+            If depth == 0 or frames[depth - 1] != op - 1 then Return invalidMetadata() End if
+            Set frames[depth - 1] to op
+        End if
+        If op == 43 or op == 46 or op == 48 or op == 50 then
+            If depth == 0 or frames[depth - 1] != op - 1 then Return invalidMetadata() End if
+            Decrease depth by 1
+        End if
+        If op == 51 or op == 52 then
+            current = depth - 1
+            While current >= 0 do
+                kind = frames[current]
+                If kind == 45 or kind == 47 or kind == 49 then Exit loop End if
+                Decrease current by 1
+            End while
+            If current < 0 then Return invalidMetadata() End if
+            targetRow = openers[current]
+            If targetRow < bodyStart or targetRow != wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10) then Return invalidMetadata() End if
+            If not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 10, targetRow - bodyStart) then Return invalidMetadata() End if
+        End if
+
+        If not nominal then
+            If op == 39 and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12) != fields then Return invalidMetadata() End if
+            If op == 40 and wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12) >= fields then Return invalidMetadata() End if
+        End if
+        If op == 53 or op == 54 then
+            cap = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+            If cap >= capCount or byteAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[cap], 0) != op - 25 then Return invalidMetadata() End if
+        End if
+        If literalOperation(op) then
+            first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 2)
+            If literalCount == 16 or first < previousLiteralEnd then Return invalidMetadata() End if
+            Set previousLiteralEnd to wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 4)
+            Set literals[literalCount] to event
+            If not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 10, literalCount) then Return invalidMetadata() End if
+            Increase literalCount by 1
+        End if
+    End repeat
+    If phase != 6 or lazyDepth != 0 or depth != 0 then Return invalidMetadata() End if
+    Return New record Metadata(capCount, literalCount)
+End function
+
+Function valueType(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>,
+    event: Int) returns Int
+    tag = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1)
+    If tag == 4 then Return 8 + wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 14) End if
+    Return if tag == 5 or tag == 6 then 3 else tag
+End function
+
+Function clearBindings(bindings: borrow mutable Array<Int>, first: Int, last: Int) returns Int
+    index = first
+    While index < last do
+        Set bindings[index] to 0
+        Increase index by 1
+    End while
+    Return first
+End function
+
+Function freshArray(op: Int) returns Bool
+    Return op == 20 or op == 37 or op == 53 or op == 64
+End function
+
+Function validateTypes(wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>,
+    wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>, count: Int) returns Bool
+    layouts = newIntArray(count, 0)
+    fieldCounts = newIntArray(count, 0)
+    signatures = newIntArray(count, 0)
+    parameterCounts = newIntArray(count, 0)
+    records = 0
+    functions = 0
+    event = 0
+    While event < count do
+        op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+        If op == 30 then
+            Set layouts[records] to event + 1
+            Increase records by 1
+        End if
+        If op == 31 then Set fieldCounts[records - 1] to fieldCounts[records - 1] + 1 End if
+        If op == 25 then
+            Set signatures[functions] to event
+            Increase functions by 1
+        End if
+        If op == 26 then Set parameterCounts[functions - 1] to parameterCounts[functions - 1] + 1 End if
+        Increase event by 1
+    End while
+
+    values = newIntArray(count, 0)
+    producers = newIntArray(count, 0)
+    bindings = newIntArray(count, 0)
+    scopeStarts = newIntArray(48, 0)
+    armBases = newIntArray(count, 0)
+    firstTypes = newIntArray(count, 0)
+    arrayFrames = newIntArray(count, 0)
+    arrayOpeners = newIntArray(count, 0)
+    initialized = newIntArray(count, 0)
+    frameStride = count + 1
+    arrays = 0
+    depth = 0
+    floor = 0
+    arms = 0
+    scopes = 0
+    next = 0
+    returnType = 0
+    pending = false
+    displayOpen = false
+    Set event to 0
+    While event < count do
+        op = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 0)
+        declared = valueType(wire0, wire1, wire2, wire3, wire4, wire5, event)
+        id = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 10)
+        arity = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 12)
+        If declared >= 8 and declared - 8 >= records then Return false End if
+        If op == 25 or op == 27 then
+            If depth != 0 or scopes != 0 or arrays != 0 or pending or displayOpen then Return false End if
+            Set next to 0
+            Set returnType to declared
+        End if
+        If op == 26 then
+            Set bindings[next] to if declared == 3 then byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 1) else declared
+            Increase next by 1
+        End if
+        If op >= 25 and op <= 32 then
+            Increase event by 1
+            Continue loop
+        End if
+        If statementBoundary(op) then
+            If arrays != 0 or (pending and op != 36) then Return false End if
+            If displayOpen and not displayOperation(op) then Return false End if
+        End if
+
+        result = 0
+        If op == 1 or op == 2 then Set result to op End if
+        If op == 3 or op == 34 or (op >= 56 and op <= 58) then
+            If id >= next or bindings[id] == 0 then Return false End if
+            mode = bindings[id]
+            If mode == 5 and (op == 34 or op == 57) then Return false End if
+            Set result to if mode == 5 or mode == 6 then 3 else mode
+            If op != 3 and result != 3 then Return false End if
+        End if
+        If op == 59 then
+            If id >= next or bindings[id] != 3 or depth != 0 or scopes != 0 or arms != 0 or arrays != 0 or pending then
+                Return false
+            End if
+            If event + 2 >= count or byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event + 1, 0) != 23
+                or byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event + 2, 0) != 27 then Return false End if
+            Set bindings[id] to 0
+            Set result to 3
+        End if
+        If op == 68 then Set result to 7 End if
+        If op == 69 then
+            If id >= next or bindings[id] != 7 or event + 1 >= count then Return false End if
+            following = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, event + 1, 0)
+            If following != 66 and following != 67 then Return false End if
+            Set result to 7
+        End if
+        If op >= 4 and op <= 16 then
+            unary = op == 9 or op == 16
+            operands = if unary then 1 else 2
+            If depth - floor < operands then Return false End if
+            Decrease depth by operands
+            left = values[depth]
+            If unary then
+                If left != (if op == 16 then 2 else 1) then Return false End if
+            else
+                If left != values[depth + 1] or (left != 1 and ((op != 14 and op != 15) or left != 2)) then
+                    Return false
+                End if
+            End if
+            Set result to if op >= 10 then 2 else 1
+        End if
+        If op == 17 then
+            If depth <= floor or values[depth - 1] != 2 then Return false End if
+            Decrease depth by 1
+            Set armBases[arms] to depth
+            Increase arms by 1
+            Set floor to depth
+        End if
+        If op == 18 or op == 19 then
+            If arms == 0 or depth != floor + 1 then Return false End if
+            If arrays > 0 and arms <= arrayFrames[arrays - 1] % frameStride then Return false End if
+            mode = values[floor]
+            If mode > 2 then Return false End if
+            Set depth to floor
+            If op == 18 then
+                Set firstTypes[arms - 1] to mode
+            else
+                If firstTypes[arms - 1] != mode then Return false End if
+                Set result to mode
+                Decrease arms by 1
+                Set floor to if arms == 0 then 0 else armBases[arms - 1]
+                If arrays > 0 and arrayFrames[arrays - 1] / frameStride > floor then
+                    Set floor to arrayFrames[arrays - 1] / frameStride
+                End if
+            End if
+        End if
+        If op == 20 or op == 39 then
+            If depth - floor < arity then Return false End if
+            Decrease depth by arity
+            declaration = 0
+            If op == 20 then
+                If id >= functions or arity != parameterCounts[id] then Return false End if
+                Set declaration to signatures[id] + 1
+                Set result to valueType(wire0, wire1, wire2, wire3, wire4, wire5, declaration - 1)
+            else
+                If id >= records or arity != fieldCounts[id] then Return false End if
+                Set declaration to layouts[id]
+                Set result to 8 + id
+            End if
+            arg = 0
+            While arg < arity do
+                parameter = declaration + arg
+                If values[depth + arg] != valueType(wire0, wire1, wire2, wire3, wire4, wire5, parameter) then Return false End if
+                tag = byteAt(wire0, wire1, wire2, wire3, wire4, wire5, parameter, 1)
+                If tag == 5 or tag == 6 then
+                    expected = if tag == 5 then 56 else 57
+                    If producers[depth + arg] != expected then Return false End if
+                End if
+                Increase arg by 1
+            End while
+        End if
+        If op == 40 or op == 61 then
+            layout = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, event, 14)
+            If id >= next or layout >= records or bindings[id] != 8 + layout or arity >= fieldCounts[layout] then
+                Return false
+            End if
+            fieldType = valueType(wire0, wire1, wire2, wire3, wire4, wire5, layouts[layout] + arity)
+            If op == 40 then
+                Set result to fieldType
+            else
+                If arms != 0 or depth != 1 or values[0] != fieldType then Return false End if
+                Set depth to 0
+            End if
+            If not setWord(wire0, wire1, wire2, wire3, wire4, wire5, event, 14, 0) then Return false End if
+        End if
+        If op >= 21 and op <= 24 then
+            If arms != 0 or depth != 1 then Return false End if
+            mode = values[0]
+            If op == 21 then
+                If id != next then Return false End if
+                If mode == 3 and not freshArray(producers[0]) then Return false End if
+                If mode == 7 and producers[0] != 68 then Return false End if
+                Set bindings[next] to mode
+                Increase next by 1
+            End if
+            If op == 22 and (id >= next or mode != bindings[id] or mode == 3) then Return false End if
+            If op == 22 and mode == 7 and producers[0] != 68 then Return false End if
+            If op == 23 then
+                If mode != returnType then Return false End if
+                If mode == 3 and producers[0] != 59 and not freshArray(producers[0]) then Return false End if
+            End if
+            If op == 24 and mode != 1 then Return false End if
+            Set depth to 0
+        End if
+        If op == 33 or op == 35 or op == 37 or op == 53 then
+            If depth - floor < 2 then Return false End if
+            Decrease depth by 2
+            expected = if op == 33 or op == 35 then 3 else 1
+            If values[depth] != expected or values[depth + 1] != 1 then Return false End if
+            If op == 33 and producers[depth] != 56 then Return false End if
+            If op == 35 then
+                If arms != 0 or depth != 0 or producers[depth] != 34 then Return false End if
+                Set pending to true
+            else
+                Set result to if op == 33 then 1 else 3
+            End if
+        End if
+        If op == 38 then
+            If depth <= floor or values[depth - 1] != 3 or producers[depth - 1] != 56 then Return false End if
+            Decrease depth by 1
+            Set result to 1
+        End if
+        If op == 36 then
+            If not pending or arms != 0 or depth != 1 or values[0] != 1 then Return false End if
+            Set depth to 0
+            Set pending to false
+        End if
+        If op == 41 or op == 45 or op == 47 or op == 49 or op == 54 then
+            expected = if op == 47 then 1 else if op == 49 or op == 54 then 3 else 2
+            If depth != 1 or values[0] != expected then Return false End if
+            If op == 49 and producers[0] != 58 then Return false End if
+            If op == 54 and producers[0] != 56 then Return false End if
+            Set depth to 0
+            If op != 54 then
+                Set scopeStarts[scopes] to next
+                Increase scopes by 1
+            End if
+            If op == 49 then
+                If id != next then Return false End if
+                Set bindings[next] to 1
+                Increase next by 1
+                Set result to 1
+            End if
+        End if
+        If op == 42 or op == 43 or op == 46 or op == 48 or op == 50 then
+            If depth != 0 or scopes == 0 then Return false End if
+            cleared = clearBindings(bindings, scopeStarts[scopes - 1], next)
+            If op == 42 then
+                Set scopeStarts[scopes - 1] to next
+            else
+                Decrease scopes by 1
+            End if
+        End if
+        If (op == 44 or op == 51 or op == 52) and depth != 0 then Return false End if
+        If displayOperation(op) then
+            If op == 55 or op == 65 then
+                If depth != 0 then Return false End if
+            else
+                If depth != 1 then Return false End if
+                mode = values[0]
+                If mode != 1 and mode != 2 and mode != 7 then Return false End if
+                If mode == 7 and producers[0] != 68 and producers[0] != 69 then Return false End if
+                Set depth to 0
+            End if
+            Set displayOpen to op == 65 or op == 66
+        End if
+        If op == 62 then
+            Set arrayFrames[arrays] to depth * frameStride + arms
+            Set arrayOpeners[arrays] to event
+            Set initialized[arrays] to 0
+            Increase arrays by 1
+            Set floor to depth
+        End if
+        If op == 63 or op == 64 then
+            If arrays == 0 then Return false End if
+            builder = arrays - 1
+            frame = arrayFrames[builder]
+            base = frame / frameStride
+            If arms != frame % frameStride then Return false End if
+            elements = initialized[builder]
+            capacity = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, arrayOpeners[builder], 10)
+            If op == 63 then
+                If depth != base + 1 or values[base] != 1 or id != elements or elements >= capacity then Return false End if
+                Set initialized[builder] to elements + 1
+                Set depth to base
+            else
+                If depth != base or elements != capacity then Return false End if
+                Decrease arrays by 1
+                Set floor to if arms == 0 then 0 else armBases[arms - 1]
+                If arrays > 0 and arrayFrames[arrays - 1] / frameStride > floor then
+                    Set floor to arrayFrames[arrays - 1] / frameStride
+                End if
+                Set result to 3
+            End if
+        End if
+        If declared != result then Return false End if
+        If result != 0 and op != 49 then
+            Set values[depth] to result
+            Set producers[depth] to op
+            Increase depth by 1
+        End if
+        Increase event by 1
+    End while
+    Return depth == 0 and scopes == 0 and arrays == 0 and not pending and not displayOpen
+End function
+
+Function lowerLetter(value: Int) returns Bool
+    Return value >= 97 and value <= 122
+End function
+
+Function digit(value: Int) returns Bool
+    Return value >= 48 and value <= 57
+End function
+
+Function namePart(value: Int) returns Bool
+    Return lowerLetter(value) or (value >= 65 and value <= 90) or digit(value) or value == 95
+End function
+
+Function writeMetadataEntry(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>, wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    at: Int, first: Int, last: Int, cap: Bool) returns Bool
+    size = last - first
+    If not codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, at, size) then Return false End if
+    index = 0
+    While index < size do
+        value = sourcePages::get(src0, src1, src2, first + index)
+        If cap then
+            If not (lowerLetter(value) or digit(value) or value == 95) then Return false End if
+        else
+            If value < 32 or value > 126 or value == 34 or value == 92 then Return false End if
+        End if
+        If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, at + 2 + index, value) then Return false End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Function attachMetadata(src0: borrow Array<Int>, src1: borrow Array<Int>, src2: borrow Array<Int>,
+    wire0: borrow mutable Array<Int>, wire1: borrow mutable Array<Int>, wire2: borrow mutable Array<Int>,
+    wire3: borrow mutable Array<Int>, wire4: borrow mutable Array<Int>, wire5: borrow mutable Array<Int>,
+    count: Int, caps: borrow Array<Int>, literals: borrow Array<Int>, capCount: Int, literalCount: Int) returns Int
+    trailer = rowOffset(count)
+    If not codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, trailer, capCount)
+        or not codePages::packedWriteU16(wire0, wire1, wire2, wire3, wire4, wire5, trailer + 2, literalCount) then Return 0 End if
+    out = trailer + 4
+    index = 0
+    While index < capCount do
+        first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[index], 2)
+        last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[index], 4)
+        If last - first > 48 or not lowerLetter(sourcePages::get(src0, src1, src2, first)) then Return 0 End if
+        If namePart(sourcePages::get(src0, src1, src2, first - 1)) or namePart(sourcePages::get(src0, src1, src2, last)) then Return 0 End if
+        If index == 1 and sourcePages::sameBytes(src0, src1, src2, first, last,
+            wordAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[0], 2), wordAt(wire0, wire1, wire2, wire3, wire4, wire5, caps[0], 4)) then Return 0 End if
+        If not writeMetadataEntry(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, out, first, last, true) then Return 0 End if
+        Increase out by 2 + last - first
+        Increase index by 1
+    End while
+    literalBytes = 0
+    Set index to 0
+    While index < literalCount do
+        first = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, literals[index], 2)
+        last = wordAt(wire0, wire1, wire2, wire3, wire4, wire5, literals[index], 4) - 1
+        If first >= last or sourcePages::get(src0, src1, src2, first) != 34 or sourcePages::get(src0, src1, src2, last) != 34 then Return 0 End if
+        Increase first by 1
+        Increase literalBytes by last - first
+        If literalBytes > 512 then Return 0 End if
+        If not writeMetadataEntry(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, out, first, last, false) then Return 0 End if
+        Increase out by 2 + last - first
+        Increase index by 1
+    End while
+    If not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, 3, 73)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, out, 68)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, out + 1, 79)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, out + 2, 78)
+        or not codePages::packedSet(wire0, wire1, wire2, wire3, wire4, wire5, out + 3, 69) then Return 0 End if
+    Return out + 4
+End function
+
+Function publish(wire0: borrow Array<Int>, wire1: borrow Array<Int>, wire2: borrow Array<Int>,
+    wire3: borrow Array<Int>, wire4: borrow Array<Int>, wire5: borrow Array<Int>, size: Int) returns Int
+    offset = 0
+    While offset < size do
+        amount = if size - offset < 4096 then size - offset else 4096
+        page = newIntArray(amount, 0)
+        index = 0
+        While index < amount do
+            Set page[index] to codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, offset + index)
+            Increase index by 1
+        End while
+        Write bytes from page to ir End write
+        Increase offset by amount
+    End while
+    Return 0
+End function
+
+Function loadSource(src0: borrow mutable Array<Int>, src1: borrow mutable Array<Int>,
+    src2: borrow mutable Array<Int>) returns Int
+    limit = sourcePages::capacity()
+    offset = 0
+    While offset < limit do
+        amount = if limit - offset < 4096 then limit - offset else 4096
+        page = Read bytes from source at offset offset up to amount End read
+        following = sourcePages::append(src0, src1, src2, offset, page)
+        If following < 0 or length(page) < amount then Return following End if
+        Set offset to following
+    End while
+    excess = Read bytes from source at offset limit up to 1 End read
+    Return if length(excess) == 0 then offset else -1
+End function
+
+Function lower() returns Int
+    src0 = newIntArray(4096, 0)
+    src1 = newIntArray(4096, 0)
+    src2 = newIntArray(4096, 0)
+    size = loadSource(src0, src1, src2)
+    If size < 1 then Return 1 End if
+    wire0 = newIntArray(4096, 0)
+    wire1 = newIntArray(4096, 0)
+    wire2 = newIntArray(4096, 0)
+    first = Read bytes from resolved at offset 0 up to 4096 End read
+    If length(first) < 5 then Return 1 End if
+    extraCells = codePages::secondBankCells(first[4])
+    wire3 = newIntArray(extraCells, 0)
+    wire4 = newIntArray(extraCells, 0)
+    wire5 = newIntArray(extraCells, 0)
+    count = loadRows(wire0, wire1, wire2, wire3, wire4, wire5, first, size)
+    If count == 0 then Return 1 End if
+    caps = newIntArray(2, 0)
+    literals = newIntArray(16, 0)
+    metadata = lowerRows(wire0, wire1, wire2, wire3, wire4, wire5, caps, literals, count, size)
+    capCount = Field named capabilities of metadata
+    If capCount < 0 then Return 1 End if
+    If codePages::packedGet(wire0, wire1, wire2, wire3, wire4, wire5, 4) == 4 and not validateTypes(wire0, wire1, wire2, wire3, wire4, wire5, count) then
+        Return 1
+    End if
+    imageSize = attachMetadata(src0, src1, src2, wire0, wire1, wire2, wire3, wire4, wire5, count, caps, literals,
+        capCount, Field named literals of metadata)
+    If imageSize == 0 then Return 1 End if
+    Return publish(wire0, wire1, wire2, wire3, wire4, wire5, imageSize)
+End function
+
+status = lower()
+If status != 0 then Display "ERROR B109 0 0 65535 65535" End if
+Yield status

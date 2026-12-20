@@ -1,0 +1,14 @@
+number = 0
+result = 1
+Display "Enter a nonnegative integer:"
+Read number
+If number >= 0 then
+    While number > 1 do
+        Set result to result times number
+        Set number to number minus 1
+    End while
+else
+    Set result to 0
+End if
+Display "Factorial result:"
+Yield result

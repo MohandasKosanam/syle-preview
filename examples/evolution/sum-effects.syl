@@ -1,0 +1,12 @@
+Function qualifies(value: Int) returns Bool
+    Display value
+    Return value != 0
+End function
+
+Function project(value: Int) returns Int
+    Display value * 10
+    Return 10 / value
+End function
+
+values = [2, 0, 1]
+Yield Sum of project(x) for x in values where qualifies(x) End sum

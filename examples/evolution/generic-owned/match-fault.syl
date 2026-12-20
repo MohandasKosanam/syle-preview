@@ -1,0 +1,17 @@
+Function consume(first: Text, second: Text) returns Int
+    Display first
+    Display second
+    Return 0
+End function
+
+Function fault(divisor: Int) returns Text
+    Display "selected"
+    number = 1 / divisor
+    Return "unreachable"
+End function
+
+Display "before"
+Yield consume("pending", Match option Some of ("matched") with
+    Some payload then fault(0)
+    None then "skipped"
+End match)

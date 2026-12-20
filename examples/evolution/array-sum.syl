@@ -1,0 +1,8 @@
+numbers = [10, 20, 30, 40, 50]
+total = 0
+i = 0
+While i < length(numbers) do
+    Set total to total + numbers[i]
+    Set i to i + 1
+End while
+Yield total

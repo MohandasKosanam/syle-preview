@@ -1,0 +1,2 @@
+values = [1, 2, 3, 4, 5]
+Yield Sum of x * x for x in values End sum

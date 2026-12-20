@@ -1,0 +1,289 @@
+Require input file source
+Require output file tokens
+
+Record Token(kind: Int, finish: Int)
+
+Function byteAt(bytes: borrow Array<Int>, at: Int) returns Int
+    Return if at < length(bytes) then bytes[at] else -1
+End function
+
+Function digit(byte: Int) returns Bool
+    Return byte >= 48 and byte <= 57
+End function
+
+Function nameStart(byte: Int) returns Bool
+    Return (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122) or byte == 95
+End function
+
+Function nameEnd(bytes: borrow Array<Int>, first: Int) returns Int
+    at = first
+    While true do
+        byte = byteAt(bytes, at)
+        If not (nameStart(byte) or digit(byte)) then Exit loop End if
+        Increase at by 1
+    End while
+    Return at
+End function
+
+Function digitsEnd(bytes: borrow Array<Int>, first: Int) returns Int
+    at = first
+    While digit(byteAt(bytes, at)) do Increase at by 1 End while
+    Return at
+End function
+
+Function keyword(bytes: borrow Array<Int>, start: Int, width: Int) returns Int
+    If width == 2 then
+        If bytes[start] == 98 and bytes[start + 1] == 101 then Return 5 End if
+        If bytes[start] == 111 and bytes[start + 1] == 114 then Return 25 End if
+        If bytes[start] == 105 and bytes[start + 1] == 102 then Return 26 End if
+        If bytes[start] == 116 and bytes[start + 1] == 111 then Return 39 End if
+        If bytes[start] == 105 and bytes[start + 1] == 116 then Return 41 End if
+        If bytes[start] == 97 and bytes[start + 1] == 115 then Return 40 End if
+        If bytes[start] == 73 and bytes[start + 1] == 102 then Return 40 End if
+        If bytes[start] == 100 and bytes[start + 1] == 111 then Return 40 End if
+        If bytes[start] == 105 and bytes[start + 1] == 110 then Return 40 End if
+        If bytes[start] == 111 and bytes[start + 1] == 102 then Return 40 End if
+        If bytes[start] == 97 and bytes[start + 1] == 116 then Return 40 End if
+        If bytes[start] == 79 and bytes[start + 1] == 107 then Return 40 End if
+        If bytes[start] == 98 and bytes[start + 1] == 121 then Return 40 End if
+    End if
+    If width == 3 then
+        If bytes[start] == 76 and bytes[start + 1] == 101 and bytes[start + 2] == 116 then Return 4 End if
+        If bytes[start] == 110 and bytes[start + 1] == 111 and bytes[start + 2] == 116 then Return 23 End if
+        If bytes[start] == 97 and bytes[start + 1] == 110 and bytes[start + 2] == 100 then Return 24 End if
+        If bytes[start] == 69 and bytes[start + 1] == 110 and bytes[start + 2] == 100 then Return 33 End if
+        If bytes[start] == 73 and bytes[start + 1] == 110 and bytes[start + 2] == 116 then Return 34 End if
+        If bytes[start] == 83 and bytes[start + 1] == 101 and bytes[start + 2] == 116 then Return 38 End if
+        If bytes[start] == 70 and bytes[start + 1] == 111 and bytes[start + 2] == 114 then Return 40 End if
+        If bytes[start] == 102 and bytes[start + 1] == 111 and bytes[start + 2] == 114 then Return 40 End if
+        If bytes[start] == 83 and bytes[start + 1] == 117 and bytes[start + 2] == 109 then Return 40 End if
+        If bytes[start] == 115 and bytes[start + 1] == 117 and bytes[start + 2] == 109 then Return 40 End if
+        If bytes[start] == 78 and bytes[start + 1] == 101 and bytes[start + 2] == 119 then Return 40 End if
+        If bytes[start] == 85 and bytes[start + 1] == 115 and bytes[start + 2] == 101 then Return 40 End if
+    End if
+    If width == 4 then
+        If bytes[start] == 112 and bytes[start + 1] == 108 and bytes[start + 2] == 117 and bytes[start + 3] == 115 then Return 8 End if
+        If bytes[start] == 116 and bytes[start + 1] == 114 and bytes[start + 2] == 117 and bytes[start + 3] == 101 then Return 21 End if
+        If bytes[start] == 116 and bytes[start + 1] == 104 and bytes[start + 2] == 101 and bytes[start + 3] == 110 then Return 27 End if
+        If bytes[start] == 101 and bytes[start + 1] == 108 and bytes[start + 2] == 115 and bytes[start + 3] == 101 then Return 28 End if
+        If bytes[start] == 66 and bytes[start + 1] == 111 and bytes[start + 2] == 111 and bytes[start + 3] == 108 then Return 35 End if
+        If bytes[start] == 84 and bytes[start + 1] == 101 and bytes[start + 2] == 120 and bytes[start + 3] == 116 then Return 40 End if
+        If bytes[start] == 82 and bytes[start + 1] == 101 and bytes[start + 2] == 97 and bytes[start + 3] == 100 then Return 40 End if
+        If bytes[start] == 101 and bytes[start + 1] == 97 and bytes[start + 2] == 99 and bytes[start + 3] == 104 then Return 40 End if
+        If bytes[start] == 119 and bytes[start + 1] == 105 and bytes[start + 2] == 116 and bytes[start + 3] == 104 then Return 40 End if
+        If bytes[start] == 83 and bytes[start + 1] == 111 and bytes[start + 2] == 109 and bytes[start + 3] == 101 then Return 40 End if
+        If bytes[start] == 78 and bytes[start + 1] == 111 and bytes[start + 2] == 110 and bytes[start + 3] == 101 then Return 40 End if
+        If bytes[start] == 69 and bytes[start + 1] == 120 and bytes[start + 2] == 105 and bytes[start + 3] == 116 then Return 40 End if
+    End if
+    If width == 5 then
+        If bytes[start] == 89 and bytes[start + 1] == 105 and bytes[start + 2] == 101 and bytes[start + 3] == 108 and bytes[start + 4] == 100 then Return 6 End if
+        If bytes[start] == 102 and bytes[start + 1] == 97 and bytes[start + 2] == 108 and bytes[start + 3] == 115 and bytes[start + 4] == 101 then Return 22 End if
+        If bytes[start] == 65 and bytes[start + 1] == 114 and bytes[start + 2] == 114 and bytes[start + 3] == 97 and bytes[start + 4] == 121 then Return 40 End if
+        If bytes[start] == 87 and bytes[start + 1] == 104 and bytes[start + 2] == 105 and bytes[start + 3] == 108 and bytes[start + 4] == 101 then Return 40 End if
+        If bytes[start] == 119 and bytes[start + 1] == 104 and bytes[start + 2] == 105 and bytes[start + 3] == 108 and bytes[start + 4] == 101 then Return 40 End if
+        If bytes[start] == 119 and bytes[start + 1] == 104 and bytes[start + 2] == 101 and bytes[start + 3] == 114 and bytes[start + 4] == 101 then Return 40 End if
+        If bytes[start] == 70 and bytes[start + 1] == 105 and bytes[start + 2] == 101 and bytes[start + 3] == 108 and bytes[start + 4] == 100 then Return 40 End if
+        If bytes[start] == 110 and bytes[start + 1] == 97 and bytes[start + 2] == 109 and bytes[start + 3] == 101 and bytes[start + 4] == 100 then Return 40 End if
+        If bytes[start] == 77 and bytes[start + 1] == 97 and bytes[start + 2] == 116 and bytes[start + 3] == 99 and bytes[start + 4] == 104 then Return 40 End if
+        If bytes[start] == 109 and bytes[start + 1] == 97 and bytes[start + 2] == 116 and bytes[start + 3] == 99 and bytes[start + 4] == 104 then Return 40 End if
+        If bytes[start] == 69 and bytes[start + 1] == 114 and bytes[start + 2] == 114 and bytes[start + 3] == 111 and bytes[start + 4] == 114 then Return 40 End if
+        If bytes[start] == 109 and bytes[start + 1] == 105 and bytes[start + 2] == 110 and bytes[start + 3] == 117 and bytes[start + 4] == 115 then Return 40 End if
+        If bytes[start] == 116 and bytes[start + 1] == 105 and bytes[start + 2] == 109 and bytes[start + 3] == 101 and bytes[start + 4] == 115 then Return 40 End if
+        If bytes[start] == 87 and bytes[start + 1] == 114 and bytes[start + 2] == 105 and bytes[start + 3] == 116 and bytes[start + 4] == 101 then Return 40 End if
+    End if
+    If width == 6 then
+        If bytes[start] == 82 and bytes[start + 1] == 101 and bytes[start + 2] == 116 and bytes[start + 3] == 117 and bytes[start + 4] == 114 and bytes[start + 5] == 110 then Return 31 End if
+        If bytes[start] == 73 and bytes[start + 1] == 109 and bytes[start + 2] == 112 and bytes[start + 3] == 111 and bytes[start + 4] == 114 and bytes[start + 5] == 116 then Return 40 End if
+        If bytes[start] == 69 and bytes[start + 1] == 120 and bytes[start + 2] == 112 and bytes[start + 3] == 111 and bytes[start + 4] == 114 and bytes[start + 5] == 116 then Return 40 End if
+        If bytes[start] == 98 and bytes[start + 1] == 111 and bytes[start + 2] == 114 and bytes[start + 3] == 114 and bytes[start + 4] == 111 and bytes[start + 5] == 119 then Return 40 End if
+        If bytes[start] == 79 and bytes[start + 1] == 112 and bytes[start + 2] == 116 and bytes[start + 3] == 105 and bytes[start + 4] == 111 and bytes[start + 5] == 110 then Return 40 End if
+        If bytes[start] == 82 and bytes[start + 1] == 101 and bytes[start + 2] == 115 and bytes[start + 3] == 117 and bytes[start + 4] == 108 and bytes[start + 5] == 116 then Return 40 End if
+        If bytes[start] == 82 and bytes[start + 1] == 101 and bytes[start + 2] == 99 and bytes[start + 3] == 111 and bytes[start + 4] == 114 and bytes[start + 5] == 100 then Return 40 End if
+        If bytes[start] == 114 and bytes[start + 1] == 101 and bytes[start + 2] == 99 and bytes[start + 3] == 111 and bytes[start + 4] == 114 and bytes[start + 5] == 100 then Return 40 End if
+        If bytes[start] == 111 and bytes[start + 1] == 112 and bytes[start + 2] == 116 and bytes[start + 3] == 105 and bytes[start + 4] == 111 and bytes[start + 5] == 110 then Return 40 End if
+        If bytes[start] == 114 and bytes[start + 1] == 101 and bytes[start + 2] == 115 and bytes[start + 3] == 117 and bytes[start + 4] == 108 and bytes[start + 5] == 116 then Return 40 End if
+        If bytes[start] == 109 and bytes[start + 1] == 111 and bytes[start + 2] == 100 and bytes[start + 3] == 117 and bytes[start + 4] == 108 and bytes[start + 5] == 111 then Return 40 End if
+        If bytes[start] == 101 and bytes[start + 1] == 113 and bytes[start + 2] == 117 and bytes[start + 3] == 97 and bytes[start + 4] == 108 and bytes[start + 5] == 115 then Return 40 End if
+        If bytes[start] == 65 and bytes[start + 1] == 115 and bytes[start + 2] == 115 and bytes[start + 3] == 101 and bytes[start + 4] == 114 and bytes[start + 5] == 116 then Return 40 End if
+        If bytes[start] == 82 and bytes[start + 1] == 101 and bytes[start + 2] == 112 and bytes[start + 3] == 101 and bytes[start + 4] == 97 and bytes[start + 5] == 116 then Return 40 End if
+        If bytes[start] == 114 and bytes[start + 1] == 101 and bytes[start + 2] == 112 and bytes[start + 3] == 101 and bytes[start + 4] == 97 and bytes[start + 5] == 116 then Return 40 End if
+        If bytes[start] == 68 and bytes[start + 1] == 101 and bytes[start + 2] == 102 and bytes[start + 3] == 105 and bytes[start + 4] == 110 and bytes[start + 5] == 101 then Return 40 End if
+    End if
+    If width == 7 then
+        If bytes[start] == 101 and bytes[start + 1] == 120 and bytes[start + 2] == 99 and bytes[start + 3] == 101 and bytes[start + 4] == 101 and bytes[start + 5] == 100 and bytes[start + 6] == 115 then Return 14 End if
+        If bytes[start] == 114 and bytes[start + 1] == 101 and bytes[start + 2] == 116 and bytes[start + 3] == 117 and bytes[start + 4] == 114 and bytes[start + 5] == 110 and bytes[start + 6] == 115 then Return 32 End if
+        If bytes[start] == 109 and bytes[start + 1] == 117 and bytes[start + 2] == 116 and bytes[start + 3] == 97 and bytes[start + 4] == 98 and bytes[start + 5] == 108 and bytes[start + 6] == 101 then Return 40 End if
+        If bytes[start] == 68 and bytes[start + 1] == 105 and bytes[start + 2] == 115 and bytes[start + 3] == 112 and bytes[start + 4] == 108 and bytes[start + 5] == 97 and bytes[start + 6] == 121 then Return 40 End if
+        If bytes[start] == 83 and bytes[start + 1] == 117 and bytes[start + 2] == 99 and bytes[start + 3] == 99 and bytes[start + 4] == 101 and bytes[start + 5] == 115 and bytes[start + 6] == 115 then Return 40 End if
+        If bytes[start] == 70 and bytes[start + 1] == 97 and bytes[start + 2] == 105 and bytes[start + 3] == 108 and bytes[start + 4] == 117 and bytes[start + 5] == 114 and bytes[start + 6] == 101 then Return 40 End if
+        If bytes[start] == 100 and bytes[start + 1] == 105 and bytes[start + 2] == 118 and bytes[start + 3] == 105 and bytes[start + 4] == 100 and bytes[start + 5] == 101 and bytes[start + 6] == 100 then Return 40 End if
+        If bytes[start] == 82 and bytes[start + 1] == 101 and bytes[start + 2] == 113 and bytes[start + 3] == 117 and bytes[start + 4] == 105 and bytes[start + 5] == 114 and bytes[start + 6] == 101 then Return 40 End if
+        If bytes[start] == 67 and bytes[start + 1] == 111 and bytes[start + 2] == 109 and bytes[start + 3] == 112 and bytes[start + 4] == 117 and bytes[start + 5] == 116 and bytes[start + 6] == 101 then Return 40 End if
+    End if
+    If width == 8 then
+        If bytes[start] == 70 and bytes[start + 1] == 117 and bytes[start + 2] == 110 and bytes[start + 3] == 99 and bytes[start + 4] == 116 and bytes[start + 5] == 105 and bytes[start + 6] == 111 and bytes[start + 7] == 110 then Return 29 End if
+        If bytes[start] == 102 and bytes[start + 1] == 117 and bytes[start + 2] == 110 and bytes[start + 3] == 99 and bytes[start + 4] == 116 and bytes[start + 5] == 105 and bytes[start + 6] == 111 and bytes[start + 7] == 110 then Return 30 End if
+        If bytes[start] == 73 and bytes[start + 1] == 110 and bytes[start + 2] == 99 and bytes[start + 3] == 114 and bytes[start + 4] == 101 and bytes[start + 5] == 97 and bytes[start + 6] == 115 and bytes[start + 7] == 101 then Return 40 End if
+        If bytes[start] == 68 and bytes[start + 1] == 101 and bytes[start + 2] == 99 and bytes[start + 3] == 114 and bytes[start + 4] == 101 and bytes[start + 5] == 97 and bytes[start + 6] == 115 and bytes[start + 7] == 101 then Return 40 End if
+        If bytes[start] == 67 and bytes[start + 1] == 111 and bytes[start + 2] == 110 and bytes[start + 3] == 116 and bytes[start + 4] == 105 and bytes[start + 5] == 110 and bytes[start + 6] == 117 and bytes[start + 7] == 101 then Return 40 End if
+    End if
+    Return 1
+End function
+
+Function skipTrivia(bytes: borrow Array<Int>, start: Int) returns Int
+    at = start
+    While at < length(bytes) do
+        byte = bytes[at]
+        If byte == 32 or byte == 9 or byte == 10 then
+            Increase at by 1
+            Continue loop
+        End if
+        If byte == 13 and byteAt(bytes, at + 1) == 10 then
+            Increase at by 2
+            Continue loop
+        End if
+        Exit loop
+    End while
+    Return at
+End function
+
+Function continuation(byte: Int) returns Bool
+    Return byte >= 128 and byte <= 191
+End function
+
+Function rejectedEnd(bytes: borrow Array<Int>, start: Int, lead: Int) returns Int
+    If lead < 194 or lead > 244 then Return start + 1 End if
+    second = byteAt(bytes, start + 1)
+    If not continuation(second) then Return start + 1 End if
+    If lead <= 223 then Return start + 2 End if
+    If (lead == 224 and second < 160) or (lead == 237 and second > 159)
+        or (lead == 240 and second < 144) or (lead == 244 and second > 143) then Return start + 1 End if
+    If not continuation(byteAt(bytes, start + 2)) then Return start + 1 End if
+    If lead <= 239 then Return start + 3 End if
+    Return if continuation(byteAt(bytes, start + 3)) then start + 4 else start + 1
+End function
+
+Function integerToken(bytes: borrow Array<Int>, start: Int) returns Token
+    plain = digitsEnd(bytes, start + 1)
+    If byteAt(bytes, plain) == 46 and digit(byteAt(bytes, plain + 1)) then
+        Return New record Token(242, digitsEnd(bytes, plain + 2))
+    End if
+    finish = nameEnd(bytes, plain)
+    If finish != plain or (bytes[start] == 48 and plain - start > 1) then
+        Return New record Token(242, finish)
+    End if
+    Return New record Token(2, finish)
+End function
+
+Function punctuation(byte: Int, nextByte: Int, start: Int) returns Token
+    If byte == 61 then If nextByte == 61 then Return New record Token(13, start + 2) End if Return New record Token(3, start + 1) End if
+    If byte == 62 then If nextByte == 61 then Return New record Token(16, start + 2) End if Return New record Token(14, start + 1) End if
+    If byte == 60 then If nextByte == 61 then Return New record Token(17, start + 2) End if Return New record Token(15, start + 1) End if
+    If byte == 33 then If nextByte == 61 then Return New record Token(18, start + 2) End if Return New record Token(23, start + 1) End if
+    If byte == 38 and nextByte == 38 then Return New record Token(24, start + 2) End if
+    If byte == 124 and nextByte == 124 then Return New record Token(42, start + 2) End if
+    If byte == 58 and nextByte == 58 then Return New record Token(243, start + 2) End if
+    If byte == 46 then Return New record Token(7, start + 1) End if
+    If byte == 43 then Return New record Token(8, start + 1) End if
+    If byte == 45 then Return New record Token(9, start + 1) End if
+    If byte == 47 then Return New record Token(10, start + 1) End if
+    If byte == 40 then Return New record Token(11, start + 1) End if
+    If byte == 41 then Return New record Token(12, start + 1) End if
+    If byte == 42 then Return New record Token(19, start + 1) End if
+    If byte == 37 then Return New record Token(20, start + 1) End if
+    If byte == 58 then Return New record Token(36, start + 1) End if
+    If byte == 44 then Return New record Token(37, start + 1) End if
+    If byte == 91 or byte == 93 or byte == 34 then Return New record Token(243, start + 1) End if
+    Return New record Token(240, start + 1)
+End function
+
+Function scanToken(bytes: borrow Array<Int>, start: Int) returns Token
+    byte = bytes[start]
+    If nameStart(byte) then
+        finish = nameEnd(bytes, start + 1)
+        kind = keyword(bytes, start, finish - start)
+        If kind >= 29 and kind <= 35 then
+            next = skipTrivia(bytes, finish)
+            If byteAt(bytes, next) == 61 and byteAt(bytes, next + 1) != 61 then Set kind to 1 End if
+        End if
+        Return New record Token(kind, finish)
+    End if
+    If digit(byte) then Return integerToken(bytes, start) End if
+    If byte >= 32 and byte <= 126 then Return punctuation(byte, byteAt(bytes, start + 1), start) End if
+    Return New record Token(241, rejectedEnd(bytes, start, byte))
+End function
+
+Function tokenRow(wire: borrow mutable Array<Int>, count: Int, kind: Int, start: Int, finish: Int) returns Int
+    at = 12 + count * 5
+    Set wire[at] to kind
+    Set wire[at + 1] to start % 256
+    Set wire[at + 2] to start / 256
+    Set wire[at + 3] to finish % 256
+    Set wire[at + 4] to finish / 256
+    Return count + 1
+End function
+
+Function scan() returns Int
+    bytes = Read bytes from source at offset 0 up to 2049 End read
+    size = length(bytes)
+    If size > 2048 then
+        Display "ERROR B108 0 0 65535 65535"
+        Return 1
+    End if
+    If size == 0 then
+        Display "ERROR G011 0 0 65535 65535"
+        Return 1
+    End if
+
+    wire = newIntArray(2576, 0)
+    count = 0
+    at = skipTrivia(bytes, 0)
+    While at < size do
+        If count == 511 then
+            Display "ERROR B108 ", at, " ", at + 1, " 65535 65535"
+            Return 1
+        End if
+        token = scanToken(bytes, at)
+        kind = Field named kind of token
+        finish = Field named finish of token
+        If kind >= 240 then
+            If kind == 240 then Display "ERROR G006 ", at, " ", finish, " 65535 65535" End if
+            If kind == 241 then Display "ERROR G007 ", at, " ", finish, " 65535 65535" End if
+            If kind == 242 then Display "ERROR G008 ", at, " ", finish, " 65535 65535" End if
+            If kind == 243 then Display "ERROR B108 ", at, " ", finish, " 65535 65535" End if
+            Return 1
+        End if
+        Set count to tokenRow(wire, count, kind, at, finish)
+        Set at to skipTrivia(bytes, finish)
+    End while
+
+    Set count to tokenRow(wire, count, 0, size, size)
+    Set wire[0] to 83
+    Set wire[1] to 89
+    Set wire[2] to 69
+    Set wire[3] to 84
+    Set wire[4] to 1
+    Set wire[5] to 1
+    Set wire[7] to 1
+    Set wire[8] to size % 256
+    Set wire[9] to size / 256
+    Set wire[10] to count % 256
+    Set wire[11] to count / 256
+
+    tail = 12 + count * 5
+    Set wire[tail] to 68
+    Set wire[tail + 1] to 79
+    Set wire[tail + 2] to 78
+    Set wire[tail + 3] to 69
+    used = tail + 4
+    result = newIntArray(used, 0)
+    Set at to 0
+    Repeat used do
+        Set result[at] to wire[at]
+        Increase at by 1
+    End repeat
+    Write bytes from result to tokens End write
+    Return 0
+End function
+
+Yield scan()

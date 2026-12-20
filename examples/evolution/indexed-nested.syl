@@ -1,0 +1,10 @@
+rows = [2, 4]
+columns = [3, 5]
+total = 0
+For each row at i in rows do
+    For each column at j in columns do
+        Display i * 10 + j
+        Set total to total + (row + column) * (i + j)
+    End for
+End for
+Yield total

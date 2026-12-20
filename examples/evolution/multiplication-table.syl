@@ -1,0 +1,8 @@
+number = 0
+counter = 1
+Read number
+While counter <= 10 do
+    Display number times counter
+    Set counter to counter plus 1
+End while
+Yield 0

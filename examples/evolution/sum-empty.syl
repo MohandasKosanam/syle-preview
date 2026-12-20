@@ -1,0 +1,2 @@
+values = newIntArray(0, 0)
+Yield Sum of x for x in values End sum

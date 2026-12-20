@@ -1,0 +1,9 @@
+Define expression budget version 1 "the updated budget of {costs} with {amount}" using bump(costs, amount) End expression
+Use expression budget version 1
+Function bump(costs: borrow mutable Array<Int>, amount: Int) returns Int
+    For each mutable value in costs do Increase value by amount End for
+    Return Sum of value for value in costs End sum
+End function
+costs = [10, 20, 30]
+Display the updated budget of costs with 5
+Yield costs[0] + costs[2]

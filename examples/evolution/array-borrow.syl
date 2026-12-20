@@ -1,0 +1,14 @@
+Function sum(numbers: borrow Array<Int>) returns Int
+    total = 0
+    i = 0
+    While i < length(numbers) do
+        Set total to total + numbers[i]
+        Set i to i + 1
+    End while
+    Return total
+End function
+
+values = [5, 10, 15, 20]
+result = sum(values)
+Display values[0]
+Yield result

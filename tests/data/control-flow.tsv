@@ -1,0 +1,100 @@
+id	edition	p32	p64	primary	group	source
+CF-001	evolution	20	20	-	-	x = 10\nIf x > 5 then\n    Set x to x * 2\nelse\n    Set x to 0\nEnd if\nYield x
+CF-002	evolution	10	10	-	-	x=10 If false then Set x to 50 End if Yield x
+CF-003	evolution	120	120	-	factorial	n = 5\nresult = 1\nWhile n > 1 do\n    Set result to result * n\n    Set n to n - 1\nEnd while\nYield result
+CF-004	evolution	120	120	-	factorial	Let n be 5\nLet result be 1\nWhile n exceeds 1 do\n    Set result to result times n\n    Set n to n minus 1\nEnd while\nYield result
+CF-005	evolution	55	55	-	-	n = 10\na = 0\nb = 1\ni = 0\nWhile i < n do\n    next = a + b\n    Set a to b\n    Set b to next\n    Set i to i + 1\nEnd while\nYield a
+CF-006	evolution	1	1	-	-	n = 29\ndivisor = 2\nprime = true\nWhile divisor <= n / divisor and prime do\n    If n % divisor == 0 then\n        Set prime to false\n    End if\n    Set divisor to divisor + 1\nEnd while\nYield if n >= 2 and prime then 1 else 0
+CF-007	evolution	0	0	-	-	n = 21\ndivisor = 2\nprime = true\nWhile divisor <= n / divisor and prime do\n    If n % divisor == 0 then\n        Set prime to false\n    End if\n    Set divisor to divisor + 1\nEnd while\nYield if n >= 2 and prime then 1 else 0
+CF-008	evolution	12	12	-	-	i = 0\ntotal = 0\nWhile i < 3 do\n    j = 0\n    While j < 4 do\n        Set total to total + 1\n        Set j to j + 1\n    End while\n    Set i to i + 1\nEnd while\nYield total
+CF-009	evolution	10	10	-	-	x=10 While false do Set x to 10/0 End while Yield x
+CF-010	evolution	R002	R002	-	-	x=0 While x<1 do Set x to 10/0 End while Yield x
+CF-011	evolution	10	10	-	-	x = 0 While x < 10 do Set x to x + 1 End while Yield x
+CF-012	evolution	G001	G001	35..40	-	If true then local=10 End if Yield local
+CF-013	evolution	G005	G005	22..23	-	x=10 If true then Set x to false End if Yield x
+CF-014	evolution	G001	G001	18..25	-	If false then Set missing to 10 End if Yield 0
+CF-015	evolution	G001	G001	19..26	-	While false do bad=missing End while Yield 0
+CF-016	evolution	R001	2147483649	-	-	x=2147483646 i=0 While i<3 do Set x to x+1 Set i to i+1 End while Yield x
+CF-017	evolution	G008	R001	-	-	x=9223372036854775806 i=0 While i<3 do Set x to x+1 Set i to i+1 End while Yield x
+CF-018	evolution	11	11	-	-	x=8 If false then Set x to 9 else Set x to 11 End if Yield x
+CF-019	evolution	9	9	-	-	x=8 If true then Set x to 9 End if Yield x
+CF-020	evolution	8	8	-	-	x=8 If true then a=9 else a=3 End if Yield x
+CF-021	evolution	7	7	-	-	x=1 If true then If false then Set x to 2 else Set x to 7 End if else Set x to 8 End if Yield x
+CF-022	evolution	43	43	-	-	a=1 b=2 If true then Set b to a+b Set a to a+b else Set a to 9 End if Yield a*10+b
+CF-023	evolution	9	9	-	-	x=0 If false then a=3 Set x to a else a=9 Set x to a End if Yield x
+CF-024	evolution	8	8	-	-	If true then a=2 End if a=8 Yield a
+CF-025	evolution	G009	G009	17..18	-	x=4 If true then x=2 End if Yield x
+CF-026	evolution	G009	G009	17..18	-	If true then x=1 x=2 End if Yield 0
+CF-027	evolution	G001	G001	25..26	-	If false then x=1 else y=x End if Yield 0
+CF-028	evolution	G001	G001	-	-	If false then x=1 else Set x to 2 End if Yield 0
+CF-029	evolution	G001	G001	35..36	-	While false do x=1 End while Yield x
+CF-030	evolution	G009	G009	-	-	x=1 While false do x=2 End while Yield x
+CF-031	evolution	G001	G001	-	-	If false then x=x End if Yield 1
+CF-032	evolution	G005	G005	3..4	-	If 1 then End if Yield 0
+CF-033	evolution	G005	G005	6..7	-	While 0 do End while Yield 0
+CF-034	evolution	1	1	-	-	If true then End if Yield 1
+CF-035	evolution	2	2	-	-	If false then else End if Yield 2
+CF-036	evolution	3	3	-	-	While false do End while Yield 3
+CF-037	evolution	4	4	-	-	x=4 If false then Set x to 1/0 End if Yield x
+CF-038	evolution	R002	R002	-	-	x=4 If true then Set x to 1/0 End if Yield x
+CF-039	evolution	4	4	-	-	x=4 If true then else Set x to 1%0 End if Yield x
+CF-040	evolution	R002	R002	-	-	x=4 If false then else Set x to 1%0 End if Yield x
+CF-041	evolution	7	7	-	-	While false and (1/0>0) do End while Yield 7
+CF-042	evolution	R002	R002	-	-	While 1/0>0 do End while Yield 7
+CF-043	evolution	R002	R002	-	-	i=1 While 2/i>0 do Set i to 0 End while Yield i
+CF-044	evolution	6	6	-	-	x=false If not x then Set x to true End if Yield if x then 6 else 2
+CF-045	evolution	8	8	-	-	i=0 While i==0 do Set i to 8 End while Yield i
+CF-046	evolution	12	12	-	-	i=3 sum=0 While i>0 do v=i*2 Set sum to sum+v Set i to i-1 End while Yield sum
+CF-047	evolution	9	9	-	-	i=0 s=0 While i<3 do v=1 Set v to v+2 Set s to s+v Set i to i+1 End while Yield s
+CF-048	evolution	G005	G005	-	-	x=7 While false do If true then Set x to false End if End while Yield x
+CF-049	evolution	G005	G005	-	-	If false then While 0 do End while End if Yield 0
+CF-050	evolution	G001	G001	-	-	If true then If true then z=2 End if Set z to 0 End if Yield 0
+CF-051	evolution	2	2	-	-	i=0 If true then k=0 While k<2 do Set i to i+1 Set k to k+1 End while End if Yield i
+CF-052	evolution	1	1	-	-	If true then While false do k=0 End while k=3 End if Yield 1
+CF-053	evolution	2	2	-	-	x=0 While x<2 do If x==0 then Set x to 1 else Set x to 2 End if End while Yield x
+CF-054	evolution	4	4	-	-	If if true then true else false then End if Yield 4
+CF-055	evolution	5	5	-	-	While if false then true else false do End while Yield 5
+CF-056	evolution	2	2	-	-	x=1. If true then Set x to 2. else Set x to 3. End if. While false do End while. Yield x.
+CF-057	evolution	2	2	-	-	x=0 If true then Set x to 1 End if If true then Set x to x+1 End if Yield x
+CF-058	evolution	G006	G006	-	-	If true then End while Yield 0
+CF-059	evolution	G006	G006	-	-	While false do End if Yield 0
+CF-060	evolution	G006	G006	-	-	If true then
+CF-061	evolution	G006	G006	-	-	While true do
+CF-062	evolution	G006	G006	-	-	End if Yield 1
+CF-063	evolution	G006	G006	-	-	If true then else else End if Yield 0
+CF-064	evolution	G006	G006	-	-	While false do else End while Yield 0
+CF-065	evolution	G011	G011	-	-	If true then Yield 2 End if Yield 1
+CF-066	evolution	G011	G011	-	-	While false do Yield 2 End while Yield 1
+CF-067	evolution	G011	G011	-	-	If true then End if
+CF-068	evolution	G006	G006	-	-	If true then End Yield 1
+CF-069	evolution	G006	G006	-	-	If true do End if Yield 0
+CF-070	evolution	G006	G006	-	-	While true then End while Yield 0
+CF-071	evolution	G006	G006	-	-	If true then . End if Yield 0
+CF-072	evolution	G010	G010	-	-	If true then End if.. Yield 0
+CF-073	evolution	G002	G002	-	-	While true do break End while Yield 1
+CF-074	evolution	G002	G002	-	-	While true do continue End while Yield 1
+CF-075	evolution	25	25	-	-	If=3 While=4 End=5 do=6 while=7 Yield If+While+End+do+while
+CF-076	evolution	10	10	-	-	Let If be 3 Set If to If+2 If If==5 then Set If to 10 End if Yield If
+CF-077	evolution	0	0	-	-	While=2 While While>0 do Set While to While-1 End while Yield While
+CF-078	evolution	2	2	-	-	do=false While do do do2=1 End while Yield 2
+CF-079	evolution	4	4	-	-	End=1 If true then Set End to End+3 End if Yield End
+CF-080	evolution	0	0	-	-	while=1 While while>0 do Set while to while-1 End while Yield while
+CF-081	evolution	2	2	-	-	End=2 If true then x=End End if Yield End
+CF-082	evolution	0	0	-	-	If true then End=1 Set End to End+1 End if Yield 0
+CF-083	evolution	0	0	-	-	While false do\nWhile true do\nEnd while\nEnd while\nYield 0
+CF-084	evolution	G008	G008	-	-	If false then x=9223372036854775808 End if Yield 0
+CF-085	evolution	G001	G001	-	-	If true then else Set missing to 0 End if Yield 2
+CF-086	evolution	G001	G001	-	-	If true then Set x to 1 End if x=3 Yield x
+CF-087	evolution	6	6	-	-	If true then a=1 else a=true End if Yield 6
+CF-088	evolution	G009	G009	-	-	If true then x=1 If false then x=true End if End if Yield 1
+CF-089	evolution	4	4	-	-	a=1 b=3 While a<b do Set a to b Set b to a+1 If b>4 then Set b to a End if End while Yield b
+CF-090	evolution	G002	G002	-	-	If true then Else End if Yield 0
+CF-091	evolution	G006	G006	-	-	If true then End While Yield 0
+CF-092	evolution	G006	G006	-	-	Yield 1 If true then End if
+CF-093	evolution	1	1	-	-	If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if Yield 1
+CF-094	evolution	C001	C001	-	-	If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then If true then End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if End if Yield 1
+CF-095	evolution	C001	C001	-	-	While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do Yield 0
+CF-096	evolution	1	1	-	-	While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do While false do End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while End while Yield 1
+CF-097	genesis	G002	G002	-	-	If true then End if Yield 0
+CF-098	genesis	G002	G002	-	-	While false do End while Yield 0
+CF-099	genesis	24	24	-	-	While=7 If=8 End=9 Yield While+If+End

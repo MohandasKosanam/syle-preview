@@ -1,0 +1,22 @@
+Function advance(values: borrow mutable Array<Int>, enabled: borrow Array<Bool>) returns Int
+    total = 0
+    For each active in enabled do
+        If not the current element then Continue loop End if
+        found = -1
+        For each value at position in values do
+            If the current element is less than 6 then Continue loop End if
+            Set found to the current index
+            Exit loop
+        End for
+        If found is at least 0 then
+            Set values[found] to values[found] + 1
+            Increase total by found
+        End if
+    End for
+    Return total
+End function
+
+values = [0, 5, 9, 12]
+enabled = [false, true, true]
+Display advance(values, enabled)
+Yield values[2]

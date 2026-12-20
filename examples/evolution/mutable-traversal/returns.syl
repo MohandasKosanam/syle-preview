@@ -1,0 +1,24 @@
+Function raise(values: borrow mutable Array<Int>) returns Int
+    For each mutable value in values do
+        Increase value by 1
+        If the current element is at least 3 then Return value End if
+    End for
+    Return -1
+End function
+
+Function describe(values: borrow mutable Array<Int>) returns Result<Text>
+    For each mutable value in values do
+        If value is less than 3 then Continue loop End if
+        label = "updated"
+        local = [value]
+        Increase value by 2
+        Return Success of (label)
+    End for
+    Return Failure of Text(17)
+End function
+
+values = [1, 2, 3]
+Display raise(values)
+result = describe(values)
+Display Match result result with Ok label then label Error code then "missing" End match
+Yield Sum of value for value in values End sum

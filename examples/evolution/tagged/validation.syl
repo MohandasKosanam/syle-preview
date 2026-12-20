@@ -1,0 +1,8 @@
+Export Function marks(score: Int) returns Result<Bool>
+    Return if score < 0 or score > 100 then Failure of Bool(101) else Success of (score >= 60)
+End function
+
+Export Function cents(amount: Int, limit: Int) returns Result<Int>
+    Return if amount < 0 then Failure of Int(201) else
+        if amount > limit then Failure of Int(202) else Success of (amount)
+End function

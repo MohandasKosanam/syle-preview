@@ -1,0 +1,21 @@
+Record Eight(a: Int, b: Bool, c: Int, d: Bool, e: Int, f: Bool, g: Int, h: Bool)
+Function rotate(left: Eight, weight: Int, right: Eight) returns Eight
+    Set Field named a of left to Field named g of right + weight
+    Set Field named b of left to Field named h of right
+    Set Field named g of left to Field named a of right
+    Set Field named h of left to not Field named b of right
+    Return left
+End function
+
+first = New record Eight(1, true, 3, false, 5, true, 7, false)
+second = New record Eight(11, false, 13, true, 15, false, 17, true)
+result = rotate(first, 100, second)
+Display Field named a of result
+Display Field named b of result
+Display Field named c of result
+Display Field named d of result
+Display Field named e of result
+Display Field named f of result
+Display Field named g of result
+Display Field named h of result
+Yield Field named a of first

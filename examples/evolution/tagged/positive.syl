@@ -1,0 +1,6 @@
+Function positive(value: Int) returns Option<Int>
+    Return if value > 0 then Some of (value) else None of Int
+End function
+
+result = positive(25)
+Yield Match option result with Some value then value None then 0 End match

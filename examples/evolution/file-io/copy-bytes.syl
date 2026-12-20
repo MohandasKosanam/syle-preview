@@ -1,0 +1,15 @@
+Require input file source
+Require output file destination
+
+offset = 0
+While true do
+    chunk = Read bytes from source at offset offset up to 4096 End read
+    count = length(chunk)
+    If count == 0 then
+        Exit loop
+    End if
+    Write bytes from chunk to destination End write
+    Increase offset by count
+End while
+Display "Copied bytes: ", offset
+Yield 0

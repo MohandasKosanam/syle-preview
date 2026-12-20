@@ -1,0 +1,3 @@
+Export Function choose<T>(first: T, second: T, useFirst: Bool) returns T
+    Return if useFirst then first else second
+End function

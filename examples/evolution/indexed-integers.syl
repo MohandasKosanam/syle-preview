@@ -1,0 +1,6 @@
+values = [10, 20, 30]
+For each value at index in values do
+    Display index
+    Display value
+End for
+Yield 0

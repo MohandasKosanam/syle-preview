@@ -1,0 +1,21 @@
+Function passingCount(marks: borrow Array<Int>, passingMark: Int) returns Int
+    Return Count elements for mark in marks
+        where the current element is at least passingMark
+    End count
+End function.
+
+Function passingTotal(marks: borrow Array<Int>, passingMark: Int) returns Int
+    Return Sum of the current element for mark in marks
+        where the current element is at least passingMark
+    End sum
+End function.
+
+marks = [85, 32, 76, 25, 91]
+passingMark = 35
+Compute passingCount(marks, passingMark) End compute.
+Display the result.
+Compute if the result is greater than 0
+    then passingTotal(marks, passingMark) divided by the result
+    else 0
+End compute.
+Yield the result

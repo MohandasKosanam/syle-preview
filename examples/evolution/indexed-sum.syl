@@ -1,0 +1,2 @@
+values = [10, 20, 30]
+Yield Sum of value * index for value at index in values End sum

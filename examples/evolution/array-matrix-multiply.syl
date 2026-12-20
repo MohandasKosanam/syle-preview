@@ -1,0 +1,56 @@
+Function multiply(left: borrow Array<Int>, right: borrow Array<Int>, rows: Int, inner: Int, columns: Int) returns Array<Int>
+    product = newIntArray(rows * columns, 0)
+    row = 0
+    While row < rows do
+        column = 0
+        While column < columns do
+            sum = 0
+            k = 0
+            While k < inner do
+                Set sum to sum + left[row * inner + k] * right[k * columns + column]
+                Set k to k + 1
+            End while
+            Set product[row * columns + column] to sum
+            Set column to column + 1
+        End while
+        Set row to row + 1
+    End while
+    Return product
+End function
+
+rows = 0
+inner = 0
+columns = 0
+Read rows
+Read inner
+Read columns
+status = -1
+If rows >= 0 and rows <= 4096 and inner >= 0 and inner <= 4096 and columns >= 0 and columns <= 4096 then
+    If rows * inner <= 4096 and inner * columns <= 4096 and rows * columns <= 4096 then
+        left = newIntArray(rows * inner, 0)
+        right = newIntArray(inner * columns, 0)
+        i = 0
+        While i < length(left) do
+            value = 0
+            Read value
+            Set left[i] to value
+            Set i to i + 1
+        End while
+        Set i to 0
+        While i < length(right) do
+            value = 0
+            Read value
+            Set right[i] to value
+            Set i to i + 1
+        End while
+
+        product = multiply(left, right, rows, inner, columns)
+        Set i to 0
+        While i < length(product) do
+            Display product[i]
+            Set i to i + 1
+        End while
+        Set status to 0
+    End if
+End if
+Yield status

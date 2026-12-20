@@ -1,0 +1,9 @@
+Function increment(value: Int) returns Int
+    Set value to value + 1
+    Return value
+End function
+
+x = 10
+y = increment(x)
+Display x
+Yield y

@@ -1,0 +1,5 @@
+Function select<T>(first: T, second: T) returns T
+    Return first
+End function
+
+Yield select(1, true)

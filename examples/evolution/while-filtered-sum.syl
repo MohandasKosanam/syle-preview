@@ -1,0 +1,11 @@
+values = [1, 2, 3, 4, 5, 6]
+total = 0
+i = 0
+While i < length(values) do
+    x = values[i]
+    If x % 2 == 0 then
+        Set total to total + x
+    End if
+    Set i to i + 1
+End while
+Yield total

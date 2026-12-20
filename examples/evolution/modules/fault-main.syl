@@ -1,0 +1,4 @@
+Import "fault.syl" as checks
+
+values = [7]
+Yield checks::inspect(values)

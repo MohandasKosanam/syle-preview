@@ -1,0 +1,5 @@
+values = newIntArray(0, 0)
+For each value at index in values do
+    Display index + value
+End for
+Yield length(values)

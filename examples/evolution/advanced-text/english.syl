@@ -1,0 +1,11 @@
+word = "MADAM"
+text = "Hello World"
+pattern = "World"
+
+Display whether word is a palindrome
+
+position = Find first occurrence of pattern in text End find
+Yield Match option position with
+    Some index then index
+    None then -1
+End match

@@ -1,0 +1,29 @@
+Import "rules.syl" as rules
+
+Record ClassResult(count: Int, points: Int)
+
+course = "été"
+label = "term: marks"
+pattern = "marks"
+Display whether course is a palindrome is equal to true
+position = Find first occurrence of pattern in label End find
+Display Match option position with Some index then index None then -1 End match
+
+marks = [42, 75, 84, 39, 91]
+passing = rules::passing(marks, 50)
+merit = Count elements for mark in passing where mark is at least 80 End count
+points = Match result rules::verifyTotal(passing) with Ok total then total Error code then -code End match
+summary = New record ClassResult(length(passing), points)
+Display Field named count of summary
+Display Field named points of summary
+
+adjusted = Field named points of summary
+Repeat merit do
+    Increase adjusted by 10
+End repeat
+If length(passing) is less than length(marks) then
+    Decrease adjusted by length(marks) - length(passing)
+End if
+empty = newIntArray(0, 0)
+Display Match result rules::verifyTotal(empty) with Ok total then total Error code then -code End match
+Yield adjusted

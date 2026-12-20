@@ -1,0 +1,12 @@
+marks = [85, 32, 76, 25, 91]
+passingMark = 35
+passed = 0
+total = 0
+For each mark in marks do
+    If mark >= passingMark then
+        Set passed to passed + 1
+        Set total to total + mark
+    End if.
+End for.
+Display passed.
+Yield if passed > 0 then total / passed else 0

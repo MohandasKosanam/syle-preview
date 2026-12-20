@@ -1,0 +1,21 @@
+Function announce(value: Int) returns Int
+    Display value
+    Return value
+End function
+
+price = 125
+gross = announce(price * 8)
+Set price to 7
+net = gross - 100
+saved = net
+
+If saved == 900 then
+    higher = net > price
+    Display higher
+End if
+Repeat 2 do
+    next = net + 1
+    Display next
+End repeat
+Display net
+Yield 0

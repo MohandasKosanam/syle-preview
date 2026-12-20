@@ -1,0 +1,4 @@
+Import "iteration.syl" as iteration
+
+values = [10, 20, 30]
+Yield iteration::total(values)

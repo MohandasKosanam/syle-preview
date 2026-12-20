@@ -1,0 +1,21 @@
+Function announce(value: Int) returns Int
+    Display value
+    Return value
+End function
+
+price = 125
+Compute announce(price * 8) End compute
+Set price to 7
+Compute the result - 100 End compute
+saved = the result
+
+If saved is equal to 900 then
+    Compute the result is greater than price End compute
+    Display the result
+End if
+Repeat 2 do
+    Compute the result + 1 End compute
+    Display the result
+End repeat
+Display the result
+Yield 0

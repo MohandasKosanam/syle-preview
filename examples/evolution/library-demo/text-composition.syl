@@ -1,0 +1,16 @@
+Import "core/text.syl" as text
+
+greeting = "Olá, "
+audience = "世界"
+alternateAudience = "Syle"
+punctuation = "!"
+emptySuffix = ""
+
+Display text::isEmpty(emptySuffix)
+Display text::equalsEither(audience, alternateAudience, audience)
+
+withPunctuation = text::join3(greeting, audience, punctuation)
+withoutPunctuation = text::join3(greeting, audience, emptySuffix)
+Display withPunctuation
+Display withoutPunctuation
+Yield byteLength(withPunctuation)

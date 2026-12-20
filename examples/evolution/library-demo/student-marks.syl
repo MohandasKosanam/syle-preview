@@ -1,0 +1,35 @@
+Import "core/arrays.syl" as arrays
+
+Record Student(id: Int, total: Int, lowest: Int, highest: Int, passed: Bool)
+
+Function grade(id: Int, marks: borrow Array<Int>, passMark: Int) returns Student
+    subjectCount = length(marks)
+    total = arrays::sum(marks)
+    lowest = arrays::minimumOr(marks, 0)
+    highest = arrays::maximumOr(marks, 0)
+    passed = subjectCount > 0 and total >= passMark * subjectCount
+    Return New record Student(id, total, lowest, highest, passed)
+End function
+
+Function report(student: Student) returns Int
+    Display "Student ID"
+    Display Field named id of student
+    Display "Total marks"
+    Display Field named total of student
+    Display "Lowest mark"
+    Display Field named lowest of student
+    Display "Highest mark"
+    Display Field named highest of student
+    Display "Passed"
+    Display Field named passed of student
+    Return if Field named passed of student then 1 else 0
+End function
+
+firstMarks = [84, 73, 91]
+secondMarks = [58, 62, 47]
+first = grade(101, firstMarks, 60)
+second = grade(102, secondMarks, 60)
+passedCount = report(first) + report(second)
+Display "Students who passed"
+Display passedCount
+Yield 0

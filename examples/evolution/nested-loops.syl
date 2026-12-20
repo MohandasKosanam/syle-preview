@@ -1,0 +1,11 @@
+i = 0
+total = 0
+While i < 3 do
+    j = 0
+    While j < 4 do
+        Set total to total + 1
+        Set j to j + 1
+    End while
+    Set i to i + 1
+End while
+Yield total

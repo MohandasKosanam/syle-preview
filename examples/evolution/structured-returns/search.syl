@@ -1,0 +1,13 @@
+Function firstAtLeast(values: borrow Array<Int>, minimum: Int) returns Option<Int>
+    For each value at position in values do
+        If the current element is at least minimum then
+            Return Some of (the current index)
+        End if
+    End for
+    Return None of Int
+End function
+
+values = [17, 39, 52, 52, 90]
+Display Match option firstAtLeast(values, 50) with Some position then position None then -1 End match
+Display Match option firstAtLeast(values, 100) with Some position then position None then -1 End match
+Yield length(values)

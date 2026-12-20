@@ -1,0 +1,86 @@
+id	edition	source	input	p32	p64	drops	fail
+RC-001	evolution	@record-student	-	ok:38350a747275650a3130310a	ok:38350a747275650a3130310a	-	0
+RC-002	evolution	@record-copy	-	ok:33300a	ok:33300a	-	0
+RC-003	evolution	@record-mutation	-	ok:31300a3130300a32300a	ok:31300a3130300a32300a	-	0
+RC-004	evolution	@record-functions	-	ok:32350a	ok:32350a	-	0
+RC-005	evolution	@record-student-processing	-	ok:747275650a66616c73650a38350a	ok:747275650a66616c73650a38350a	-	0
+RC-006	evolution	@record-financial-calculation	-	ok:333734300a313030300a343734300a	ok:333734300a313030300a343734300a	-	0
+RC-007	evolution	@record-fault	-	R002:300a	R002:300a	2,1	0
+RC-008	evolution	@record-wide-lanes	-	ok:3131370a747275650a330a66616c73650a350a747275650a31310a747275650a310a	ok:3131370a747275650a330a66616c73650a350a747275650a31310a747275650a310a	-	0
+RC-009	evolution	Record P(x:Int,y:Int) p=New record P(-1,-2) Yield Field named x of p*Field named y of p	-	ok:320a	ok:320a	-	0
+RC-010	evolution	Record P(x:Int,y:Int) p=New record P(2,5) Set p to New record P(9,8) Yield Field named x of p+Field named y of p	-	ok:31370a	ok:31370a	-	0
+RC-011	evolution	Record P(x:Int,y:Int) p=New record P(2,5) q=New record P(7,8) Set p to q Set Field named y of q to 17 Yield Field named y of p	-	ok:380a	ok:380a	-	0
+RC-012	evolution	Record Flag(active:Bool,value:Int) f=New record Flag(false,7) Set Field named active of f to true Yield if Field named active of f then Field named value of f else 0	-	ok:370a	ok:370a	-	0
+RC-013	evolution	Record Flag(active:Bool,value:Int) f=New record Flag(true,7) Display Field named active of f Set Field named active of f to not Field named active of f Display Field named active of f Yield Field named value of f	-	ok:747275650a66616c73650a370a	ok:747275650a66616c73650a370a	-	0
+RC-014	evolution	Record P(x:Int,y:Int) p=New record P(1,2) Set p to p Yield Field named y of p	-	ok:320a	ok:320a	-	0
+RC-015	evolution	Record P(x:Int,y:Int) p=New record P(1,2) Set Field named x of p to Field named x of p+Field named y of p Yield Field named x of p	-	ok:330a	ok:330a	-	0
+RC-016	evolution	Record P(x:Int,y:Int) p=New record P(1,2) If true then Set Field named x of p to 10 else Set Field named y of p to 12 End if Yield Field named x of p+Field named y of p	-	ok:31320a	ok:31320a	-	0
+RC-017	evolution	Record P(x:Int,y:Int) p=New record P(1,2) i=0 While i<4 do Set Field named x of p to Field named x of p+i Set i to i+1 End while Yield Field named x of p	-	ok:370a	ok:370a	-	0
+RC-018	evolution	Record P(x:Int,y:Int) p=New record P(1,2) a=[4,5] For each v at i in a do Set Field named x of p to Field named x of p+v*i End for Yield Field named x of p	-	ok:360a	ok:360a	1	0
+RC-019	evolution	Record P(x:Int,y:Int) p=New record P(4,2) a=[1,2] Yield Sum of Field named x of p*v+i for v at i in a End sum	-	ok:31330a	ok:31330a	1	0
+RC-020	evolution	Record P(x:Int,y:Int) p=New record P(4,2) a=[1,2] Set Field named y of p to Sum of Field named x of p*v+i for v at i in a End sum Yield Field named y of p	-	ok:31330a	ok:31330a	1	0
+RC-021	evolution	Record P(x:Int,y:Int) a=[1,2] p=New record P(Sum of x for x in a End sum,a[0]) Yield Field named x of p+Field named y of p	-	ok:340a	ok:340a	1	0
+RC-022	evolution	Record P(x:Int,y:Int) p=New record P(4,2) a=newIntArray(Field named y of p,Field named x of p) Yield a[1]	-	ok:340a	ok:340a	1	0
+RC-023	evolution	Record P(x:Int,y:Int) Function f(p:P) returns P Set Field named x of p to 8 Return p End function p=New record P(1,2) q=f(p) Display Field named x of q Yield Field named x of p	-	ok:380a310a	ok:380a310a	-	0
+RC-024	evolution	Record P(x:Int,y:Int) Function f(p:P) returns P Return g(p) End function Function g(p:P) returns P Set Field named y of p to 8 Return p End function p=New record P(1,2) q=f(p) Yield Field named y of q	-	ok:380a	ok:380a	-	0
+RC-025	evolution	Record P(x:Int,y:Int) Function make(x:Int) returns P Return New record P(x,x+1) End function Function evaluate(a:P,n:Int,b:P) returns Int Return Field named x of a+n+Field named y of b End function Yield evaluate(make(3),10,make(12))	-	ok:32360a	ok:32360a	-	0
+RC-026	evolution	Record P(x:Int,y:Int) Function make(x:Int) returns P Return New record P(x,x+1) End function Function evaluate(a:P,b:P) returns P Return New record P(Field named x of a,Field named y of b) End function p=evaluate(make(3),make(12)) Yield Field named x of p+Field named y of p	-	ok:31360a	ok:31360a	-	0
+RC-027	evolution	Record P(x:Int,y:Int) Function num(x:Int) returns Int Display x Return x End function p=New record P(num(2),num(3)) Yield Field named x of p+Field named y of p	-	ok:320a330a350a	ok:320a330a350a	-	0
+RC-028	evolution	Record Flag(active:Bool,value:Int) Function check(x:Int) returns Bool Display x Return x>0 End function Function amount(x:Int) returns Int Display x Return x End function p=New record Flag(check(2),amount(4)) Display Field named active of p Yield Field named value of p	-	ok:320a340a747275650a340a	ok:320a340a747275650a340a	-	0
+RC-029	evolution	Record P(x:Int,y:Int) Function div(x:Int) returns Int Display x Return 10/x End function p=New record P(div(0),div(4)) Yield 0	-	R002:300a	R002:300a	-	0
+RC-030	evolution	Record P(x:Int,y:Int) Function div(x:Int) returns Int Display x Return 10/x End function p=New record P(div(5),div(0)) Yield 0	-	R002:350a300a	R002:350a300a	-	0
+RC-031	evolution	Record P(x:Int,y:Int) Function change(x:Int) returns Int Display x Return x*2 End function p=New record P(1,2) Set Field named x of p to change(7) Yield Field named x of p	-	ok:370a31340a	ok:370a31340a	-	0
+RC-032	evolution	Record P(x:Int,y:Int) Function change(x:Int) returns Int Display x Return 10/x End function p=New record P(1,2) Display Field named x of p Set Field named x of p to change(0) Yield Field named x of p	-	R002:310a300a	R002:310a300a	-	0
+RC-033	evolution	Record P(x:Int,y:Int) Function f(t:Text,p:P,a:borrow Array<Int>,q:P) returns P Display t Set Field named y of p to Field named x of q+a[0] Return p End function a=[2] p=f("held",New record P(1,3),a,New record P(7,9)) Yield Field named y of p	-	ok:68656c640a390a	ok:68656c640a390a	2,1	0
+RC-034	evolution	Record P(x:Int,y:Int) Function calc(n:Int) returns Int Display n t="body" Return n End function a=[1] p=New record P(calc(2),calc(4)) Yield Field named y of p	-	R006:320a340a	R006:320a340a	2,1	3
+RC-035	evolution	Record P(x:Int,y:Int) Function take(p:P,t:Text,n:Int) returns Int Display t Return Field named x of p End function t="owned" p=New record P(1,2) Display Field named x of p Yield take(p,t,10/0)	-	R002:310a	R002:310a	1	0
+RC-036	evolution	Record P(x:Int,y:Int) Function readValue(n:Int) returns Int Read n Return n End function p=New record P(7,readValue(0)) Yield Field named y of p	31380a	ok:31380a	ok:31380a	-	0
+RC-037	evolution	Record P(x:Int,y:Int) Function readValue(n:Int) returns Int Display n Read n Return n End function p=New record P(7,readValue(9)) Yield Field named y of p	3f0a	R003:390a	R003:390a	-	0
+RC-038	evolution	Record P(x:Int,y:Int) Function step(n:Int,p:P) returns P Set Field named x of p to Field named x of p+1 If n>0 then Set p to step(n-1,p) End if Return p End function q=step(127,New record P(0,9)) Yield Field named x of q	-	ok:3132380a	ok:3132380a	-	0
+RC-039	evolution	Record P(x:Int,y:Int) Function step(n:Int,p:P) returns P Set Field named x of p to Field named x of p+1 If n>0 then Set p to step(n-1,p) End if Return p End function q=step(128,New record P(0,9)) Yield Field named x of q	-	R005:-	R005:-	-	0
+RC-040	evolution	Record New(named:Int,record:Int) Function Field(p:New) returns Int Return Field named named of p+Field named record of p End function New=New record New(7,12) Yield Field(New)	-	ok:31390a	ok:31390a	-	0
+RC-041	evolution	New=3 Display New Display (7) Yield 0	-	ok:330a370a300a	ok:330a370a300a	-	0
+RC-042	evolution	Field=3 of=7 Display Field Display of result=1 Yield result	-	ok:330a370a310a	ok:330a370a310a	-	0
+RC-043	evolution	New=4 Display New record=3 Field=8 Display Field named=1 Yield New+record+named	-	ok:340a380a380a	ok:340a380a380a	-	0
+RC-044	evolution	Function New(v:Int) returns Int Return v+1 End function Function Field(v:Int) returns Int Return New(v)*2 End function Yield Field(7)	-	ok:31360a	ok:31360a	-	0
+RC-045	evolution	Record A(x:Int) Record B(x:Int) p=New record A(5) q=New record B(6) Yield Field named x of p+Field named x of q	-	ok:31310a	ok:31310a	-	0
+RC-046	evolution	Record A(x:Int). p=New record A(5). Yield Field named x of p.	-	ok:350a	ok:350a	-	0
+RC-047	evolution	Record P(x:Int,y:Int) p=New record P(2147483647,1) Yield Field named x of p+Field named y of p	-	R001:-	ok:323134373438333634380a	-	0
+RC-048	evolution	Record P(x:Int,y:Int) p=New record P(9223372036854775807,0) Yield Field named x of p	-	G008@37..56	ok:393232333337323033363835343737353830370a	-	0
+RC-049	evolution	Record P(x:Int,y:Int) p=New record P(1,2) Set Field named x of p to if false then 1/0 else 8 Yield Field named x of p	-	ok:380a	ok:380a	-	0
+RC-050	evolution	Record P(x:Int,y:Int) p=New record P(0,1) a=[2,3] If true then r=New record P(3,4) Set p to r End if Yield Field named y of p	-	ok:340a	ok:340a	1	0
+RC-051	evolution	Record P(x:Int,y:Int) Function small(p:P) returns Bool Return Field named x of p<10 End function p=New record P(4,5) a=[5,7] Yield Sum of x+i for x at i in a where small(p) End sum	-	ok:31330a	ok:31330a	1	0
+RC-052	evolution	Record A(Display:Int,Int:Bool) r=New record A(7,true) Display Field named Int of r Yield Field named Display of r	-	ok:747275650a370a	ok:747275650a370a	-	0
+RC-053	evolution	Record A(x:Int,x:Bool) Yield 0	-	G009@15..16/9..10	G009@15..16/9..10	-	0
+RC-054	evolution	Record A(x:Int) Record A(y:Int) Yield 0	-	G009@23..24/7..8	G009@23..24/7..8	-	0
+RC-055	evolution	Record P() Yield 0	-	G006@9..10	G006@9..10	-	0
+RC-056	evolution	Record P(x:Text) Yield 0	-	G006@11..15	G006@11..15	-	0
+RC-057	evolution	Record P(x:Array<Int>) Yield 0	-	G006@11..16	G006@11..16	-	0
+RC-058	evolution	Record P(x:P) Yield 0	-	G006@11..12	G006@11..12	-	0
+RC-059	evolution	Record P(x:Int,) Yield 0	-	G006@15..16	G006@15..16	-	0
+RC-060	evolution	Record Int(x:Int) Yield 0	-	G006@7..10	G006@7..10	-	0
+RC-061	evolution	Record borrow(x:Int) Yield 0	-	G006@7..13	G006@7..13	-	0
+RC-062	evolution	Record P(a:Int,b:Int,c:Int,d:Int,e:Int,f:Int,g:Int,h:Int,overflow:Int) Yield 0	-	C001@57..65	C001@57..65	-	0
+RC-063	evolution	v=1 Record P(x:Int) Yield v	-	G006@4..10	G006@4..10	-	0
+RC-064	evolution	Function f() returns Int Return 1 End function Record P(x:Int) Yield 0	-	G006@47..53	G006@47..53	-	0
+RC-065	evolution	p=New record Missing(5) Yield 0	-	G001@13..20	G001@13..20	-	0
+RC-066	evolution	Record P(x:Int,y:Int) p=New record P(5) Yield 0	-	G005@35..36	G005@35..36	-	0
+RC-067	evolution	Record P(x:Int,y:Int) p=New record P(5,6,7) Yield 0	-	G005@35..36	G005@35..36	-	0
+RC-068	evolution	Record P(x:Int,y:Int) p=New record P(true,6) Yield 0	-	G005@35..36	G005@35..36	-	0
+RC-069	evolution	Record P(x:Int,y:Int) p=New record P(5,6) Yield Field named unknown of p	-	G001@60..67	G001@60..67	-	0
+RC-070	evolution	Record P(x:Int,y:Int) p=New record P(5,6) Set Field named unknown of p to 7 Yield 0	-	G001@58..65	G001@58..65	-	0
+RC-071	evolution	Record P(x:Int,y:Int) p=New record P(5,6) Set Field named y of p to false Yield 0	-	G005@68..73	G005@68..73	-	0
+RC-072	evolution	t=1 Yield Field named y of t	-	G005@22..23	G005@22..23	-	0
+RC-073	evolution	Yield Field named y of absent	-	G001@23..29	G001@23..29	-	0
+RC-074	evolution	Record P(x:Int,y:Int) Function f(p:borrow P) returns Int Return 0 End function Yield 0	-	G006@42..43	G006@42..43	-	0
+RC-075	evolution	Record P(x:Int,y:Int) p=New record P(5,6) Display p Yield 0	-	G005@50..51	G005@50..51	-	0
+RC-076	evolution	Record P(x:Int,y:Int) p=New record P(5,6) Yield p	-	G005@48..49	G005@48..49	-	0
+RC-077	evolution	Record P(x:Int,y:Int) p=New record P(5,6) Yield if p==p then 1 else 0	-	G005@52..54	G005@52..54	-	0
+RC-078	evolution	Record P(x:Int,y:Int) p=New record P(5,6) q=if true then p else p Yield 0	-	G005@44..65	G005@44..65	-	0
+RC-079	evolution	Record A(x:Int) Record B(x:Int) p=New record A(5) q=New record B(6) Set p to q Yield 0	-	G005@72..73	G005@72..73	-	0
+RC-080	evolution	Record A(x:Int) Record B(x:Int) Function f(p:A) returns Int Return 0 End function q=New record B(6) Yield f(q)	-	G005@106..107	G005@106..107	-	0
+RC-081	evolution	Record A(x:Int) Record B(x:Int) Function f(p:A) returns B Return p End function Yield 0	-	G005@65..66	G005@65..66	-	0
+RC-082	evolution	Record P(x:Int,y:Int) p=New record P(5,6) a=[p] Yield 0	-	G005@45..46	G005@45..46	-	0
+RC-083	evolution	Record P(x:Int,y:Int) p=New record P(5,6) Read p Yield 0	-	G005@47..48	G005@47..48	-	0
+RC-084	evolution	Record P(x:Int,y:Int) p=New record P(5,6) Yield Field named x of p.y	-	G006@67..68	G006@67..68	-	0
+RC-085	genesis	Record A(x:Int) Yield 0	-	G006@10..11	G006@10..11	-	0

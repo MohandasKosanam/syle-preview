@@ -1,0 +1,15 @@
+Export Function wrap(message: Text) returns Result<Text>
+    Return Success of (message)
+End function
+
+Export Function failed(code: Int) returns Result<Text>
+    Return Failure of Text(code)
+End function
+
+Export Function relay(message: Result<Text>) returns Result<Text>
+    Return message
+End function
+
+Export Function optional(message: Text) returns Option<Text>
+    Return Some of (message)
+End function

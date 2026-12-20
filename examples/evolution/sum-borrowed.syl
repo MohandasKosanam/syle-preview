@@ -1,0 +1,7 @@
+Function totalOf(values: borrow Array<Int>) returns Int
+    Return Sum of x for x in values End sum
+End function
+
+values = [5, -3, 9]
+Display totalOf(values)
+Yield length(values)

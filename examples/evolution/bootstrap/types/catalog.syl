@@ -1,0 +1,195 @@
+Import "graph.syl" as graph
+
+Function word(bytes: borrow Array<Int>, at: Int) returns Int
+    Return bytes[at] + 256 * bytes[at + 1]
+End function
+
+Function same(left: borrow Array<Int>, right: borrow Array<Int>, size: Int) returns Bool
+    If length(left) != size or length(right) != size then Return false End if
+    index = 0
+    While index < size do
+        If left[index] != right[index] then Return false End if
+        Increase index by 1
+    End while
+    Return true
+End function
+
+Export Function find(book: borrow Array<Int>, owner: Int, kind: Int, address: Int, size: Int) returns Int
+    If size < 1 or size > 4096 then Return -1 End if
+    wanted = graph::sourceBytes(address, size)
+    slot = 8
+    Repeat book[0] do
+        If book[slot] == kind and book[slot + 1] == owner and book[slot + 3] == size then
+            candidate = graph::sourceBytes(book[slot + 2], size)
+            If same(wanted, candidate, size) then Return slot End if
+        End if
+        Increase slot by 8
+    End repeat
+    Return -1
+End function
+
+Function declare(book: borrow mutable Array<Int>, owner: Int, kind: Int, address: Int, size: Int, id: Int, mode: Int) returns Int
+    If size < 1 or size > 4096 or book[0] >= 511 then Return -108 End if
+    If find(book, owner, kind, address, size) >= 0 then Return -9 End if
+    If (kind == 25 or kind == 30) and find(book, owner, 71, address, size) >= 0 then Return -9 End if
+    slot = 8 * (book[0] + 1)
+    Set book[slot] to kind
+    Set book[slot + 1] to owner
+    Set book[slot + 2] to address
+    Set book[slot + 3] to size
+    Set book[slot + 4] to id
+    Set book[slot + 5] to mode
+    Set book[0] to book[0] + 1
+    Return slot
+End function
+
+Export Function modeOf(book: borrow Array<Int>, owner: Int, sourceBase: Int, tag: Int, first: Int, last: Int) returns Int
+    If tag >= 8 and tag <= 10 then Return tag + 256 End if
+    If tag != 4 then Return tag End if
+    layout = find(book, owner, 30, sourceBase + first, last - first)
+    Return if layout < 0 then -6 else 8 + book[layout + 4]
+End function
+
+Function declarations(directory: borrow Array<Int>, edges: borrow Array<Int>, book: borrow mutable Array<Int>,
+    refs: borrow mutable Array<Int>, modes: borrow mutable Array<Int>, owner: Int, sourceBase: Int,
+    stream: Int, size: Int, count: Int, frame: Int) returns Int
+    event = 0
+    edge = 0
+    layout = 0
+    signature = 0
+    phase = 0
+    While event < count do
+        item = graph::parsedBytes(stream + 12 + 18 * event, 18)
+        If length(item) != 18 then Return -109 End if
+        op = item[0]
+        tag = item[1]
+        first = word(item, 2)
+        last = word(item, 4)
+        a = word(item, 10)
+        b = word(item, 12)
+        If first >= last or last > size then Return -109 End if
+        Set refs[768] to first
+        Set refs[769] to last
+        Set refs[770] to op
+        If op == 71 then
+            If phase != 0 or frame != 0 or edge >= directory[12 * owner + 7] then Return -109 End if
+            target = edges[6 * (directory[12 * owner + 6] + edge)]
+            slot = declare(book, owner, 71, sourceBase + a, b - a, target, 0)
+            If slot < 0 then Return slot End if
+            Increase edge by 1
+        else
+            If op == 28 or op == 29 then
+                If frame != 0 or phase > 1 then Return -109 End if
+                If book[3] >= 16 then Return -108 End if
+                Set phase to 1
+                nextId = book[3]
+                slot = declare(book, owner, 28, sourceBase + first, last - first, nextId, op)
+                If slot < 0 then Return slot End if
+                Set book[3] to book[3] + 1
+            else
+                If op == 30 then
+                    If frame != 0 or phase > 2 or layout != 0 or book[2] >= 256 then Return -109 End if
+                    Set phase to 2
+                    nextId = book[2]
+                    Set layout to declare(book, owner, 30, sourceBase + first, last - first, nextId, 0)
+                    If layout < 0 then Return layout End if
+                    Set refs[512 + book[2]] to layout
+                    Set book[2] to book[2] + 1
+                else
+                    If op == 31 then
+                        If layout == 0 or book[layout + 7] >= 8 or (tag != 1 and tag != 2) then Return -109 End if
+                        recordOwner = 100 + book[layout + 4]
+                        fieldId = book[layout + 7]
+                        slot = declare(book, recordOwner, 31, sourceBase + first, last - first, fieldId, tag)
+                        If slot < 0 then Return slot End if
+                        Set book[layout + 7] to book[layout + 7] + 1
+                    else
+                        If op == 32 then
+                            If layout == 0 or book[layout + 7] == 0 then Return -109 End if
+                            Set layout to 0
+                        else
+                            If layout != 0 then Return -109 End if
+                            If op != 25 and op != 26 then Exit loop End if
+                            If tag == 4 and (a >= b or b > size) then Return -109 End if
+                            mode = modeOf(book, owner, sourceBase, tag, a, b)
+                            If mode < 0 then Return mode End if
+                            If op == 25 then
+                                If event != 0 or book[1] >= 512 then Return -109 End if
+                                published = word(item, 16)
+                                If published > 1 or (published == 1 and tag == 4) then Return -5 End if
+                                nextId = book[1]
+                                Set signature to declare(book, owner, 25, sourceBase + first, last - first, nextId, published)
+                                If signature < 0 then Return signature End if
+                                Set refs[book[1]] to signature
+                                Set book[1] to book[1] + 1
+                                Set book[signature + 6] to book[5]
+                                If book[5] >= 4096 then Return -108 End if
+                                Set modes[book[5]] to mode
+                                Set book[5] to book[5] + 1
+                            else
+                                If signature == 0 or book[signature + 7] >= 64 or book[5] >= 4096 then Return -108 End if
+                                If tag == 4 and book[signature + 5] == 1 then Return -5 End if
+                                Set book[signature + 7] to book[signature + 7] + 1
+                                Set modes[book[5]] to mode
+                                Set book[5] to book[5] + 1
+                            End if
+                        End if
+                    End if
+                End if
+            End if
+        End if
+        Increase event by 1
+    End while
+    If layout != 0 or (frame == 0 and edge != directory[12 * owner + 7]) then Return -109 End if
+    If signature != 0 then Return 1 End if
+    Return if event == count then 0 else 2
+End function
+
+Export Function collect(directory: borrow mutable Array<Int>, edges: borrow Array<Int>, order: borrow Array<Int>,
+    book: borrow mutable Array<Int>, refs: borrow mutable Array<Int>, modes: borrow mutable Array<Int>, units: Int) returns Int
+    id = 0
+    Repeat units do
+        owner = order[id]
+        base = owner * 12
+        cursor = directory[base + 4]
+        finish = cursor + directory[base + 5]
+        sourceSize = 0
+        frames = 0
+        root = false
+        While cursor < finish do
+            If frames >= 256 or book[6] >= 1024 then Return -108 End if
+            heading = graph::parsedBytes(cursor, 12)
+            If length(heading) != 12 or word(heading, 0) != 22867 or word(heading, 2) != 20549
+                or word(heading, 4) != 517 or word(heading, 6) != 256 then Return -109 End if
+            size = word(heading, 8)
+            count = word(heading, 10)
+            following = cursor + 16 + 18 * count
+            If count > 4000 or size > 36855 or sourceSize + size > directory[base + 3] or following > finish then Return -109 End if
+            If size == 0 and (frames != 0 or following != finish) then Return -109 End if
+            footer = graph::parsedBytes(following - 4, 4)
+            If length(footer) != 4 or word(footer, 0) != 20292 or word(footer, 2) != 17742 then Return -109 End if
+            Set book[4] to owner
+            Set book[7] to sourceSize
+            Set refs[768] to 0
+            Set refs[769] to 0
+            Set refs[770] to 0
+            kind = declarations(directory, edges, book, refs, modes, owner, directory[base + 2] + sourceSize,
+                cursor, size, count, frames)
+            If kind < 0 then Return kind End if
+            If kind == 0 and frames != 0 and (count != 0 or following != finish) then Return -109 End if
+            If kind == 2 then
+                If id != 0 or following != finish then Return -6 End if
+                Set root to true
+            End if
+            Set cursor to following
+            Increase sourceSize by size
+            Increase frames by 1
+            Set book[6] to book[6] + 1
+        End while
+        If frames == 0 or sourceSize != directory[base + 3] then Return -109 End if
+        If id == 0 and not root then Return -11 End if
+        Set directory[base + 9] to frames
+        Increase id by 1
+    End repeat
+    Return 0
+End function

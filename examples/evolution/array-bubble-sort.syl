@@ -1,0 +1,21 @@
+numbers = [4, -1, 8, 4, 0]
+remaining = length(numbers)
+While remaining > 1 do
+    i = 0
+    While i + 1 < remaining do
+        left = numbers[i]
+        right = numbers[i + 1]
+        If left > right then
+            Set numbers[i] to right
+            Set numbers[i + 1] to left
+        End if
+        Set i to i + 1
+    End while
+    Set remaining to remaining - 1
+End while
+i = 0
+While i < length(numbers) do
+    Display numbers[i]
+    Set i to i + 1
+End while
+Yield 0

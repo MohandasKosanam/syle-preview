@@ -1,0 +1,117 @@
+id	edition	source_or_example	stdin_hex	p32	p64
+FN-001	evolution	@add	-	ok:33300a	ok:33300a
+FN-002	evolution	@answer	-	ok:34320a	ok:34320a
+FN-003	evolution	@recursive-factorial	-	ok:3132300a	ok:3132300a
+FN-004	evolution	@recursive-factorial-english	-	ok:3132300a	ok:3132300a
+FN-005	evolution	@recursive-fibonacci	-	ok:35350a	ok:35350a
+FN-006	evolution	@gcd	-	ok:360a	ok:360a
+FN-007	evolution	@interactive-square	370a	ok:456e74657220616e20696e74656765723a0a34390a	ok:456e74657220616e20696e74656765723a0a34390a
+FN-008	evolution	@parity	-	ok:310a	ok:310a
+FN-009	evolution	@isolation	-	ok:31300a31310a	ok:31300a31310a
+FN-010	evolution	Function f(x:Int) returns Int Return x End function Yield f(f(-3))	-	ok:2d330a	ok:2d330a
+FN-011	evolution	Function f(x:Int) returns Int Return x End function f=4 Yield f(f)	-	ok:340a	ok:340a
+FN-012	evolution	Function f(x:Int) returns Int Return x End function Yield f ( 8 ).	-	ok:380a	ok:380a
+FN-013	evolution	Function f(x:Int) returns Int Return x End function x=f(3) Set x to f(x+2) Yield x	-	ok:350a	ok:350a
+FN-014	evolution	Function f(x:Int) returns Int Return x End function Yield f(2)*f(3)+1	-	ok:370a	ok:370a
+FN-015	evolution	Function f(x:Int) returns Int Return x End function Yield f(if false then 1/0 else 3)	-	ok:330a	ok:330a
+FN-016	evolution	Function b(x:Bool) returns Bool Return not x End function Display b(true) Yield 0	-	ok:66616c73650a300a	ok:66616c73650a300a
+FN-017	evolution	Function b(x:Bool) returns Bool Return not x End function Yield if b(false) and b(b(true)) then 4 else 0	-	ok:340a	ok:340a
+FN-018	evolution	Function b(x:Bool) returns Bool Return not x End function If b(false) then Display 2 End if Yield 0	-	ok:320a300a	ok:320a300a
+FN-019	evolution	Function f(x:Int) returns Int Return x End function i=0 While f(i)<3 do Set i to f(i+1) End while Yield i	-	ok:330a	ok:330a
+FN-020	evolution	Function f(x:Bool) returns Bool Set x to not x Return x End function x=true Display f(x) Display x Yield 0	-	ok:66616c73650a747275650a300a	ok:66616c73650a747275650a300a
+FN-021	evolution	Function f() returns Int Return g(7) End function Function g(x:Int) returns Int Return x+1 End function Yield f()	-	ok:380a	ok:380a
+FN-022	evolution	Function f() returns Int Display 99 Return 1/0 End function Yield 1	-	ok:310a	ok:310a
+FN-023	evolution	Function f() returns Int If true then a=2 Display a else a=3 End if a=4 Return a End function Yield f()	-	ok:320a340a	ok:320a340a
+FN-024	evolution	Function f(x:Int) returns Int Read x Return x End function x=2 Display f(x) Yield x	370a	ok:370a320a	ok:370a320a
+FN-025	evolution	Function f() returns Int x=0 Read x Return x End function Yield f()-f()	380d0a330a	ok:350a	ok:350a
+FN-026	evolution	Function f() returns Int Display "λ" Return 1 End function Yield f()+f()	-	ok:cebb0acebb0a320a	ok:cebb0acebb0a320a
+FN-027	evolution	Function mark(x:Int) returns Int Display x Return x End function Function other() returns Int Display 2 Return 2 End function Function pair(a:Int,b:Int) returns Int Display 3 Return a*10+b End function Yield pair(mark(1),other())	-	ok:310a320a330a31320a	ok:310a320a330a31320a
+FN-028	evolution	Function mark(x:Int) returns Int Display x Return x End function Yield mark(mark(1)+mark(2))	-	ok:310a320a330a330a	ok:310a320a330a330a
+FN-029	evolution	Function bad() returns Bool Display 99 Return 1/0==0 End function Yield if false and bad() then 1 else 2	-	ok:320a	ok:320a
+FN-030	evolution	Function bad() returns Bool Display 99 Return 1/0==0 End function Yield if true || bad() then 3 else 4	-	ok:330a	ok:330a
+FN-031	evolution	Function bad() returns Bool Display 99 Return 1/0==0 End function Display if true then false else bad() Yield 1	-	ok:66616c73650a310a	ok:66616c73650a310a
+FN-032	evolution	Function bad() returns Bool Display 99 Return 1/0==0 End function While false do Display bad() End while Yield 0	-	ok:300a	ok:300a
+FN-033	evolution	Function bad() returns Bool Display 99 Return 1/0==0 End function Display 7 Display bad() Yield 1	-	R002:370a39390a	R002:370a39390a
+FN-034	evolution	Function mark(x:Int) returns Int Display x Return x End function Yield mark(1/0)+mark(9)	-	R002:-	R002:-
+FN-035	evolution	Function mark(x:Int) returns Int Display x Return x End function Yield mark(1)+mark(1/0)	-	R002:310a	R002:310a
+FN-036	evolution	Function f(n:Int) returns Int Return if n==0 then 0 else 1+f(n-1) End function Yield f(127)	-	ok:3132370a	ok:3132370a
+FN-037	evolution	Function f(n:Int) returns Int Return if n==0 then 0 else 1+f(n-1) End function Yield f(127)+f(127)	-	ok:3235340a	ok:3235340a
+FN-038	evolution	Function f(n:Int) returns Int Return if n==0 then 0 else 1+f(n-1) End function Display 5 Yield f(128)	-	R005:350a	R005:350a
+FN-039	evolution	Function a() returns Int Return b() End function Function b() returns Int Return a() End function Yield a()	-	R005:-	R005:-
+FN-040	evolution	Function f(n:Int) returns Int Display n x=n+2 Return if n==0 then x else f(n-1)+x End function Yield f(3)	-	ok:330a320a310a300a31340a	ok:330a320a310a300a31340a
+FN-041	evolution	Function f(n:Int) returns Int Display n Return if n==0 then 1/0 else f(n-1) End function Yield f(2)	-	R002:320a310a300a	R002:320a310a300a
+FN-042	evolution	Function f(n:Int) returns Int Return if n==0 then 2147483647 else f(n-1)+1 End function Yield f(1)	-	R001:-	ok:323134373438333634380a
+FN-043	evolution	Function f(n:Int) returns Int Return if n==0 then 3037000500 else f(n-1)*3037000500 End function Yield f(1)	-	G008@50..60	R001:-
+FN-044	evolution	Function f(x:Int) returns Int Display x Read x Return x End function Yield f(2)	6261640a	R003:320a	R003:320a
+FN-045	evolution	Function f(x:Int) returns Int Return x. End function. Yield f(-2147483648).	-	ok:2d323134373438333634380a	ok:2d323134373438333634380a
+FN-046	evolution	Function f(x:Int,y:Bool,z:Int,w:Bool,v:Int) returns Int Return if y and not w then x+z*v else 0 End function Yield f(1,true,2,false,3)	-	ok:370a	ok:370a
+FN-047	evolution	Function Function(Return:Int) returns Int Return Return End function Yield Function(3)	-	ok:330a	ok:330a
+FN-048	evolution	Function=1 Return=2 returns=3 function=4 Int=5 Bool=6 Yield Function+Return+returns+function+Int+Bool	-	ok:32310a	ok:32310a
+FN-049	evolution	Function Display(Read:Int) returns Int Return Read End function Display Display(4) Yield 1	-	ok:340a310a	ok:340a310a
+FN-050	evolution	Function f() returns Int Return 1 End function Function F() returns Int Return 2 End function Yield f()+F()	-	ok:330a	ok:330a
+FN-051	evolution	Function f(n:Int) returns Int Return if n==0 then 0 else f(n-1) End function Yield f(0)	-	ok:300a	ok:300a
+FN-052	evolution	Function f() returns Int Return f(1/0) End function Yield 0	-	G005@32..33	G005@32..33
+FN-053	evolution	Function f(x:Int) returns Int Return f(1/0) End function Yield f(0)	-	R002:-	R002:-
+FN-054	evolution	Function f(n:Int) returns Int Return f(if n==127 then 1/0 else n+1) End function Yield f(0)	-	R002:-	R002:-
+FN-055	evolution	Function f(x:Int) returns Int While x>0 do y=x Set x to y-1 End while Return x End function Yield f(4)	-	ok:300a	ok:300a
+FN-056	evolution	Function f(x:Int) returns Int Return x End function Yield f(2147483647)+1	-	R001:-	ok:323134373438333634380a
+FN-057	evolution	Function f(x:Int) returns Int Return x End function Function f() returns Bool Return true End function Yield 0	-	G009@61..62	G009@61..62
+FN-058	evolution	Function f(x:Int,x:Bool) returns Int Return x End function Yield 0	-	G009@17..18	G009@17..18
+FN-059	evolution	Yield missing()	-	G001@6..13	G001@6..13
+FN-060	evolution	x=2 Yield x()	-	G001@10..11	G001@10..11
+FN-061	evolution	Function f(x:Int) returns Int Return x End function Yield f	-	G001@58..59	G001@58..59
+FN-062	evolution	Function f(x:Int) returns Int Return x End function Yield f()	-	G005@58..59	G005@58..59
+FN-063	evolution	Function f(x:Int) returns Int Return x End function Yield f(1,2)	-	G005@58..59	G005@58..59
+FN-064	evolution	Function f(x:Int) returns Int Return x End function Yield f(true)	-	G005@58..59	G005@58..59
+FN-065	evolution	Function f() returns Int Return false End function Yield 0	-	G005@32..37	G005@32..37
+FN-066	evolution	Function f() returns Bool Return 1 End function Yield 0	-	G005@33..34	G005@33..34
+FN-067	evolution	Function f() returns Bool Return true End function Yield f()	-	G005@57..60	G005@57..60
+FN-068	evolution	Function f() returns Int Return x End function x=2 Yield f()	-	G001@32..33	G001@32..33
+FN-069	evolution	Function f() returns Int x=2 Return x End function Yield x	-	G001@57..58	G001@57..58
+FN-070	evolution	Function f() returns Int Return x End function Function g(x:Int) returns Int Return f() End function Yield g(1)	-	G001@32..33	G001@32..33
+FN-071	evolution	Function f() returns Int If true then x=2 End if Return x End function Yield 0	-	G001@56..57	G001@56..57
+FN-072	evolution	Function f() returns Int While false do x=2 End while Return x End function Yield 0	-	G001@61..62	G001@61..62
+FN-073	evolution	Function f(x:Int) returns Int x=1 Return x End function Yield 0	-	G009@30..31	G009@30..31
+FN-074	evolution	Function f(x:Int) returns Int If true then x=2 End if Return x End function Yield 0	-	G009@43..44	G009@43..44
+FN-075	evolution	Function f(x:Int) returns Int Set x to false Return x End function Yield 0	-	G005@34..35	G005@34..35
+FN-076	evolution	Function f(x:Bool) returns Bool Read x Return x End function Yield 0	-	G005@37..38	G005@37..38
+FN-077	evolution	Function f() returns Int Return missing() End function Yield 0	-	G001@32..39	G001@32..39
+FN-078	evolution	Yield if true then 1 else unknown()	-	G001@26..33	G001@26..33
+FN-079	evolution	Function f(x:Int) returns Int Return x End function Yield if true then 1 else f(false)	-	G005@78..79	G005@78..79
+FN-080	evolution	Function f() returns Int End function Yield 0	-	G006@25..28	G006@25..28
+FN-081	evolution	Function f() returns Int Yield 1 End function Yield 0	-	G011@25..30	G011@25..30
+FN-082	evolution	Return 1 Yield 0	-	G011@0..6	G011@0..6
+FN-083	evolution	Function f() returns Int If true then Return 1 End if Return 2 End function Yield 0	-	G011@38..44	G011@38..44
+FN-084	evolution	Function f() returns Int While true do Return 1 End while Return 2 End function Yield 0	-	G011@39..45	G011@39..45
+FN-085	evolution	Function f() returns Int Return 1 Return 2 End function Yield 0	-	G006@34..40	G006@34..40
+FN-086	evolution	Function f() returns Int Return 1 Display 2 End function Yield 0	-	G006@34..41	G006@34..41
+FN-087	evolution	Function f() returns Int Function g() returns Int Return 1 End function Return 2 End function Yield 0	-	G006@25..33	G006@25..33
+FN-088	evolution	x=1 Function f() returns Int Return 2 End function Yield 0	-	G006@4..12	G006@4..12
+FN-089	evolution	Function () returns Int Return 1 End function Yield 0	-	G006@9..10	G006@9..10
+FN-090	evolution	Function f returns Int Return 1 End function Yield 0	-	G006@11..18	G006@11..18
+FN-091	evolution	Function f(x) returns Int Return 1 End function Yield 0	-	G006@12..13	G006@12..13
+FN-092	evolution	Function f(x:String) returns Int Return 1 End function Yield 0	-	G006@13..19	G006@13..19
+FN-093	evolution	Function f() returns int Return 1 End function Yield 0	-	G006@21..24	G006@21..24
+FN-094	evolution	Function f() Int Return 1 End function Yield 0	-	G006@13..16	G006@13..16
+FN-095	evolution	Function f(x:Int,) returns Int Return 1 End function Yield 0	-	G006@17..18	G006@17..18
+FN-096	evolution	Function f(x:Int y:Int) returns Int Return 1 End function Yield 0	-	G006@17..18	G006@17..18
+FN-097	evolution	Function f(x:Int=1) returns Int Return 1 End function Yield 0	-	G006@13..16	G006@13..16
+FN-098	evolution	Function f(x:Int) returns Int Return x End function Yield f(1,)	-	G004@62..63	G004@62..63
+FN-099	evolution	Function f(x:Int) returns Int Return x End function Yield f(,1)	-	G004@60..61	G004@60..61
+FN-100	evolution	Function f(x:Int) returns Int Return x End function Yield f(1 2)	-	G006@62..63	G006@62..63
+FN-101	evolution	Function f(x:Int) returns Int Return x End function Yield f(1	-	G006@61..61	G006@61..61
+FN-102	evolution	Function f() returns Int Return End function Yield 1	-	G006@36..44	G006@36..44
+FN-103	evolution	Function f() returns Int Return 1 End if Yield 1	-	G006@38..40	G006@38..40
+FN-104	evolution	Function f() returns Int Return 1 Yield 1	-	G006@34..39	G006@34..39
+FN-105	evolution	Function f(x:Int) returns Int Return x End function 	-	G011@52..52	G011@52..52
+FN-106	evolution	Function f(x:Int) returns Int Return x End function f(1) Yield 0	-	G002@52..53	G002@52..53
+FN-107	evolution	Function f(x:Int) returns Int Return x End function Yield f(1)(2)	-	G006@62..63	G006@62..63
+FN-108	genesis	Function f(x:Int) returns Int Return x End function Yield f(1)	-	G006@12..13	G006@12..13
+FN-109	genesis	Yield f(1)	-	G006@7..8	G006@7..8
+FN-110	evolution	Function f() returns Int Return 1.. End function Yield 0	-	G010@34..35	G010@34..35
+FN-111	evolution	Function f() returns Int Return 1 End function Yield 0,1	-	G006@54..55	G006@54..55
+FN-112	evolution	Function Yield() returns Int Return 1 End function Yield 0	-	G006@9..14	G006@9..14
+FN-113	evolution	Function f(x:Int) returns Int Return x End function Yield f("x")	-	G004@60..63	G004@60..63
+FN-114	evolution	Function f() returns Int Return 1 End Yield 0	-	G006@38..43	G006@38..43
+FN-115	evolution	Function readOne() returns Int x=0 Read x Return x End function Display if true then 1 else readOne() Yield readOne()	390a	ok:310a390a	ok:310a390a
+FN-116	evolution	Function pair(x:Int,y:Int) returns Int Display 0 Return x+y End function Function mark() returns Int Display 1 Return 2 End function Yield pair(1/0,mark())	-	R002:-	R002:-

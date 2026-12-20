@@ -1,0 +1,1 @@
+price=0 quantity=0 Read price Read quantity total=price*quantity Display "Subtotal:" Display total Set total to total-2 Yield total

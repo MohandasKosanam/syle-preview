@@ -1,0 +1,9 @@
+Require input file source
+
+Read offset as Int
+Read requested as Int
+bytes = Read bytes from source at offset offset up to requested End read
+For each byte at index in bytes do
+    Display offset + index, ": ", byte
+End for
+Yield length(bytes)

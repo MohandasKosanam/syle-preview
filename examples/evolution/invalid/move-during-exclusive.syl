@@ -1,0 +1,5 @@
+Function update(held: borrow mutable Array<Int>, owned: Array<Int>) returns Int
+    Return length(held) + length(owned)
+End function
+values = [1]
+Yield update(values, values)

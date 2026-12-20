@@ -1,0 +1,5 @@
+first = "Hello"
+second = clone(first)
+Display first
+Display second
+Yield 0

@@ -1,0 +1,21 @@
+Function selector(tag: Bool) returns Option<Int>
+    Display "selector"
+    Return if tag then Some of (8) else None of Int
+End function
+
+Function show(value: Int) returns Int
+    Display "chosen"
+    Return value
+End function
+
+left = Match option selector(true) with
+    Some value then show(value)
+    None then 1 / 0
+End match
+right = Match option selector(false) with
+    Some unused then 1 / 0
+    None then show(2)
+End match
+failure = Failure of Int(-5)
+Display Match result failure with Ok value then value Error code then code End match
+Yield left + right

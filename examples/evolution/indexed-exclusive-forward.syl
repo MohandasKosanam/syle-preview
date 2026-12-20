@@ -1,0 +1,12 @@
+Function update(values: borrow mutable Array<Int>) returns Int
+    total = 0
+    For each value at index in values do
+        Set total to total + value * index
+    End for
+    Set values[0] to total
+    Return total
+End function
+
+values = [5, 7, 8]
+Display update(values)
+Yield values[0]

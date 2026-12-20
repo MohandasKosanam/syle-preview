@@ -1,0 +1,2 @@
+values = [4, 7, 11, 13]
+Yield Sum of value + index for value at index in values where index % 2 == 1 End sum

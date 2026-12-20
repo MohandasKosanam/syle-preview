@@ -1,0 +1,15 @@
+Function find(numbers: borrow Array<Int>, target: Int) returns Int
+    i = 0
+    found = -1
+    While i < length(numbers) and found == -1 do
+        If numbers[i] == target then
+            Set found to i
+        End if
+        Set i to i + 1
+    End while
+    Return found
+End function
+
+numbers = [8, 3, 7, 3]
+Display find(numbers, 7)
+Yield find(numbers, 4)

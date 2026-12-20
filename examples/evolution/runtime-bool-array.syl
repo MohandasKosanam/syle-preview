@@ -1,0 +1,4 @@
+flags = newBoolArray(3, false)
+Set flags[1] to true
+Display flags[1]
+Yield length(flags)

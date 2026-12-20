@@ -1,0 +1,10 @@
+Export Function subtotal(costs: borrow Array<Int>, cap: Int) returns Int
+    total = 0
+    For each amount at offset in costs do
+        If the current element is at most 0 then Continue loop End if
+        Compute total + the current element End compute
+        If the result is greater than cap then Exit loop End if
+        Set total to the result
+    End for
+    Return total
+End function

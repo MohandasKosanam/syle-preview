@@ -1,0 +1,8 @@
+Function forward(value: Text) returns Text
+    Return value
+End function
+
+original = "Hello"
+result = forward(original)
+Display result
+Yield 0

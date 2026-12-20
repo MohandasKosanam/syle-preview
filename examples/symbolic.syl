@@ -1,0 +1,1 @@
+left = 7 right = 5 total = left + right Yield if total > 10 then total else 0

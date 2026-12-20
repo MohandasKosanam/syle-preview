@@ -1,0 +1,7 @@
+values = [10, 20, 30, 40]
+index = 0
+While index < length(values) do
+    Set values[index] to values[index] * 2
+    Set index to index + 1
+End while
+Yield Sum of value for value in values End sum

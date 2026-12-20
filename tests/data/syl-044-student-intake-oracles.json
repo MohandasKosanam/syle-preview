@@ -1,0 +1,43 @@
+{
+  "fixtureVersion": 1,
+  "scope": "Development fixture for independent Evolution implementations",
+  "sources": [
+    {
+      "name": "student-intake.syl",
+      "sha256": "3ea1c055fd8e6b00f2785bad16888b31cf525a8eda115da4d5ff4c63f0ea2cbe"
+    },
+    {
+      "name": "student-intake-conventional.syl",
+      "sha256": "3c48cd852f7d5928fc974f0d50b8d46e0a8e1f1fbf5f81e6205c0ad69000e164"
+    },
+    {
+      "name": "selection.syl",
+      "sha256": "4d227bd6cb9119f1bf2f9bc529a02f8937464d42777a555534b34f3215743ded"
+    }
+  ],
+  "entries": [
+    "student-intake.syl",
+    "student-intake-conventional.syl"
+  ],
+  "imports": [
+    "selection.syl"
+  ],
+  "cases": [
+    {
+      "id": "success",
+      "stdinHex": "c3a974c3a9f09f9982c3a974c3a90d0a36300a66616c73650a",
+      "semanticYield": "151",
+      "windowsP64Exit": 0,
+      "windowsP64StdoutHex": "5265706f727420c3a974c3a9f09f9982c3a974c3a90a4c6162656c207363616c61727320370a50617373696e67206d61726b73203135310a3135310a",
+      "windowsP64StderrHex": ""
+    },
+    {
+      "id": "recovered",
+      "stdinHex": "ff0a36300a74727565",
+      "semanticYield": "247",
+      "windowsP64Exit": 0,
+      "windowsP64StdoutHex": "5265706f727420756e617661696c61626c650a4c6162656c207363616c6172732031310a50617373696e67206d61726b73203234370a3234370a",
+      "windowsP64StderrHex": ""
+    }
+  ]
+}

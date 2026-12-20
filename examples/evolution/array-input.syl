@@ -1,0 +1,17 @@
+size = 0
+Read size
+values = newIntArray(size, 0)
+i = 0
+While i < length(values) do
+    value = 0
+    Read value
+    Set values[i] to value
+    Set i to i + 1
+End while
+
+Set i to 0
+While i < length(values) do
+    Display values[i]
+    Set i to i + 1
+End while
+Yield length(values)

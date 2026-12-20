@@ -1,0 +1,15 @@
+Display "Enter an integer"
+outcome = Read line as Int End read
+code = Match result outcome with Ok number then 0 Error error then error End match
+While code != 0 and code != 2 do
+    Display "Invalid integer (code ", code, "). Try again"
+    Set outcome to Read line as Int End read
+    Set code to Match result outcome with Ok number then 0 Error error then error End match
+End while
+If code == 0 then
+    number = Match result outcome with Ok value then value Error error then 0 End match
+    Display "Accepted: ", number
+else
+    Display "No integer supplied"
+End if
+Yield code

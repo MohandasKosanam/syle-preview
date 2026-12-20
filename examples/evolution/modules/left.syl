@@ -1,0 +1,9 @@
+Import "calculations.syl" as numbers
+
+Export Function score(values: borrow Array<Int>) returns Int
+    Return twice(numbers::total(values))
+End function
+
+Function twice(value: Int) returns Int
+    Return value * 2
+End function

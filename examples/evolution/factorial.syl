@@ -1,0 +1,7 @@
+n = 5
+result = 1
+While n > 1 do
+    Set result to result * n
+    Set n to n - 1
+End while
+Yield result

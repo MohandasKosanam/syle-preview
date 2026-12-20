@@ -1,0 +1,7 @@
+x = 10
+If x > 5 then
+    Set x to x * 2
+else
+    Set x to 0
+End if
+Yield x

@@ -1,0 +1,10 @@
+Import "search.syl" as search
+
+values = [7, 3, 7, 9]
+empty = newIntArray(0, 0)
+present = search::find(values, 7)
+absent = search::find(values, 6)
+emptyResult = search::find(empty, 7)
+Display Match option present with Some index then index None then -1 End match
+Display Match option absent with Some index then index None then -1 End match
+Yield Match option emptyResult with Some index then index None then -1 End match

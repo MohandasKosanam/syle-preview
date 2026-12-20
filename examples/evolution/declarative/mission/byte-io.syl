@@ -1,0 +1,35 @@
+Import "rules.syl" as rules
+Import "structured-rules.syl" as structured
+Import "mutable-rules.syl" as settlements
+Define expression settlement version 1 "the settled cost of {values}" using settlements::settle(values) End expression
+Use expression settlement version 1
+
+Require input file reference
+Require output file transcript
+
+policy = Read bytes from reference at offset 0 up to 4096 End read
+Assert length(policy) > 0
+threshold = policy[0]
+Assert threshold <= 100
+Write bytes from policy to transcript End write
+Display "Pass threshold: ", threshold, "; policy bytes: ", length(policy)
+
+Display "Enter the course name, merit flag, and three marks"
+Read course as Text
+Read merit as Bool
+marks = newIntArray(3, 0)
+For each mutable mark in marks do
+    Read input as Int
+    Set mark to input
+End for
+passing = rules::passing(marks, threshold)
+verified = rules::verifyTotal(passing)
+points = Match result verified with Ok total then total Error code then -code End match
+Compute whether course is a palindrome End compute
+Display "Course ", course, " (palindrome: ", the result, ")"
+Display "Passing: ", length(passing), " of ", length(marks), "; points: ", points
+award = if merit then structured::scholarship(points) else 0
+charges = [125, -20, 75]
+settled = the settled cost of charges
+Display "Award: ", award, "; settled cost: ", settled
+Yield points + award + settled

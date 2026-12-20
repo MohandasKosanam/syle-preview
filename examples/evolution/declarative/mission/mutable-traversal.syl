@@ -1,0 +1,49 @@
+Import "rules.syl" as rules
+Import "structured-rules.syl" as structured
+Import "loop-rules.syl" as ledger
+Import "mutable-rules.syl" as settlements
+
+Record ClassResult(count: Int, points: Int)
+
+course = "été"
+label = "term: marks"
+pattern = "marks"
+Compute whether course is a palindrome End compute
+Display the result
+position = Find first occurrence of pattern in label End find
+Display Match option position with Some index then index None then -1 End match
+
+marks = [42, 75, 84, 39, 91]
+passing = rules::passing(marks, 50)
+points = Match result rules::verifyTotal(passing) with Ok total then total Error code then -code End match
+summary = New record ClassResult(length(passing), points)
+Display Field named count of summary
+Display Field named points of summary
+
+meritIndex = Match option structured::firstMerit(passing, 80) with Some offset then offset None then -1 End match
+Display meritIndex
+class = Match result structured::classify(passing[meritIndex]) with Ok level then level Error code then -code End match
+Display class
+Display Match result structured::classify(-1) with Ok level then level Error code then -code End match
+
+Compute Count elements for mark in passing where the current element is at least 80 End count End compute
+merit = the result
+Compute Sum of the current element + the current index
+    for mark at offset in passing where the current element is at least 80
+End sum End compute
+adjusted = Field named points of summary
+Repeat merit do
+    Increase adjusted by 10
+End repeat
+If length(passing) is less than length(marks) then
+    Decrease adjusted by length(marks) - length(passing)
+    Increase adjusted by the result
+End if
+Compute adjusted + structured::scholarship(Field named points of summary) * class End compute
+score = the result
+costs = [125, -20, 75, 90, 0, 123]
+spend = ledger::subtotal(costs, 275)
+Display spend
+settled = settlements::settle(costs)
+Display settled
+Yield score + spend + settled

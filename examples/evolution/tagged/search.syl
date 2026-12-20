@@ -1,0 +1,8 @@
+Export Function find(values: borrow Array<Int>, wanted: Int) returns Option<Int>
+    index = 0
+    size = length(values)
+    While index < size and values[index] != wanted do
+        Set index to index + 1
+    End while
+    Return if index < size then Some of (index) else None of Int
+End function

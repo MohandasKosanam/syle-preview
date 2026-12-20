@@ -1,0 +1,4 @@
+Display "Enter text to test"
+Read word as Text
+Display word, " is a palindrome: ", whether word is a palindrome
+Yield 0

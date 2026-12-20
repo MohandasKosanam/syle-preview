@@ -1,0 +1,209 @@
+Require input file source
+Require output file tape
+
+Record ScannedToken(kind: Int, finish: Int)
+
+Function sourceByte(bytes: borrow Array<Int>, size: Int, position: Int) returns Int
+    Return if position < size then bytes[position] else -1
+End function
+
+Function isDigit(byte: Int) returns Bool
+    Return byte >= 48 and byte <= 57
+End function
+
+Function isWordStart(byte: Int) returns Bool
+    Return (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122) or byte == 95
+End function
+
+Function wordEnd(bytes: borrow Array<Int>, size: Int, start: Int) returns Int
+    position = start
+    While position < size do
+        byte = bytes[position]
+        If not (isWordStart(byte) or isDigit(byte)) then Exit loop End if
+        Increase position by 1
+    End while
+    Return position
+End function
+
+Function digitEnd(bytes: borrow Array<Int>, size: Int, start: Int) returns Int
+    position = start
+    While isDigit(sourceByte(bytes, size, position)) do
+        Increase position by 1
+    End while
+    Return position
+End function
+
+Function wordKind(bytes: borrow Array<Int>, start: Int, width: Int) returns Int
+    If width == 2 then
+        If bytes[start] == 98 and bytes[start + 1] == 101 then Return 5 End if
+        If bytes[start] == 105 and bytes[start + 1] == 102 then Return 16 End if
+        If bytes[start] == 105 and bytes[start + 1] == 116 then Return 21 End if
+    End if
+    If width == 3 then
+        If bytes[start] == 76 and bytes[start + 1] == 101 and bytes[start + 2] == 116 then Return 4 End if
+    End if
+    If width == 4 then
+        first = bytes[start]
+        second = bytes[start + 1]
+        third = bytes[start + 2]
+        fourth = bytes[start + 3]
+        If first == 112 and second == 108 and third == 117 and fourth == 115 then Return 9 End if
+        If first == 116 and second == 104 and third == 101 and fourth == 110 then Return 17 End if
+        If first == 101 and second == 108 and third == 115 and fourth == 101 then Return 18 End if
+        If first == 116 and second == 114 and third == 117 and fourth == 101 then Return 19 End if
+    End if
+    If width == 5 then
+        first = bytes[start]
+        second = bytes[start + 1]
+        third = bytes[start + 2]
+        fourth = bytes[start + 3]
+        fifth = bytes[start + 4]
+        If first == 89 and second == 105 and third == 101 and fourth == 108 and fifth == 100 then Return 6 End if
+        If first == 102 and second == 97 and third == 108 and fourth == 115 and fifth == 101 then Return 20 End if
+    End if
+    If width == 7 then
+        If bytes[start] == 101 and bytes[start + 1] == 120 and bytes[start + 2] == 99
+            and bytes[start + 3] == 101 and bytes[start + 4] == 101 and bytes[start + 5] == 100
+            and bytes[start + 6] == 115 then Return 15 End if
+    End if
+    Return 1
+End function
+
+Function scanInteger(bytes: borrow Array<Int>, size: Int, firstDigit: Int) returns ScannedToken
+    plainEnd = digitEnd(bytes, size, firstDigit + 1)
+    If sourceByte(bytes, size, plainEnd) == 46 and isDigit(sourceByte(bytes, size, plainEnd + 1)) then
+        Return New record ScannedToken(242, digitEnd(bytes, size, plainEnd + 2))
+    End if
+    finish = wordEnd(bytes, size, plainEnd)
+    If finish != plainEnd or (bytes[firstDigit] == 48 and plainEnd - firstDigit > 1) then
+        Return New record ScannedToken(242, finish)
+    End if
+    Return New record ScannedToken(2, finish)
+End function
+
+Function isContinuation(byte: Int) returns Bool
+    Return byte >= 128 and byte <= 191
+End function
+
+Function rejectedScalarEnd(bytes: borrow Array<Int>, size: Int, start: Int, lead: Int) returns Int
+    If lead < 194 or lead > 244 then Return start + 1 End if
+    second = sourceByte(bytes, size, start + 1)
+    If not isContinuation(second) then Return start + 1 End if
+    If lead <= 223 then Return start + 2 End if
+    If (lead == 224 and second < 160) or (lead == 237 and second > 159)
+        or (lead == 240 and second < 144) or (lead == 244 and second > 143) then
+        Return start + 1
+    End if
+    If not isContinuation(sourceByte(bytes, size, start + 2)) then Return start + 1 End if
+    If lead <= 239 then Return start + 3 End if
+    Return if isContinuation(sourceByte(bytes, size, start + 3)) then start + 4 else start + 1
+End function
+
+Function scanToken(bytes: borrow Array<Int>, size: Int, start: Int) returns ScannedToken
+    byte = bytes[start]
+    nextByte = sourceByte(bytes, size, start + 1)
+    If isWordStart(byte) then
+        finish = wordEnd(bytes, size, start + 1)
+        Return New record ScannedToken(wordKind(bytes, start, finish - start), finish)
+    End if
+    If isDigit(byte) then Return scanInteger(bytes, size, start) End if
+    If byte == 45 and isDigit(nextByte) then Return scanInteger(bytes, size, start + 1) End if
+    If byte == 61 and nextByte == 61 then Return New record ScannedToken(13, start + 2) End if
+    If byte == 61 then Return New record ScannedToken(3, start + 1) End if
+    If byte == 46 then Return New record ScannedToken(7, start + 1) End if
+    If byte == 43 then Return New record ScannedToken(8, start + 1) End if
+    If byte == 47 then Return New record ScannedToken(10, start + 1) End if
+    If byte == 40 then Return New record ScannedToken(11, start + 1) End if
+    If byte == 41 then Return New record ScannedToken(12, start + 1) End if
+    If byte == 62 then Return New record ScannedToken(14, start + 1) End if
+    If byte >= 32 and byte <= 126 then Return New record ScannedToken(240, start + 1) End if
+    Return New record ScannedToken(241, rejectedScalarEnd(bytes, size, start, byte))
+End function
+
+Function skipTrivia(bytes: borrow Array<Int>, size: Int, start: Int) returns Int
+    position = start
+    While position < size do
+        byte = bytes[position]
+        If byte == 32 or byte == 9 or byte == 10 then
+            Increase position by 1
+            Continue loop
+        End if
+        If byte == 13 and sourceByte(bytes, size, position + 1) == 10 then
+            Increase position by 2
+            Continue loop
+        End if
+        Exit loop
+    End while
+    Return position
+End function
+
+Function appendToken(wire: borrow mutable Array<Int>, at: Int, kind: Int, start: Int, finish: Int) returns Int
+    Set wire[at] to kind
+    Set wire[at + 1] to start % 256
+    Set wire[at + 2] to start / 256
+    Set wire[at + 3] to finish % 256
+    Set wire[at + 4] to finish / 256
+    Return at + 5
+End function
+
+Function scanInto(bytes: borrow Array<Int>, size: Int, wire: borrow mutable Array<Int>) returns Int
+    position = 0
+    nextRecord = 8
+    While position < size do
+        Set position to skipTrivia(bytes, size, position)
+        If position == size then Exit loop End if
+        If nextRecord + 10 > length(wire) then Return 0 End if
+        token = scanToken(bytes, size, position)
+        kind = Field named kind of token
+        finish = Field named finish of token
+        Set nextRecord to appendToken(wire, nextRecord, kind, position, finish)
+        If kind >= 240 then Exit loop End if
+        Set position to finish
+    End while
+    Set wire[0] to 83
+    Set wire[1] to 89
+    Set wire[2] to 76
+    Set wire[3] to 84
+    Set wire[4] to 1
+    Set wire[5] to 0
+    Set wire[6] to size % 256
+    Set wire[7] to size / 256
+    Return appendToken(wire, nextRecord, 0, size, size)
+End function
+
+sourceLimit = 2048
+readSize = 64
+sourceBytes = newIntArray(sourceLimit, 0)
+sourceSize = 0
+status = 0
+While true do
+    chunk = Read bytes from source at offset sourceSize up to readSize End read
+    If sourceSize + length(chunk) > sourceLimit then
+        Set status to 1
+        Exit loop
+    End if
+    For each byte in chunk do
+        Set sourceBytes[sourceSize] to byte
+        Increase sourceSize by 1
+    End for
+    If length(chunk) < readSize then Exit loop End if
+End while
+
+If status == 0 then
+    recordLimit = 512
+    wire = newIntArray(8 + 5 * recordLimit, 0)
+    tapeSize = scanInto(sourceBytes, sourceSize, wire)
+    If tapeSize == 0 then
+        Set status to 1
+    else
+        encoded = newIntArray(tapeSize, 0)
+        position = 0
+        Repeat tapeSize do
+            Set encoded[position] to wire[position]
+            Increase position by 1
+        End repeat
+        Write bytes from encoded to tape End write
+    End if
+End if
+If status == 1 then Display "ERROR B101 0 0" End if
+Yield status

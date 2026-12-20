@@ -1,0 +1,5 @@
+marks = [42, 75, 84, 39, 91]
+passing = Collect of mark for mark in marks where mark >= 50 End collect
+Display Count elements for mark in marks where mark >= 50 End count
+Display Sum of mark for mark in passing End sum
+Yield length(passing)

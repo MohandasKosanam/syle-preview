@@ -1,0 +1,3 @@
+Let left be 7. right = 5
+total = left plus right
+Yield if total > 10 then total else 0.

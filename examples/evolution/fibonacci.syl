@@ -1,0 +1,11 @@
+n = 10
+a = 0
+b = 1
+i = 0
+While i < n do
+    next = a + b
+    Set a to b
+    Set b to next
+    Set i to i + 1
+End while
+Yield a

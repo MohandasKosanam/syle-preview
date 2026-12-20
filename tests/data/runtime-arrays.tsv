@@ -1,0 +1,61 @@
+id	edition	source	input	p32	p64	drops	fail
+DA-001	evolution	@runtime-array-sum	340a	ok:32300a	ok:32300a	1	0
+DA-002	evolution	@runtime-bool-array	-	ok:747275650a330a	ok:747275650a330a	1	0
+DA-003	evolution	@empty-array	-	ok:300a	ok:300a	1	0
+DA-004	evolution	@runtime-array-sum	300a	ok:300a	ok:300a	1	0
+DA-005	evolution	@runtime-array-sum	310a	ok:350a	ok:350a	1	0
+DA-006	evolution	@runtime-array-sum	343039360a	ok:32303438300a	ok:32303438300a	1	0
+DA-007	evolution	@runtime-array-sum	343039370a	R008:-	R008:-	-	0
+DA-008	evolution	@runtime-array-sum	2d310a	R008:-	R008:-	-	0
+DA-009	evolution	@runtime-array-sum	6e6f0a	R003:-	R003:-	-	0
+DA-010	evolution	a=newBoolArray(0,true) Yield length(a)	-	ok:300a	ok:300a	1	0
+DA-011	evolution	a=newIntArray(1,-2147483648) Yield a[0]	-	ok:2d323134373438333634380a	ok:2d323134373438333634380a	1	0
+DA-012	evolution	a=newIntArray(4096,17) Display a[0] Yield a[4095]	-	ok:31370a31370a	ok:31370a31370a	1	0
+DA-013	evolution	a=newBoolArray(4096,true) Display a[4095] Set a[0] to false Display a[0] Yield length(a)	-	ok:747275650a66616c73650a343039360a	ok:747275650a66616c73650a343039360a	1	0
+DA-014	evolution	a=newIntArray(0,8) Display "ready" Yield a[0]	-	R007:72656164790a	R007:72656164790a	1	0
+DA-015	evolution	a=newBoolArray(0,false) Set a[0] to 1/0>0 Yield 1	-	R007:-	R007:-	1	0
+DA-016	evolution	a=newIntArray(0,0) b=a Yield length(b)	-	ok:300a	ok:300a	1	0
+DA-017	evolution	a=newBoolArray(0,false) Set a to a Yield length(a)	-	ok:300a	ok:300a	1	0
+DA-018	evolution	a=newIntArray(0,7) Set a to newIntArray(5,1) Yield a[4]	-	ok:310a	ok:310a	1,2	0
+DA-019	evolution	a=newIntArray(1,7) Set a to newIntArray(0,1) Yield length(a)	-	ok:300a	ok:300a	1,2	0
+DA-020	evolution	a=newIntArray(2,1) b=newIntArray(length(a)+2, length(a)) Yield b[3]	-	ok:320a	ok:320a	2,1	0
+DA-021	evolution	Function f(a:borrow Array<Bool>) returns Int Return length(a) End function a=newBoolArray(0,false) Yield f(a)+length(a)	-	ok:300a	ok:300a	1	0
+DA-022	evolution	Function f(a:Array<Int>) returns Array<Int> Return a End function a=f(newIntArray(1,71)) Yield a[0]	-	ok:37310a	ok:37310a	1	0
+DA-023	evolution	Function f(n:Int) returns Array<Bool> Return newBoolArray(n, true) End function a=f(2) Display a[0] Yield length(a)	-	ok:747275650a320a	ok:747275650a320a	1	0
+DA-024	evolution	Function f(a:borrow Array<Int>,b:Array<Bool>) returns Int Return length(a)+length(b) End function a=[1] Yield f(a,newBoolArray(0,true))	-	ok:310a	ok:310a	2,1	0
+DA-025	evolution	Function mark(x:Int) returns Int Display x Return x End function a=newIntArray(mark(3),mark(7)) Display a[2] Yield length(a)	-	ok:330a370a370a330a	ok:330a370a370a330a	1	0
+DA-026	evolution	Function mark(x:Int) returns Int Display x Return x End function a=newIntArray(mark(0),mark(7)) Yield length(a)	-	ok:300a370a300a	ok:300a370a300a	1	0
+DA-027	evolution	Function mark(x:Int) returns Int Display x Return x End function a=newIntArray(mark(-1),mark(7)) Yield length(a)	-	R008:2d310a370a	R008:2d310a370a	-	0
+DA-028	evolution	Function mark(x:Int) returns Int Display x Return x End function a=newIntArray(mark(4097),mark(8)) Yield 0	-	R008:343039370a380a	R008:343039370a380a	-	0
+DA-029	evolution	Function mark() returns Int Display "init" Return 42 End function a=newIntArray(1/0,mark()) Yield 0	-	R002:-	R002:-	-	0
+DA-030	evolution	Display "before" a=newIntArray(-1,1/0) Yield length(a)	-	R002:6265666f72650a	R002:6265666f72650a	-	0
+DA-031	evolution	x="held" Display x a=newIntArray(0,1/0) Yield length(a)	-	R002:68656c640a	R002:68656c640a	1	0
+DA-032	evolution	x=[2] a=newIntArray(-1,2147483647+1) Yield 0	-	R001:-	R008:-	1	0
+DA-033	evolution	Display "before" a=newIntArray(9223372036854775807+1, 9) Yield 0	-	G008@31..50	R001:6265666f72650a	-	0
+DA-034	evolution	x="kept" Display x a=newIntArray(0,7) Yield length(a)	-	R006:6b6570740a	R006:6b6570740a	1	2
+DA-035	evolution	a=[4] Set a to newIntArray(5,3) Yield length(a)	-	R006:-	R006:-	1	2
+DA-036	evolution	a=[4] Display "kept" b=newBoolArray(4097,true) Yield 0	-	R008:6b6570740a	R008:6b6570740a	1	2
+DA-037	evolution	Function f(a:Array<Int>, x:Int) returns Int Return x End function a=[1] Display a[0] Yield f(newIntArray(0,9),1/0)	-	R002:310a	R002:310a	2,1	0
+DA-038	evolution	a=newIntArray(2,7) If true then a2=a End if Set a to newIntArray(0,6) Yield length(a)	-	ok:300a	ok:300a	1,2	0
+DA-039	evolution	Function f(a:Array<Bool>) returns Int Return length(a) End function Yield if true then 7 else f(newBoolArray(-1,false))	-	ok:370a	ok:370a	-	0
+DA-040	evolution	Function f(n:Int) returns Int a=newIntArray(0,n) Return if n==0 then length(a) else length(a)+f(n-1) End function Yield f(5)	-	ok:300a	ok:300a	6,5,4,3,2,1	0
+DA-041	evolution	Function newIntArray(n:Int) returns Int Return n+1 End function newIntArray=3 Yield newIntArray(newIntArray)	-	ok:340a	ok:340a	-	0
+DA-042	evolution	Function newBoolArray(x:Bool,y:Bool) returns Bool Return x and y End function Yield if newBoolArray(true,false) then 1 else 0	-	ok:300a	ok:300a	-	0
+DA-043	genesis	newBoolArray=6 newIntArray=3 Yield newBoolArray+newIntArray	-	ok:390a	ok:390a	-	0
+DA-044	evolution	newIntArray=5 a=newIntArray(newIntArray,7) Yield a[4]	-	ok:370a	ok:370a	1	0
+DA-045	evolution	Let a be newIntArray ( 2 , 3 ) . Set a[1] to 5 . Yield a[0] plus a[1] .	-	ok:380a	ok:380a	1	0
+DA-046	evolution	Function mark(x:Bool) returns Bool Display x Return x End function a=newBoolArray(0,mark(true)) Yield length(a)	-	ok:747275650a300a	ok:747275650a300a	1	0
+DA-047	evolution	a=newIntArray(true, 0) Yield 0	-	G005@2..13	G005@2..13	-	0
+DA-048	evolution	a=newBoolArray(false, true) Yield 0	-	G005@2..14	G005@2..14	-	0
+DA-049	evolution	a=newIntArray(1, false) Yield 0	-	G005@2..13	G005@2..13	-	0
+DA-050	evolution	a=newBoolArray(1, 0) Yield 0	-	G005@2..14	G005@2..14	-	0
+DA-051	evolution	a=newIntArray(1) Yield 0	-	G005@2..13	G005@2..13	-	0
+DA-052	evolution	a=newIntArray(1, 0, 1) Yield 0	-	G005@2..13	G005@2..13	-	0
+DA-053	evolution	a=newIntArray(1,) Yield 0	-	G004@16..17	G004@16..17	-	0
+DA-054	evolution	a=newIntArray(1 0) Yield 0	-	G006@16..17	G006@16..17	-	0
+DA-055	evolution	a=NewIntArray(1, 0) Yield 0	-	G001@2..13	G001@2..13	-	0
+DA-056	evolution	a=newIntArray(0,0) b=a Yield length(a)	-	G017@36..37	G017@36..37	-	0
+DA-057	evolution	Yield length(newIntArray(0,0))	-	G017@13..24	G017@13..24	-	0
+DA-058	evolution	a=[] Yield 0	-	G004@3..4	G004@3..4	-	0
+DA-059	genesis	Yield newIntArray(0,0)	-	G006@19..20	G006@19..20	-	0
+DA-060	evolution	Function newBoolArray(v:Int) returns Int Return v End function a=newBoolArray(1,true) Yield 0	-	G005@65..77	G005@65..77	-	0

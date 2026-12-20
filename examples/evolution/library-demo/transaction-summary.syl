@@ -1,0 +1,10 @@
+Import "core/math.syl" as math
+
+Function isExpense(amount: Int) returns Bool
+    Return amount < 0
+End function
+
+Export Function spendingCents(entries: borrow Array<Int>) returns Int
+    spent = Sum of amount for amount in entries where isExpense(amount) End sum
+    Return math::abs(spent)
+End function

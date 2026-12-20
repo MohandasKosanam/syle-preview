@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Syle brand card source</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #080808; color: #fff; font-family: "Segoe UI", sans-serif; }
+main { position: relative; width: 1200px; height: 630px; padding: 57px 77px;
+  background: radial-gradient(ellipse at 86% 16%, #303030 0%, transparent 57%),
+    repeating-linear-gradient(0deg, transparent 0 47px, #292929 48px 49px),
+    repeating-linear-gradient(90deg, transparent 0 47px, #292929 48px 49px), #080808; }
+main::before { content: ""; position: absolute; inset: 33px; border: 1px solid #575757; }
+b { font-size: 52px; letter-spacing: -.08em; line-height: 1; }
+h1 { font-size: 95px; line-height: 1.02; letter-spacing: -.075em; margin: 83px 0 36px; font-weight: 700; }
+h1 span { color: #aaa; }
+p { font-family: Consolas, monospace; font-size: 20px; letter-spacing: .14em; color: #ccc; }
+aside { display: none; }
+@media (max-width: 90px) {
+  main { display: none; }
+  aside { display: grid; place-content: center; width: 64px; height: 64px; border: 1px solid #555; }
+  aside b { font-size: 42px; transform: translateY(-3px); }
+}
+</style>
+<main><b>syle.</b><h1>Write what you mean.<br><span>Compile it.</span></h1><p>DEVELOPMENT PREVIEW</p></main>
+<aside aria-label="Syle"><b>s.</b></aside>
+</html>

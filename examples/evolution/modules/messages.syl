@@ -1,0 +1,8 @@
+Export Function welcome(name: borrow Text) returns Text
+    prefix = "Hello, "
+    Return concat(prefix, name)
+End function
+
+Export Function forward(value: Text) returns Text
+    Return value
+End function

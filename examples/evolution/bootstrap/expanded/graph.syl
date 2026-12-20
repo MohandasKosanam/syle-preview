@@ -1,0 +1,347 @@
+Require input file source
+Require input file parsed
+
+Export Function sourceBytes(at: Int, size: Int) returns Array<Int>
+    valid = at >= 0 and at <= 8422604 and size >= 0 and size <= 4096
+    start = if valid then at else 0
+    amount = if valid and size <= 8422604 - start then size else 0
+    chunk = Read bytes from source at offset start up to amount End read
+    Return chunk
+End function
+
+Export Function parsedBytes(at: Int, size: Int) returns Array<Int>
+    valid = at >= 0 and at <= 16777216 and size >= 0 and size <= 4096
+    start = if valid then at else 0
+    amount = if valid and size <= 16777216 - start then size else 0
+    chunk = Read bytes from parsed at offset start up to amount End read
+    Return chunk
+End function
+
+Function failure(code: Int, unit: Int, first: Int, last: Int, prior: Int, priorEnd: Int) returns Int
+    message = "ERROR B109 "
+    If code == 1 then Set message to "ERROR M001 " End if
+    If code == 2 then Set message to "ERROR M002 " End if
+    If code == 3 then Set message to "ERROR M003 " End if
+    If code == 9 then Set message to "ERROR G009 " End if
+    If code == 100 then Set message to "ERROR C001 " End if
+    Display message, unit, " ", first, " ", last, " ", prior, " ", priorEnd
+    Return -code
+End function
+
+Function reject(code: Int, unit: Int) returns Int
+    Return failure(code, unit, 0, 0, 65535, 65535)
+End function
+
+Function word(bytes: borrow Array<Int>, i: Int) returns Int
+    Return bytes[i] + 256 * bytes[i + 1]
+End function
+
+Function boundedSize(bytes: borrow Array<Int>, i: Int) returns Int
+    high = word(bytes, i + 2)
+    If high > 256 then Return -1 End if
+    Return word(bytes, i) + 65536 * high
+End function
+
+Function sameRange(left: Int, right: Int, size: Int) returns Bool
+    done = 0
+    While done < size do
+        amount = if size - done > 4096 then 4096 else size - done
+        a = sourceBytes(left + done, amount)
+        b = sourceBytes(right + done, amount)
+        If length(a) != amount or length(b) != amount then Return false End if
+        i = 0
+        While i < amount do
+            If a[i] != b[i] then Return false End if
+            Increase i by 1
+        End while
+        Increase done by amount
+    End while
+    Return true
+End function
+
+Function letter(c: Int) returns Bool
+    Return c >= 65 and c <= 90 or c >= 97 and c <= 122 or c == 95
+End function
+
+Function digit(c: Int) returns Bool
+    Return c >= 48 and c <= 57
+End function
+
+Function upper(c: Int) returns Int
+    Return if c >= 97 and c <= 122 then c - 32 else c
+End function
+
+Function device(bytes: borrow Array<Int>, start: Int, size: Int) returns Bool
+    If size != 3 and size != 4 then Return false End if
+    a = upper(bytes[start])
+    b = upper(bytes[start + 1])
+    c = upper(bytes[start + 2])
+    If size == 4 then
+        Return digit(bytes[start + 3]) and
+            (a == 67 and b == 79 and c == 77 or a == 76 and b == 80 and c == 84)
+    End if
+    Return a == 67 and b == 79 and c == 78 or a == 80 and b == 82 and c == 78
+        or a == 65 and b == 85 and c == 88 or a == 78 and b == 85 and c == 76
+End function
+
+Function portable(bytes: borrow Array<Int>, start: Int, limit: Int) returns Bool
+    If limit - start < 5 or limit - start > 1024 then Return false End if
+    endStem = limit - 4
+    If bytes[endStem] != 46 or bytes[endStem + 1] != 115 or bytes[endStem + 2] != 121
+        or bytes[endStem + 3] != 108 then Return false End if
+    part = start
+    pos = start
+    While pos < endStem do
+        c = bytes[pos]
+        If c == 47 then
+            If pos == part or pos - part > 255 or device(bytes, part, pos - part) then Return false End if
+            Set part to pos + 1
+        else
+            If not letter(c) and not digit(c) and c != 45 then Return false End if
+        End if
+        Increase pos by 1
+    End while
+    Return endStem > part and limit - part <= 255 and not device(bytes, part, endStem - part)
+End function
+
+Function validAlias(start: Int, size: Int) returns Bool
+    done = 0
+    While done < size do
+        amount = if size - done > 4096 then 4096 else size - done
+        chunk = sourceBytes(start + done, amount)
+        If length(chunk) != amount then Return false End if
+        For each c in chunk do
+            If not letter(c) and (done == 0 or not digit(c)) then Return false End if
+            Increase done by 1
+        End for
+    End while
+    Return size > 0
+End function
+
+Function frameCount(begin: Int, size: Int, expected: Int) returns Int
+    pos = begin
+    limit = begin + size
+    total = 0
+    frames = 0
+    While pos < limit do
+        If limit - pos < 16 then Return -1 End if
+        header = parsedBytes(pos, 12)
+        If length(header) != 12 or header[0] != 83 or header[1] != 89 or header[2] != 69 or header[3] != 80
+            or header[4] != 7 or header[5] != 2 or header[6] != 0 or header[7] != 1 then Return -1 End if
+        segment = word(header, 8)
+        rows = word(header, 10)
+        frameSize = 16 + 18 * rows
+        If segment > 36855 or segment > expected - total or rows > 4000 or frameSize > limit - pos then Return -1 End if
+        If segment == 0 and (rows != 0 or size != 16) then Return -1 End if
+        Increase pos by frameSize
+        footer = parsedBytes(pos - 4, 4)
+        If length(footer) != 4 or footer[0] != 68 or footer[1] != 79 or footer[2] != 78 or footer[3] != 69 then Return -1 End if
+        Increase total by segment
+        Increase frames by 1
+        If frames > 256 then Return -2 End if
+    End while
+    Return if total == expected then frames else -1
+End function
+
+Function loadDirectory(directory: borrow mutable Array<Int>) returns Int
+    sources = sourceBytes(0, 6)
+    streams = parsedBytes(0, 6)
+    If length(sources) != 6 or sources[0] != 83 or sources[1] != 89 or sources[2] != 77 or sources[3] != 83
+        or sources[4] != 5 or sources[5] == 0 then Return reject(109, 0) End if
+    count = sources[5]
+    If length(streams) != 6 or streams[0] != 83 or streams[1] != 89 or streams[2] != 77 or streams[3] != 80
+        or streams[4] != 5 or streams[5] != count then Return reject(109, 0) End if
+    If count > 33 then Return reject(100, 0) End if
+    nextSource = 6
+    nextStream = 6
+    total = 0
+    frames = 0
+    unit = 0
+    While unit < count do
+        base = 12 * unit
+        head = sourceBytes(nextSource, 6)
+        stream = parsedBytes(nextStream, 4)
+        If length(head) != 6 or length(stream) != 4 then Return reject(109, unit) End if
+        pathSize = word(head, 0)
+        sourceSize = boundedSize(head, 2)
+        streamSize = boundedSize(stream, 0)
+        If sourceSize < 0 or streamSize < 16 then Return reject(109, unit) End if
+        If sourceSize > 2097152 or sourceSize > 8388608 - total or streamSize > 16777216 - nextStream - 4 then
+            Return reject(100, unit)
+        End if
+        If pathSize < 5 or pathSize > 1024 then Return reject(109, unit) End if
+        pathAt = nextSource + 6
+        path = sourceBytes(pathAt, pathSize)
+        If length(path) != pathSize or not portable(path, 0, pathSize) then Return reject(109, unit) End if
+        If unit == 0 then
+            For each byte in path do
+                If byte == 47 then Return reject(109, unit) End if
+            End for
+        End if
+        prior = 0
+        While prior < base do
+            If directory[prior + 1] == pathSize and sameRange(directory[prior], pathAt, pathSize) then
+                Return reject(109, unit)
+            End if
+            Increase prior by 12
+        End while
+        streamAt = nextStream + 4
+        amount = frameCount(streamAt, streamSize, sourceSize)
+        If amount == -2 or amount > 1024 - frames then Return reject(100, unit) End if
+        If amount <= 0 then Return reject(109, unit) End if
+        Set directory[base] to pathAt
+        Set directory[base + 1] to pathSize
+        Set directory[base + 2] to pathAt + pathSize
+        Set directory[base + 3] to sourceSize
+        Set directory[base + 4] to streamAt
+        Set directory[base + 5] to streamSize
+        Increase frames by amount
+        Increase total by sourceSize
+        Set nextSource to pathAt + pathSize + sourceSize
+        Set nextStream to streamAt + streamSize
+        Increase unit by 1
+    End while
+    sourceEnd = Read bytes from source at offset nextSource - 1 up to 2 End read
+    parsedEnd = Read bytes from parsed at offset nextStream - 1 up to 2 End read
+    If length(sourceEnd) != 1 or length(parsedEnd) != 1 then Return reject(109, count - 1) End if
+    Return count
+End function
+
+Function collectImports(directory: borrow Array<Int>, edges: borrow mutable Array<Int>, unit: Int, firstEdge: Int) returns Int
+    base = 12 * unit
+    sourceAt = directory[base + 2]
+    streamAt = directory[base + 4]
+    header = parsedBytes(streamAt, 12)
+    If length(header) != 12 then Return reject(109, unit) End if
+    limit = word(header, 8)
+    rows = word(header, 10)
+    count = 0
+    previousEnd = 0
+    While count < rows do
+        row = parsedBytes(streamAt + 12 + 18 * count, 18)
+        If length(row) != 18 then Return reject(109, unit) End if
+        If row[0] != 71 then Exit loop End if
+        first = word(row, 2)
+        last = word(row, 4)
+        alias = word(row, 10)
+        aliasEnd = word(row, 12)
+        If row[1] != 0 or word(row, 6) != 65535 or word(row, 8) != 65535 or word(row, 14) != 0 or word(row, 16) != 0
+            or first < previousEnd or first + 2 > last or last >= alias or alias >= aliasEnd or aliasEnd > limit then
+            Return reject(109, unit)
+        End if
+        If not validAlias(sourceAt + alias, aliasEnd - alias) then Return reject(109, unit) End if
+        edge = 6 * (firstEdge + count)
+        prior = 6 * firstEdge
+        While prior < edge do
+            a = edges[prior + 3]
+            b = edges[prior + 4]
+            If b - a == aliasEnd - alias and sameRange(sourceAt + a, sourceAt + alias, b - a) then
+                Return failure(9, unit, alias, aliasEnd, a, b)
+            End if
+            Increase prior by 6
+        End while
+        If edge + 6 > length(edges) or count >= 32 then Return failure(100, unit, first, last, 65535, 65535) End if
+        Set edges[edge + 1] to first
+        Set edges[edge + 2] to last
+        Set edges[edge + 3] to alias
+        Set edges[edge + 4] to aliasEnd
+        Set previousEnd to aliasEnd
+        Increase count by 1
+    End while
+    Return count
+End function
+
+Function targetOf(directory: borrow Array<Int>, count: Int, unit: Int, first: Int, last: Int) returns Int
+    base = unit * 12
+    pathAt = directory[base]
+    pathSize = directory[base + 1]
+    path = sourceBytes(pathAt, pathSize)
+    If length(path) != pathSize then Return -109 End if
+    prefix = pathSize
+    While prefix > 0 and path[prefix - 1] != 47 do Decrease prefix by 1 End while
+    nameAt = directory[base + 2] + first
+    size = last - first
+    nameSize = size - 2
+    If prefix + nameSize > 1024 then Return -1 End if
+    raw = sourceBytes(nameAt, size)
+    If length(raw) != size or raw[0] != 34 or raw[size - 1] != 34 then Return -109 End if
+    If not portable(raw, 1, size - 1) then Return -1 End if
+    candidate = 0
+    While candidate < count do
+        key = directory[12 * candidate]
+        If directory[12 * candidate + 1] == prefix + nameSize and sameRange(key, pathAt, prefix)
+            and sameRange(key + prefix, nameAt + 1, nameSize) then Return candidate End if
+        Increase candidate by 1
+    End while
+    Return -2
+End function
+
+Function visit(directory: borrow mutable Array<Int>, edges: borrow mutable Array<Int>, order: borrow mutable Array<Int>,
+    heights: borrow mutable Array<Int>, counts: borrow mutable Array<Int>, unit: Int, depth: Int) returns Int
+    base = 12 * unit
+    Set directory[base + 8] to counts[1]
+    Set order[counts[1]] to unit
+    Set counts[1] to counts[1] + 1
+    Set heights[unit] to -1
+    firstEdge = counts[2]
+    amount = collectImports(directory, edges, unit, firstEdge)
+    If amount < 0 then Return amount End if
+    Set directory[base + 6] to firstEdge
+    Set directory[base + 7] to amount
+    Set counts[2] to firstEdge + amount
+    height = 0
+    edge = 6 * firstEdge
+    Repeat amount do
+        first = edges[edge + 1]
+        last = edges[edge + 2]
+        target = targetOf(directory, counts[0], unit, first, last)
+        If target < 0 then
+            If target == -2 and (depth == 16 or counts[1] == 33) then Return failure(100, unit, first, last, 65535, 65535) End if
+            Return failure(0 - target, unit, first, last, 65535, 65535)
+        End if
+        prior = 6 * firstEdge
+        While prior < edge do
+            If edges[prior] == target then Return failure(9, unit, first, last, edges[prior + 1], edges[prior + 2]) End if
+            Increase prior by 6
+        End while
+        If heights[target] == -1 then
+            If depth == 0 then Return failure(3, unit, first, last, 65535, 65535) End if
+            incoming = directory[base + 10]
+            Display "ERROR M003 ", unit, " ", first, " ", last, " ", edges[incoming + 1], " ", edges[incoming + 2], " ", directory[base + 11]
+            Return -3
+        End if
+        If depth == 16 then Return failure(100, unit, first, last, 65535, 65535) End if
+        If heights[target] == -2 then
+            Set directory[12 * target + 10] to edge
+            Set directory[12 * target + 11] to unit
+            visited = visit(directory, edges, order, heights, counts, target, depth + 1)
+            If visited < 0 then Return visited End if
+        End if
+        tail = heights[target] + 1
+        If depth + tail > 16 then Return failure(100, unit, first, last, 65535, 65535) End if
+        If height < tail then Set height to tail End if
+        Set edges[edge] to target
+        Increase edge by 6
+    End repeat
+    Set heights[unit] to height
+    Return height
+End function
+
+Export Function discover(directory: borrow mutable Array<Int>, edges: borrow mutable Array<Int>, order: borrow mutable Array<Int>) returns Int
+    If length(directory) != 4096 or length(edges) != 4096 or length(order) != 4096 then Return reject(109, 0) End if
+    count = loadDirectory(directory)
+    If count < 0 then Return count End if
+    heights = newIntArray(count, -2)
+    counts = [count, 0, 0]
+    result = visit(directory, edges, order, heights, counts, 0, 0)
+    If result < 0 then Return result End if
+    If counts[1] != count then
+        i = 0
+        While i < count do
+            If heights[i] == -2 then Return reject(109, i) End if
+            Increase i by 1
+        End while
+        Return reject(109, 0)
+    End if
+    Return count
+End function

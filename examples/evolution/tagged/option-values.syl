@@ -1,0 +1,13 @@
+Function positive(value: Int) returns Option<Int>
+    Return if value > 0 then Some of (value) else None of Int
+End function
+
+original = positive(25)
+saved = original
+Set original to positive(-1)
+flag = Some of (false)
+missing = None of Bool
+Display Match option original with Some number then number None then -1 End match
+Display Match option flag with Some value then not value None then false End match
+Display Match option missing with Some value then value None then true End match
+Yield Match option saved with Some value then value None then 0 End match

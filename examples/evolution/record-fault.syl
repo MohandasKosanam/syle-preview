@@ -1,0 +1,14 @@
+Record Rate(numerator: Int, denominator: Int)
+Function apply(rate: Rate, values: borrow Array<Int>) returns Rate
+    local = "owned"
+    For each value at index in values do
+        Display index
+        Set Field named numerator of rate to value / Field named denominator of rate
+    End for
+    Return rate
+End function
+
+rate = New record Rate(20, 0)
+amounts = [7, 8]
+updated = apply(rate, amounts)
+Yield Field named numerator of updated

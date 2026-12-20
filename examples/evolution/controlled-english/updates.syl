@@ -1,0 +1,10 @@
+Function amount(value: Int) returns Int
+    Display value
+    Return value - 3
+End function
+
+total = 21
+Increase total by amount(7) - 1
+Display total
+Decrease total by amount(11) + 2
+Yield total

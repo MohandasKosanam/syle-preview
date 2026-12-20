@@ -1,0 +1,21 @@
+Import "selection.syl" as policy
+
+marks = [82, 51, 96, -5, 69]
+submitted = [true, true, false, true, true]
+accepted = 0
+total = 0
+
+For each mark at studentIndex in marks do
+    available = policy::choose(submitted[studentIndex], false, mark >= 0)
+    decision = if available then Success of (mark >= 60) else Failure of Bool(-1)
+    pass = Match result decision with
+        Ok passing then passing
+        Error errorCode then false
+    End match
+    Set accepted to accepted + policy::choose(1, 0, pass)
+    Set total to total + policy::choose(mark, 0, pass)
+End for
+
+Display "Passing students ", accepted
+Display "Combined passing marks ", total
+Yield total

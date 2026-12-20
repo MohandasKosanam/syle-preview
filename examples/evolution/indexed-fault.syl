@@ -1,0 +1,7 @@
+values = [8, 5, 2]
+For each value at index in values do
+    local = "scope"
+    Display index
+    Display value / (1 - index)
+End for
+Yield 0

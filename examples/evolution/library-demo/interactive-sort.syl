@@ -1,0 +1,35 @@
+Import "core/arrays.syl" as arrays
+
+Display "Enter the number of values"
+size = 0
+Read size
+values = newIntArray(size, 0)
+If size > 0 then
+    Display "Enter the values one per line"
+    index = 0
+    While index < size do
+        value = 0
+        Read value
+        Set values[index] to value
+        Set index to index + 1
+    End while
+End if
+
+Display "Enter the value to find"
+target = 0
+Read target
+sortedSize = arrays::sortInPlace(values)
+If sortedSize == 0 then
+    Display "No values to sort"
+else
+    Display "Sorted values"
+    For each value in values do
+        Display value
+    End for
+End if
+
+Display "First matching index (zero-based, -1 if missing)"
+Display arrays::indexOf(values, target)
+Display "Occurrences"
+Display arrays::count(values, target)
+Yield 0

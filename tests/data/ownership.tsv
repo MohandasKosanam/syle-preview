@@ -1,0 +1,139 @@
+id	edition	source	stdin_hex	p32	p64	destruction_order	fail_attempt
+OW-001	evolution	x=10 y=x Display x Yield y	-	ok:31300a31300a	ok:31300a31300a	-	0
+OW-002	evolution	x=true y=x Display x Display y Yield 0	-	ok:747275650a747275650a300a	ok:747275650a747275650a300a	-	0
+OW-003	evolution	message="Hello, Syle!" Display message Yield 0	-	ok:48656c6c6f2c2053796c65210a300a	ok:48656c6c6f2c2053796c65210a300a	1	0
+OW-004	evolution	first="Hello" second=first Display second Yield 0	-	ok:48656c6c6f0a300a	ok:48656c6c6f0a300a	1	0
+OW-005	evolution	@text-reinitialize	-	ok:4f6c640a4e65770a300a	ok:4f6c640a4e65770a300a	2,1	0
+OW-006	evolution	message="Old" Set message to "New" Display message Yield 0	-	ok:4e65770a300a	ok:4e65770a300a	1,2	0
+OW-007	evolution	message="Hello" Display message Display message Yield 0	-	ok:48656c6c6f0a48656c6c6f0a300a	ok:48656c6c6f0a48656c6c6f0a300a	1	0
+OW-008	evolution	@text-transfer	-	ok:48656c6c6f0a300a	ok:48656c6c6f0a300a	1	0
+OW-009	evolution	Function c(x:Text) returns Int Display x Return 1 End function Yield c("Hi")	-	ok:48690a310a	ok:48690a310a	1	0
+OW-010	evolution	Function make() returns Text Return "fresh" End function Display make() Yield 0	-	ok:66726573680a300a	ok:66726573680a300a	1	0
+OW-011	evolution	@text-loop	-	ok:497465726174696f6e0a497465726174696f6e0a497465726174696f6e0a497465726174696f6e0a497465726174696f6e0a300a	ok:497465726174696f6e0a497465726174696f6e0a497465726174696f6e0a497465726174696f6e0a497465726174696f6e0a300a	1,2,3,4,5	0
+OW-012	evolution	@text-recursion	-	ok:57656c636f6d650a300a	ok:57656c636f6d650a300a	1	0
+OW-013	evolution	x="Starting" Display x Yield 10/0	-	R002:5374617274696e670a	R002:5374617274696e670a	1	0
+OW-014	evolution	Function pair(a:Text,b:Int) returns Int Display a Return b End function x="first" Yield pair(x,1/0)	-	R002:-	R002:-	1	0
+OW-015	evolution	Function go(n:Int) returns Int t="live" Return if n==0 then 0 else go(n-1) End function Yield go(127)	-	ok:300a	ok:300a	128,127,126,125,124,123,122,121,120,119,118,117,116,115,114,113,112,111,110,109,108,107,106,105,104,103,102,101,100,99,98,97,96,95,94,93,92,91,90,89,88,87,86,85,84,83,82,81,80,79,78,77,76,75,74,73,72,71,70,69,68,67,66,65,64,63,62,61,60,59,58,57,56,55,54,53,52,51,50,49,48,47,46,45,44,43,42,41,40,39,38,37,36,35,34,33,32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1	0
+OW-016	evolution	Function go(n:Int) returns Int t="live" Return if n==0 then 0 else go(n-1) End function Display 7 Yield go(128)	-	R005:370a	R005:370a	128,127,126,125,124,123,122,121,120,119,118,117,116,115,114,113,112,111,110,109,108,107,106,105,104,103,102,101,100,99,98,97,96,95,94,93,92,91,90,89,88,87,86,85,84,83,82,81,80,79,78,77,76,75,74,73,72,71,70,69,68,67,66,65,64,63,62,61,60,59,58,57,56,55,54,53,52,51,50,49,48,47,46,45,44,43,42,41,40,39,38,37,36,35,34,33,32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1	0
+OW-017	evolution	x="A" Display x y="B" Yield 0	-	R006:410a	R006:410a	1	2
+OW-018	evolution	x="" Display x Yield 0	-	ok:0a300a	ok:0a300a	1	0
+OW-019	evolution	x="λ界🙂" Display x Yield 0	-	ok:cebbe7958cf09f99820a300a	ok:cebbe7958cf09f99820a300a	1	0
+OW-020	evolution	x="a\nb\t\"\\" Display x Yield 0	-	ok:610a6209225c0a300a	ok:610a6209225c0a300a	1	0
+OW-021	evolution	Display "static" Yield 0	-	ok:7374617469630a300a	ok:7374617469630a300a	-	0
+OW-022	evolution	Display ("temporary") Yield 0	-	ok:74656d706f726172790a300a	ok:74656d706f726172790a300a	1	0
+OW-023	evolution	Text=7 Yield Text	-	ok:370a	ok:370a	-	0
+OW-024	evolution	Function Text(Text:Text) returns Text Return Text End function Display Text("yes") Yield 0	-	ok:7965730a300a	ok:7965730a300a	1	0
+OW-025	evolution	Let x be "A". Set x to x. Display (x). Yield 0.	-	ok:410a300a	ok:410a300a	1	0
+OW-026	evolution	Function f(x:Text) returns Text Return x End function x="A" Set x to f(x) Display x Yield 1	-	ok:410a310a	ok:410a310a	1	0
+OW-027	evolution	x="a" y="b" z="c" Yield 0	-	ok:300a	ok:300a	3,2,1	0
+OW-028	evolution	x="a" y="b" Set x to x Yield 0	-	ok:300a	ok:300a	1,2	0
+OW-029	evolution	x="a" y="b" Set x to y Display x Yield 0	-	ok:620a300a	ok:620a300a	1,2	0
+OW-030	evolution	x="a" y=x z=y Display z Yield 0	-	ok:610a300a	ok:610a300a	1	0
+OW-031	evolution	If true then t="yes" Display t else t="no" Display t End if Yield 0	-	ok:7965730a300a	ok:7965730a300a	1	0
+OW-032	evolution	If false then t="yes" Display t else t="no" Display t End if Yield 0	-	ok:6e6f0a300a	ok:6e6f0a300a	1	0
+OW-033	evolution	x="a" If true then y=x End if Set x to "b" Display x Yield 0	-	ok:620a300a	ok:620a300a	1,2	0
+OW-034	evolution	x="a" If false then y=x End if Set x to "b" Display x Yield 0	-	ok:620a300a	ok:620a300a	1,2	0
+OW-035	evolution	x="a" If true then y=x Set x to "b" else Set x to "c" End if Display x Yield 0	-	ok:620a300a	ok:620a300a	1,2	0
+OW-036	evolution	x="a" If true then y="b" Set x to "c" z="d" End if Display x Yield 0	-	ok:630a300a	ok:630a300a	1,4,2,3	0
+OW-037	evolution	x="a" If true then y="b" If true then z="c" End if End if Yield 0	-	ok:300a	ok:300a	3,2,1	0
+OW-038	evolution	While false do x="no" End while Yield 0	-	ok:300a	ok:300a	-	0
+OW-039	evolution	x="a" i=0 While i<3 do y=x Set x to "b" Set i to i+1 End while Display x Yield i	-	ok:620a330a	ok:620a330a	1,2,3,4	0
+OW-040	evolution	x="a" i=0 While i<2 do Display x Set i to i+1 End while Yield i	-	ok:610a610a320a	ok:610a610a320a	1	0
+OW-041	evolution	Function c(x:Text) returns Int Display x Return 1 End function x="a" Yield if true then 4 else c(x)	-	ok:340a	ok:340a	1	0
+OW-042	evolution	Function c(x:Text) returns Int Display x Return 1 End function x="a" Display false and c(x)==1 Set x to "b" Yield 0	-	ok:66616c73650a300a	ok:66616c73650a300a	1,2	0
+OW-043	evolution	Function c(x:Text) returns Int Display x Return 1 End function x="a" Display true or c(x)==1 Yield 0	-	ok:747275650a300a	ok:747275650a300a	1	0
+OW-044	evolution	Function two(a:Text,b:Text) returns Int Display a Display b Return 0 End function Yield two("a","b")	-	ok:610a620a300a	ok:610a620a300a	2,1	0
+OW-045	evolution	Function f(x:Text) returns Text Return x End function Function two(a:Text,b:Text) returns Int Display a Display b Return 0 End function Yield two(f("a"),f("b"))	-	ok:610a620a300a	ok:610a620a300a	2,1	0
+OW-046	evolution	Function f(x:Text) returns Text y="other" Return x End function Display f("ok") Yield 0	-	ok:6f6b0a300a	ok:6f6b0a300a	2,1	0
+OW-047	evolution	Function f(x:Text) returns Text Set x to "new" Return x End function Display f("old") Yield 0	-	ok:6e65770a300a	ok:6e65770a300a	1,2	0
+OW-048	evolution	Function f(x:Text) returns Int y=x Set x to "new" Display y Display x Return 1 End function Yield f("old")	-	ok:6f6c640a6e65770a310a	ok:6f6c640a6e65770a310a	2,1	0
+OW-049	evolution	Function f(x:Text) returns Int y="b" Display x Return 1/0 End function a="root" Yield f("a")	-	R002:610a	R002:610a	3,2,1	0
+OW-050	evolution	x="a" i=0 Read i Yield i	-	R003:-	R003:-	1	0
+OW-051	evolution	x="a" Display x Yield 2147483647+1	-	R001:610a	ok:610a323134373438333634380a	1	0
+OW-052	evolution	x="a" Yield 9223372036854775807+1	-	G008@12..31	R001:-	1	0
+OW-053	evolution	x="a" Set x to "b" Yield 0	-	R006:-	R006:-	1	2
+OW-054	evolution	x="a" Yield 0	-	R006:-	R006:-	-	1
+OW-055	evolution	Function two(a:Text,b:Text) returns Int Display a Display b Return 0 End function Yield two("a","b")	-	R006:-	R006:-	1	2
+OW-056	evolution	Function make() returns Text Return "fresh" End function x="a" Set x to make() Yield 0	-	R006:-	R006:-	1	2
+OW-057	evolution	Function go(n:Int) returns Int t="live" Return if n==0 then 0 else go(n-1) End function Yield go(5)	-	R006:-	R006:-	3,2,1	4
+OW-058	evolution	Function f(x:Text) returns Text Return x End function x="a" Display f(x) y="b" Yield 0	-	ok:610a300a	ok:610a300a	1,2	0
+OW-059	evolution	Function pair(a:Text,b:Int) returns Int Display a Return b End function x="a" y="b" Yield pair(x,1/0)	-	R002:-	R002:-	1,2	0
+OW-060	evolution	x="a" If true then y="b" Set x to "c" Display y Yield 0 End if Yield 0	-	G011@48..53	G011@48..53	-	0
+OW-061	evolution	x="a" If true then y="b" Set x to "c" z=1/0 End if Yield 0	-	R002:-	R002:-	1,2,3	0
+OW-062	evolution	Function f(x:Text) returns Int Return f(x) End function Yield f("held")	-	R005:-	R005:-	1	0
+OW-063	evolution	Function f(x:Text) returns Text Return f(x) End function Display f("held") Yield 0	-	R005:-	R005:-	1	0
+OW-064	evolution	Function f(x:Text) returns Int Return 0 End function x="a" If false then y=f(x) End if Yield 0	-	ok:300a	ok:300a	1	0
+OW-065	evolution	x="a" If true then y=x else z=x End if Set x to "b" Display x Yield 0	-	ok:620a300a	ok:620a300a	1,2	0
+OW-066	evolution	x="a" If true then y=x End if Yield 0	-	ok:300a	ok:300a	1	0
+OW-067	evolution	x="a" If false then y=x End if Yield 0	-	ok:300a	ok:300a	1	0
+OW-068	evolution	Function f(x:Text) returns Bool Display x Return false End function x="a" While f(x) do Set x to "b" End while Set x to "c" Yield 0	-	ok:610a300a	ok:610a300a	1,2	0
+OW-069	evolution	x="a" y=x Set x to y Display x Yield 0	-	ok:610a300a	ok:610a300a	1	0
+OW-070	evolution	Function f(x:Text) returns Text y=x Return y End function a="a" b=f(a) Display b Display b Yield 0	-	ok:610a610a300a	ok:610a610a300a	1	0
+OW-071	evolution	x="a" Display x Set x to "b" Display x Yield 0	-	ok:610a620a300a	ok:610a620a300a	1,2	0
+OW-072	evolution	x="a" y="b" Set x to "c" Yield 0	-	ok:300a	ok:300a	1,3,2	0
+OW-073	evolution	Function f(x:Text) returns Int Return 0 End function x="a" i=f(x) Set x to "b" Yield i	-	ok:300a	ok:300a	1,2	0
+OW-074	evolution	first="Hello" second=first Display first Yield 0	-	G015@35..40	G015@35..40	-	0
+OW-075	evolution	x="a" y=x z=x Yield 0	-	G015@12..13	G015@12..13	-	0
+OW-076	evolution	x="a" y=x Set x to x Yield 0	-	G015@19..20	G015@19..20	-	0
+OW-077	evolution	Function two(a:Text,b:Text) returns Int Display a Display b Return 0 End function x="a" Yield two(x,x)	-	G015@100..101	G015@100..101	-	0
+OW-078	evolution	Function f(x:Text) returns Text Return x End function x="a" y=f(x) Display x Yield 0	-	G015@75..76	G015@75..76	-	0
+OW-079	evolution	Function f(x:Text) returns Text Return x End function x="a" y=x z=f(x) Yield 0	-	G015@68..69	G015@68..69	-	0
+OW-080	evolution	x="a" If true then y=x End if Display x Yield 0	-	G015@38..39	G015@38..39	-	0
+OW-081	evolution	x="a" If false then y=x End if Display x Yield 0	-	G015@39..40	G015@39..40	-	0
+OW-082	evolution	x="a" If true then y=x else z=x End if Display x Yield 0	-	G015@47..48	G015@47..48	-	0
+OW-083	evolution	x="a" y=x If true then Set x to "b" End if Display x Yield 0	-	G015@51..52	G015@51..52	-	0
+OW-084	evolution	Function c(x:Text) returns Int Display x Return 1 End function x="a" y=if false then c(x) else 0 Display x Yield y	-	G015@105..106	G015@105..106	-	0
+OW-085	evolution	Function c(x:Text) returns Int Display x Return 1 End function x="a" y=false and c(x)==1 Display x Yield 0	-	G015@97..98	G015@97..98	-	0
+OW-086	evolution	Function c(x:Text) returns Int Display x Return 1 End function x="a" y=true or c(x)==1 Display x Yield 0	-	G015@95..96	G015@95..96	-	0
+OW-087	evolution	Function c(x:Text) returns Int Display x Return 1 End function x="a" y=c(x) z=c(x) Yield 0	-	G015@80..81	G015@80..81	-	0
+OW-088	evolution	Function f(x:Text) returns Text y=x Return x End function Yield 0	-	G015@43..44	G015@43..44	-	0
+OW-089	evolution	Function f(x:Text) returns Int y=x Display x Return 0 End function Yield 0	-	G015@43..44	G015@43..44	-	0
+OW-090	evolution	x="a" While true do y=x End while Yield 0	-	G016@22..23	G016@22..23	-	0
+OW-091	evolution	x="a" While false do y=x End while Yield 0	-	G016@23..24	G016@23..24	-	0
+OW-092	evolution	x="a" While true do If true then y=x End if End while Yield 0	-	G016@35..36	G016@35..36	-	0
+OW-093	evolution	Function c(x:Text) returns Int Display x Return 1 End function x="a" While c(x)==1 do End while Yield 0	-	G016@77..78	G016@77..78	-	0
+OW-094	evolution	x="a" While true do y=x Display x Set x to "b" End while Yield 0	-	G015@32..33	G015@32..33	-	0
+OW-095	evolution	x="a" Set x to 3 Yield 0	-	G005@10..11	G005@10..11	-	0
+OW-096	evolution	x="a" y=x Set x to false Yield 0	-	G005@14..15	G005@14..15	-	0
+OW-097	evolution	x=1 Set x to "a" Yield 0	-	G005@8..9	G005@8..9	-	0
+OW-098	evolution	x="a" Read x Yield 0	-	G005@11..12	G005@11..12	-	0
+OW-099	evolution	x="a" Yield x	-	G005@12..13	G005@12..13	-	0
+OW-100	evolution	x="a" Display x == x Yield 0	-	G005@16..18	G005@16..18	-	0
+OW-101	evolution	x="a" Display x + "b" Yield 0	-	G005@16..17	G005@16..17	-	0
+OW-102	evolution	x="a" Display x < "b" Yield 0	-	G005@16..17	G005@16..17	-	0
+OW-103	evolution	Function f(x:Text) returns Text Return x End function Yield f(1)	-	G005@60..61	G005@60..61	-	0
+OW-104	evolution	Function f() returns Text Return 1 End function Yield 0	-	G005@33..34	G005@33..34	-	0
+OW-105	evolution	Function f() returns Int Return "x" End function Yield 0	-	G005@32..35	G005@32..35	-	0
+OW-106	evolution	x=if true then "a" else "b" Yield 0	-	G005@2..27	G005@2..27	-	0
+OW-107	evolution	If true then x="a" End if Display x Yield 0	-	G001@34..35	G001@34..35	-	0
+OW-108	evolution	x="a" y=x x="b" Yield 0	-	G009@10..11	G009@10..11	-	0
+OW-109	evolution	x="a" If true then x="b" End if Yield 0	-	G009@19..20	G009@19..20	-	0
+OW-110	evolution	Function f() returns Text Return x End function x="a" Yield 0	-	G001@33..34	G001@33..34	-	0
+OW-111	evolution	x="a" y=Clone(x) Yield 0	-	G001@8..13	G001@8..13	-	0
+OW-112	genesis	x="a" Yield 0	-	G006@2..3	G006@2..3	-	0
+OW-113	genesis	Function f(x:Text) returns Text Return x End function Yield 0	-	G006@12..13	G006@12..13	-	0
+OW-114	evolution	x="a" y=x If false then Display x End if Yield 0	-	G015@32..33	G015@32..33	-	0
+OW-115	evolution	x="a" y=x While false do Display x End while Yield 0	-	G015@33..34	G015@33..34	-	0
+OW-116	evolution	Function three(a:Text,b:Text,c:Int) returns Int Return c End function x="old" Yield three(x,"later",1/0)	-	R002:-	R002:-	2,1	0
+OW-117	evolution	Function three(a:Text,b:Text,c:Text) returns Int Return 1 End function x="old" Yield three(x,"later","fail")	-	R006:-	R006:-	2,1	3
+OW-118	evolution	Function replace(x:Text) returns Text Display x y=1/0 Return x End function x="old" Set x to replace(x) Yield 0	-	R002:6f6c640a	R002:6f6c640a	1	0
+OW-119	evolution	Function make() returns Text y="new" z=1/0 Return y End function x="old" Set x to make() Yield 0	-	R002:-	R002:-	2,1	0
+OW-120	evolution	x="outer" If true then y="inner" Set x to "new" z="fail" End if Yield 0	-	R006:-	R006:-	1,2,3	4
+OW-121	evolution	Function f(x:Text) returns Bool Return false End function x="a" While f(x) do Set x to "b" End while Yield 0	-	ok:300a	ok:300a	1	0
+OW-122	evolution	Function f(x:Text) returns Int Display x Return 0 End function x="a" y=if true then f(x) else f(x) Set x to "b" Yield y	-	ok:610a300a	ok:610a300a	1,2	0
+OW-123	evolution	x="a" n=0 Read n If n>0 then y=x End if Set x to "b" Display x Yield 0	310a	ok:620a300a	ok:620a300a	1,2	0
+OW-124	evolution	x="a" n=0 Read n If n>0 then y=x End if Set x to "b" Display x Yield 0	300a	ok:620a300a	ok:620a300a	1,2	0
+OW-125	evolution	Function a(t:Text) returns Int Return b(t) End function Function b(t:Text) returns Int Return a(t) End function Yield a("held")	-	R005:-	R005:-	1	0
+OW-126	evolution	x="a" y=x Set x to "b" Set y to x Display y Yield 0	-	ok:620a300a	ok:620a300a	1,2	0
+OW-127	evolution	x="a" i=0 While i<5 do y="b" If i==3 then z=1/0 End if Set i to i+1 End while Yield 0	-	R002:-	R002:-	2,3,4,5,1	0
+OW-128	evolution	x="a" Display x y="b" Yield 0	-	ok:610a300a	ok:610a300a	2,1	0
+OW-129	evolution	Function f(x:Text) returns Text Return x End function x="a" Set x to f(x) Display x Yield 0	-	ok:610a300a	ok:610a300a	1	0
+OW-130	evolution	Function f() returns Text Return "λ" End function Display f() Display f() Yield 0	-	ok:cebb0acebb0a300a	ok:cebb0acebb0a300a	1,2	0
+OW-131	evolution	x="a" Set x to "b" Display x Yield 0	-	ok:620a300a	ok:620a300a	1,2	0
+OW-132	evolution	x="A" Display x y="B" Yield 0	-	ok:410a300a	ok:410a300a	2,1	0
+OW-133	evolution	x="a" Set x to "b" Yield 0	-	ok:300a	ok:300a	1,2	0
+OW-134	evolution	Function make() returns Text Return "fresh" End function x="a" Set x to make() Yield 0	-	ok:300a	ok:300a	1,2	0
+OW-135	evolution	Function go(n:Int) returns Int t="live" Return if n==0 then 0 else go(n-1) End function Yield go(5)	-	ok:300a	ok:300a	6,5,4,3,2,1	0
+OW-136	evolution	Function three(a:Text,b:Text,c:Text) returns Int Return 1 End function x="old" Yield three(x,"later","fail")	-	ok:310a	ok:310a	3,2,1	0
+OW-137	evolution	x="outer" If true then y="inner" Set x to "new" z="fail" End if Yield 0	-	ok:300a	ok:300a	1,4,2,3	0
+OW-138	evolution	x="a" y=x While false do Set x to "b" End while Yield 0	-	G016@38..47	G016@38..47	-	0

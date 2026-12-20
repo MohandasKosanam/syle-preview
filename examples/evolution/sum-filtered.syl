@@ -1,0 +1,2 @@
+values = [1, 2, 3, 4, 5, 6]
+Yield Sum of x for x in values where x % 2 == 0 End sum

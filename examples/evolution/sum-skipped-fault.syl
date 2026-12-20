@@ -1,0 +1,2 @@
+values = [0, 1, 2]
+Yield Sum of 10 / x for x in values where x != 0 End sum

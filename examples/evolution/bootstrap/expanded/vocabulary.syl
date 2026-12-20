@@ -1,0 +1,236 @@
+Import "source-pages.syl" as pages
+Import "phrases.syl" as phrases
+
+Record Version(number: Int, finish: Int)
+
+Function afterTrivia(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, at: Int) returns Int
+    While true do
+        value = pages::get(first, second, third, at)
+        If value == 32 or value == 9 or value == 10 then
+            Increase at by 1
+        else
+            If value != 13 or pages::get(first, second, third, at + 1) != 10 then Exit loop End if
+            Increase at by 2
+        End if
+    End while
+    Return at
+End function
+
+Function nameByte(value: Int, initial: Bool) returns Bool
+    Return value == 95 or (value >= 65 and value <= 90) or (value >= 97 and value <= 122)
+        or (not initial and value >= 48 and value <= 57)
+End function
+
+Function afterName(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, at: Int) returns Int
+    If not nameByte(pages::get(first, second, third, at), true) then Return at End if
+    finish = at + 1
+    While nameByte(pages::get(first, second, third, finish), false) do Increase finish by 1 End while
+    Return finish
+End function
+
+Function afterWord(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, at: Int, spelling: borrow Array<Int>) returns Int
+    position = at
+    For each letter in spelling do
+        If pages::get(first, second, third, position) != letter then Return -1 End if
+        Increase position by 1
+    End for
+    Return if nameByte(pages::get(first, second, third, position), false) then -1 else position
+End function
+
+Function readVersion(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, cursor: Int) returns Version
+    word = [118, 101, 114, 115, 105, 111, 110]
+    at = afterWord(first, second, third, cursor, word)
+    If at < 0 then Return New record Version(0, 0) End if
+    Set at to afterTrivia(first, second, third, at)
+    start = at
+    version = 0
+    While true do
+        value = pages::get(first, second, third, at)
+        If value < 48 or value > 57 then Exit loop End if
+        If at == start and value == 48 then Return New record Version(0, 0) End if
+        Set version to 10 * version + value - 48
+        If version > 65535 then Return New record Version(0, 0) End if
+        Increase at by 1
+    End while
+    If nameByte(pages::get(first, second, third, at), false) then Return New record Version(0, 0) End if
+    next = pages::get(first, second, third, at + 1)
+    If pages::get(first, second, third, at) == 46 and next >= 48 and next <= 57 then Return New record Version(0, 0) End if
+    Return New record Version(version, at)
+End function
+
+Function known(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    book: borrow Array<Int>, count: Int, start: Int, finish: Int, version: Int) returns Int
+    id = 0
+    Repeat count do
+        definition = 3 + 60 * id
+        If book[definition + 2] == version and phrases::equalSpan(first, second, third, start, finish, book[definition], book[definition + 1]) then Return id End if
+        Increase id by 1
+    End repeat
+    Return -1
+End function
+
+Function optionalPeriod(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, at: Int) returns Int
+    position = afterTrivia(first, second, third, at)
+    If pages::get(first, second, third, position) != 46 then Return position End if
+    Set position to afterTrivia(first, second, third, position + 1)
+    Return if pages::get(first, second, third, position) == 46 then -1 else position
+End function
+
+Function readDefinition(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    at: Int, book: borrow mutable Array<Int>) returns Int
+    count = book[0]
+    If count >= 64 then Return -1 End if
+    slot = 3 + 60 * count
+    start = afterTrivia(first, second, third, at)
+    endName = afterName(first, second, third, start)
+    If not phrases::isIdentifier(first, second, third, start, endName) then Return -1 End if
+    version = readVersion(first, second, third, afterTrivia(first, second, third, endName))
+    number = Field named number of version
+    If number == 0 or known(first, second, third, book, count, start, endName, number) >= 0 then Return -1 End if
+    patternFirst = afterTrivia(first, second, third, Field named finish of version)
+    If pages::get(first, second, third, patternFirst) != 34 then Return -1 End if
+    patternLast = patternFirst + 1
+    While pages::get(first, second, third, patternLast) != 34 do
+        If patternLast - patternFirst > 160 or pages::get(first, second, third, patternLast) < 0 then Return -1 End if
+        Increase patternLast by 1
+    End while
+    Increase patternLast by 1
+    shape = newIntArray(52, 0)
+    If phrases::parsePattern(first, second, third, patternFirst, patternLast, shape) != 0 then Return -1 End if
+    usingWord = [117, 115, 105, 110, 103]
+    position = afterWord(first, second, third, afterTrivia(first, second, third, patternLast), usingWord)
+    If position < 0 then Return -1 End if
+    targetFirst = afterTrivia(first, second, third, position)
+    targetLast = afterName(first, second, third, targetFirst)
+    If not phrases::isIdentifier(first, second, third, targetFirst, targetLast) then Return -1 End if
+    aliasFirst = 65535
+    aliasLast = 65535
+    Set position to afterTrivia(first, second, third, targetLast)
+    If pages::get(first, second, third, position) == 58 and pages::get(first, second, third, position + 1) == 58 then
+        Set aliasFirst to targetFirst
+        Set aliasLast to targetLast
+        Set targetFirst to afterTrivia(first, second, third, position + 2)
+        Set targetLast to afterName(first, second, third, targetFirst)
+        If not phrases::isIdentifier(first, second, third, targetFirst, targetLast) then Return -1 End if
+        Set position to afterTrivia(first, second, third, targetLast)
+    End if
+    If pages::get(first, second, third, position) != 40 then Return -1 End if
+    Set position to afterTrivia(first, second, third, position + 1)
+    part = 4
+    holes = 0
+    Repeat shape[0] do
+        If shape[part + 2] == 0 then
+            If holes > 0 then
+                If pages::get(first, second, third, position) != 44 then Return -1 End if
+                Set position to afterTrivia(first, second, third, position + 1)
+            End if
+            ending = afterName(first, second, third, position)
+            If not phrases::equalSpan(first, second, third, position, ending, shape[part], shape[part + 1]) then Return -1 End if
+            Set position to afterTrivia(first, second, third, ending)
+            Increase holes by 1
+        End if
+        Increase part by 3
+    End repeat
+    If pages::get(first, second, third, position) != 41 then Return -1 End if
+    endWord = [69, 110, 100]
+    Set position to afterWord(first, second, third, afterTrivia(first, second, third, position + 1), endWord)
+    If position < 0 then Return -1 End if
+    expression = [101, 120, 112, 114, 101, 115, 115, 105, 111, 110]
+    Set position to afterWord(first, second, third, afterTrivia(first, second, third, position), expression)
+    If position < 0 then Return -1 End if
+    Set position to optionalPeriod(first, second, third, position)
+    If position < 0 then Return -1 End if
+    Set book[slot] to start
+    Set book[slot + 1] to endName
+    Set book[slot + 2] to number
+    Set book[slot + 3] to patternFirst
+    Set book[slot + 4] to patternLast
+    Set book[slot + 5] to targetFirst
+    Set book[slot + 6] to targetLast
+    Set book[slot + 7] to aliasFirst
+    Set book[slot + 8] to aliasLast
+    Set book[slot + 9] to shape[0]
+    Set book[slot + 10] to shape[1]
+    Set book[slot + 11] to shape[2]
+    index = 0
+    Repeat shape[0] * 3 do
+        Set book[slot + 12 + index] to shape[4 + index]
+        Increase index by 1
+    End repeat
+    Set book[0] to count + 1
+    Return position
+End function
+
+Function conflicts(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, book: borrow Array<Int>, selected: Int, prior: Int) returns Bool
+    candidate = 3 + 60 * selected
+    earlier = 3 + 60 * prior
+    If phrases::equalSpan(first, second, third, book[candidate], book[candidate + 1], book[earlier], book[earlier + 1]) then Return true End if
+    lengthLeft = book[candidate + 10]
+    lengthRight = book[earlier + 10]
+    common = if lengthLeft < lengthRight then lengthLeft else lengthRight
+    index = 12
+    Repeat common do
+        If not phrases::equalSpan(first, second, third, book[candidate + index], book[candidate + index + 1], book[earlier + index], book[earlier + index + 1]) then Return false End if
+        Increase index by 3
+    End repeat
+    Return true
+End function
+
+Function readActivation(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    opening: Int, at: Int, book: borrow mutable Array<Int>) returns Int
+    count = book[1]
+    If count >= 32 then Return -1 End if
+    start = afterTrivia(first, second, third, at)
+    endName = afterName(first, second, third, start)
+    If not phrases::isIdentifier(first, second, third, start, endName) then Return -1 End if
+    version = readVersion(first, second, third, afterTrivia(first, second, third, endName))
+    number = Field named number of version
+    If number == 0 then Return -1 End if
+    selected = known(first, second, third, book, book[0], start, endName, number)
+    If selected < 0 then Return -1 End if
+    item = 3843
+    Repeat count do
+        If conflicts(first, second, third, book, selected, book[item]) then Return -1 End if
+        Increase item by 3
+    End repeat
+    versionEnd = Field named finish of version
+    finish = optionalPeriod(first, second, third, versionEnd)
+    If finish < 0 then Return -1 End if
+    Set book[item] to selected
+    Set book[item + 1] to opening
+    Set book[item + 2] to versionEnd
+    Set book[1] to count + 1
+    Return finish
+End function
+
+Export Function readHeader(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    start: Int, book: borrow mutable Array<Int>) returns Int
+    If length(book) != 3939 then Return -1 End if
+    Set book[0] to 0
+    Set book[1] to 0
+    Set book[2] to -1
+    defineWord = [68, 101, 102, 105, 110, 101]
+    useWord = [85, 115, 101]
+    expression = [101, 120, 112, 114, 101, 115, 115, 105, 111, 110]
+    position = afterTrivia(first, second, third, start)
+    active = false
+    While true do
+        opening = position
+        afterDefine = afterWord(first, second, third, position, defineWord)
+        afterUse = afterWord(first, second, third, position, useWord)
+        If afterDefine < 0 and afterUse < 0 then Exit loop End if
+        operand = if afterDefine >= 0 then afterDefine else afterUse
+        header = afterWord(first, second, third, afterTrivia(first, second, third, operand), expression)
+        If header < 0 then Exit loop End if
+        If afterUse >= 0 then
+            Set active to true
+            Set position to readActivation(first, second, third, opening, header, book)
+        else
+            If active then Return -1 End if
+            Set position to readDefinition(first, second, third, header, book)
+        End if
+        If position < 0 then Return -1 End if
+    End while
+    Set book[2] to position
+    Return position
+End function

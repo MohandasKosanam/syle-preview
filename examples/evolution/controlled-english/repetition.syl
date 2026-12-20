@@ -1,0 +1,21 @@
+Function count(value: Int) returns Int
+    Display value
+    Return value
+End function
+
+total = 0
+Repeat count(2) do
+    amount = 5
+    Repeat 2 do
+        buffer = [amount, 1]
+        Increase total by buffer[0] + buffer[1]
+        Decrease amount by 1
+    End repeat
+End repeat
+Repeat count(0) do
+    Display 89
+End repeat
+Repeat count(-2) do
+    Display 90
+End repeat
+Yield total

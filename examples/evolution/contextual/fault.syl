@@ -1,0 +1,17 @@
+Function next(buffer: borrow Array<Int>, divisor: Int) returns Int
+    local = "working"
+    Display local
+    Return buffer[0] / divisor
+End function
+
+buffer = [20]
+divisor = 1
+Compute 9 End compute
+Repeat 3 do
+    label = "visit"
+    Display label
+    Compute next(buffer, divisor) End compute
+    Display the result
+    Decrease divisor by 1
+End repeat
+Yield the result

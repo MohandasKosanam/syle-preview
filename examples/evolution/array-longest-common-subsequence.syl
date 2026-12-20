@@ -1,0 +1,44 @@
+Function lcs(first: borrow Array<Int>, second: borrow Array<Int>) returns Int
+    rows = length(first) + 1
+    columns = length(second) + 1
+    scores = newIntArray(rows * columns, 0)
+    row = 1
+    While row < rows do
+        column = 1
+        While column < columns do
+            cell = row * columns + column
+            If first[row - 1] == second[column - 1] then
+                Set scores[cell] to scores[cell - columns - 1] + 1
+            else
+                above = scores[cell - columns]
+                previous = scores[cell - 1]
+                Set scores[cell] to if above > previous then above else previous
+            End if
+            Set column to column + 1
+        End while
+        Set row to row + 1
+    End while
+    Return scores[rows * columns - 1]
+End function
+
+firstSize = 0
+secondSize = 0
+Read firstSize
+Read secondSize
+first = newIntArray(firstSize, 0)
+second = newIntArray(secondSize, 0)
+i = 0
+While i < length(first) do
+    value = 0
+    Read value
+    Set first[i] to value
+    Set i to i + 1
+End while
+Set i to 0
+While i < length(second) do
+    value = 0
+    Read value
+    Set second[i] to value
+    Set i to i + 1
+End while
+Yield lcs(first, second)

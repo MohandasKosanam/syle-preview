@@ -1,0 +1,6 @@
+Function escape(values: borrow mutable Array<Int>) returns Array<Int>
+    Return values
+End function
+values = [1]
+owned = escape(values)
+Yield length(owned)

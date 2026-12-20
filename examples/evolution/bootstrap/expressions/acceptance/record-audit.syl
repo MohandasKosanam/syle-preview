@@ -1,0 +1,12 @@
+Read title as Text
+Read needle as Text
+Read limit as Int
+Display "Title scalars ", scalarLength(title)
+Display "Palindrome ", whether title is a palindrome
+position = Find first occurrence of needle in title End find
+offset = Match option position with Some number then number None then -1 End match
+Display "First match ", offset
+
+items = [limit, 1, -1]
+Display "Checked total ", Sum of value for value in items End sum
+Yield 0

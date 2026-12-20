@@ -1,0 +1,9 @@
+/target/
+/website/dist/
+*.exe
+*.obj
+*.pdb
+*.lib
+*.ilk
+*.exp
+.env

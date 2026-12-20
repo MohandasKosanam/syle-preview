@@ -1,0 +1,33 @@
+Function passing(marks: Array<Int>, cutoff: Int) returns Array<Int>
+    size = 0
+    For each mark in marks do
+        If mark >= cutoff then
+            Set size to size + 1
+        End if
+    End for
+    selected = newIntArray(size, 0)
+    slot = 0
+    For each mark in marks do
+        If mark >= cutoff then
+            Set selected[slot] to mark
+            Set slot to slot + 1
+        End if
+    End for
+    Return selected
+End function
+
+Function average(scores: Array<Int>) returns Int
+    If length(scores) == 0 then
+        Return 0
+    End if
+    total = 0
+    For each score in scores do
+        Set total to total + score
+    End for
+    Return total / length(scores)
+End function
+
+marks = [85, 32, 76, 25, 91]
+selected = passing(marks, 35)
+Display length(selected)
+Yield average(selected)

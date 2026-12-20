@@ -1,0 +1,18 @@
+Function finish(label: Text, values: borrow Array<Int>, selected: Int) returns Int
+    Display label
+    Return selected + length(values)
+End function
+
+Function check(values: borrow Array<Int>, at: Int) returns Int
+    note = "checking"
+    Display note
+    Return values[at]
+End function
+
+data = [10, 20]
+label = "must stay pending"
+Display "before"
+Yield finish(label, data, Match result Failure of Bool(-1) with
+    Ok flag then if flag then 1 else 0
+    Error code then check(data, code)
+End match)

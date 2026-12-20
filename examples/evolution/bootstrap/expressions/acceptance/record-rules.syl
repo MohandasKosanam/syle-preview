@@ -1,0 +1,4 @@
+Export Function fallback(code: Int) returns Text
+    If code == 4 then Return "long" End if
+    Return "unavailable"
+End function

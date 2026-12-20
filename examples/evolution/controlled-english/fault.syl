@@ -1,0 +1,8 @@
+total = 9223372036854775806
+Repeat 4 do
+    message = "iteration"
+    Display message
+    Display total
+    Increase total by 1
+End repeat
+Yield total

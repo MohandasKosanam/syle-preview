@@ -1,0 +1,27 @@
+Function findFirst(values: borrow Array<Int>, target: Int) returns Int
+    left = 0
+    right = length(values)
+    While left < right do
+        mid = left + (right - left) / 2
+        If values[mid] < target then
+            Set left to mid + 1
+        else
+            Set right to mid
+        End if
+    End while
+    Return if left < length(values) and values[left] == target then left else -1
+End function
+
+size = 0
+Read size
+values = newIntArray(size, 0)
+i = 0
+While i < length(values) do
+    value = 0
+    Read value
+    Set values[i] to value
+    Set i to i + 1
+End while
+target = 0
+Read target
+Yield findFirst(values, target)

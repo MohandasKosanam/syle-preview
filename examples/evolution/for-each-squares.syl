@@ -1,0 +1,6 @@
+values = [1, 2, 3, 4, 5]
+total = 0
+For each x in values do
+    Set total to total + x * x
+End for
+Yield total

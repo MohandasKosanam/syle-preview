@@ -1,0 +1,223 @@
+import { execFileSync } from "node:child_process";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { examples } from "./examples.mjs";
+import { pages } from "./content.mjs";
+
+const dir = dirname(fileURLToPath(import.meta.url));
+const repo = join(dir, "..");
+const dist = join(dir, "dist");
+const originalGitHub = "https://github.com/MohandasKosanam/syle-preview";
+const github = process.env.SYLE_PUBLIC_REPOSITORY ?? originalGitHub;
+if (!/^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(github)) {
+  throw new Error("The Syle publication repository must be an HTTPS GitHub repository URL.");
+}
+const [, owner, repository] = new URL(github).pathname.split("/");
+const origin = "https://" + owner.toLowerCase() + ".github.io/" + repository + "/";
+const brand = "Syle — Development Preview";
+const h = (value) => String(value).replace(/[&<>"']/g, (char) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+
+const code = (source) => source.split("\n").map((line) =>
+  line.split(/("(?:[^"\\]|\\.)*"|\b(?:Let|Yield|Function|Return|If|End|Set|Display|While|Import|Read|borrow|returns|then|else|if|exceeds|plus|times|minus|be|Int|Text|Decimal)\b|\b\d+(?:\.\d+)?\b|[+*=>])/
+  ).map((part, index) => index % 2 === 0 ? h(part) :
+    '<span class="syntax-' + (/^\d/.test(part) ? "number" : /^"/.test(part) ? "string" : "word") + '">' + h(part) + "</span>"
+  ).join("")
+).join("\n");
+const glyph = (value) => '<span aria-hidden="true" class="glyph">' + value + "</span>";
+const link = (href, label, css = "") =>
+  '<a class="' + h(css) + '" href="' + h(href) + '">' + h(label) + "</a>";
+const external = (href, label) =>
+  '<a class="text-link" href="' + h(href) + '">' + h(label) + glyph("↗") + "</a>";
+
+const history = (await readFile(join(repo, "docs/progress/SYLE-PROGRESS-HISTORY.tsv"), "utf8"))
+  .trim().split(/\r?\n/).slice(1).map((row) => row.split("\t"));
+const official = await readFile(join(repo, "docs/progress/SYLE-PROJECT-PROGRESS.md"), "utf8");
+const latest = history.at(-1);
+const mission = official.match(/\b(\d+)\/100\b/);
+const open = official.match(/\b(\d+)\s+open weighted criteria\b|\b(\d+)\s+weighted criteria open\b/);
+if (!latest || !mission || !open || !/^\d+$/.test(latest[5]) || !/^\d+$/.test(latest[6])) {
+  throw new Error("The approved progress records need review before publication.");
+}
+const milestones = [...new Map(history.filter((row) => row[4] === "100").map((row) => [row[1], row])).values()].reverse();
+const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+const figures = [
+  [latest[6] + "%", "Original vision coverage"],
+  [latest[5] + "%", "v0.1.0 product readiness"],
+  [mission[1] + "/100", "Provisional Mission readiness"],
+];
+const routes = new Map(pages.map((page) => [page.slug, page]));
+const topNav = ["language", "docs", "architecture", "playground", "progress"];
+
+function shell(slug, title, description, inner) {
+  const prefix = slug ? "../" : "./";
+  const route = slug ? slug + "/" : "";
+  const nav = topNav.map((target) =>
+    '<a href="' + prefix + target + '/"' + (slug === target ? ' aria-current="page"' : "") + ">" + h(routes.get(target).title) + "</a>"
+  ).join("");
+  const footer = ["get-started", "docs", "roadmap", "releases", "community"]
+    .map((target) => link(prefix + target + "/", routes.get(target).title)).join("");
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="theme-color" content="#080808"><meta name="description" content="' + h(description) + '">' +
+    "<title>" + h(title) + "</title>" +
+    '<link rel="canonical" href="' + origin + route + '">' +
+    '<link rel="icon" href="' + prefix + 'assets/favicon.png" type="image/png">' +
+    '<meta property="og:type" content="website"><meta property="og:site_name" content="Syle">' +
+    '<meta property="og:title" content="' + h(title) + '"><meta property="og:description" content="' + h(description) + '">' +
+    '<meta property="og:url" content="' + origin + route + '"><meta property="og:image" content="' + origin + 'assets/share.png">' +
+    '<meta name="twitter:card" content="summary_large_image">' +
+    '<link rel="stylesheet" href="' + prefix + 'assets/ui.css"><script src="' + prefix + 'assets/ui.js" defer></script>' +
+    '</head><body><a class="skip" href="#main">Skip to content</a><header class="site-header">' +
+    '<div class="wrap masthead"><a class="wordmark" href="' + prefix + '" aria-label="Syle home">syle.</a>' +
+    '<button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false">Menu</button>' +
+    '<nav class="site-nav" id="site-nav" aria-label="Primary">' + nav +
+    '<a class="nav-source" href="' + github + '">GitHub' + glyph("↗") + "</a></nav></div></header>" +
+    '<main id="main">' + inner + '</main><footer class="site-footer"><div class="wrap footer-layout">' +
+    '<div><a class="wordmark" href="' + prefix + '" aria-label="Syle home">syle.</a><p>Human expression. Machine precision.</p></div>' +
+    '<nav aria-label="Footer">' + footer + '</nav></div><div class="wrap footer-bottom">' +
+    "<span>Development Preview</span>" + external(github, "Source on GitHub") + "</div></footer></body></html>";
+}
+
+function proofCards() {
+  return '<div class="figures">' + figures.map(([value, label]) =>
+    '<div class="figure"><strong>' + h(value) + "</strong><span>" + h(label) + "</span></div>").join("") + "</div>";
+}
+
+function codeDemo() {
+  const pair = examples.slice(0, 2);
+  const tabs = pair.map(({ id, title }, index) =>
+    '<button id="tab-' + id + '" type="button" role="tab" aria-controls="code-' + id +
+    '" aria-selected="' + (index === 0) + '"' + (index ? ' tabindex="-1"' : "") + ">" + h(title) + "</button>"
+  ).join("");
+  const panels = pair.map(({ id, source, output }, index) =>
+    '<div class="code-pane" id="code-' + id + '" role="tabpanel" aria-labelledby="tab-' + id + '"' +
+    (index ? " hidden" : "") + ' tabindex="0"><div class="code-lines">' +
+    '<span class="line-numbers" aria-hidden="true">' + source.trimEnd().split("\n").map((_, i) => i + 1).join("\n") +
+    '</span><pre><code>' + code(source.trimEnd()) + '</code></pre></div><div class="code-output">' +
+    '<span><i class="status-dot" aria-hidden="true"></i> Recorded output</span><output>' + h(output.trimEnd()) +
+    '</output></div></div>').join("");
+  return '<div class="demo" data-tabs><div class="demo-head"><span class="file-icon" aria-hidden="true">◆</span>' +
+    '<span>first-program.syl</span><span class="demo-edition">Genesis</span></div>' +
+    '<div class="demo-tabs" role="tablist" aria-label="Equivalent source forms">' + tabs + "</div>" + panels + "</div>";
+}
+
+const pipeline = [
+  ["Source", "Choose an edition. Approved English phrases and symbols follow explicit grammar rules."],
+  ["Parse", "Scan source into tokens and assemble expressions with original byte spans."],
+  ["Analyze", "Resolve names and check types, ownership, borrowing, and explicit authority."],
+  ["Canonical IR", "Translate each supported spelling into the same typed operations where the rules define equivalence."],
+  ["Native", "Validate the IR, generate machine code with Cranelift, and link the Windows x64 runtime."],
+];
+
+function pipelineDiagram() {
+  return '<div class="pipeline" data-pipeline><ol>' + pipeline.map(([name, detail], index) =>
+    '<li><button type="button" aria-controls="pipeline-detail" aria-pressed="' + (index === 0) +
+    '" data-detail="' + h(detail) + '"><span class="pipeline-mark" aria-hidden="true"></span>' +
+    h(name) + "</button></li>"
+  ).join("") + '</ol><p id="pipeline-detail" aria-live="polite">' + h(pipeline[0][1]) + "</p></div>";
+}
+
+function home() {
+  const columns = [
+    ["Formally defined English", "Use readable phrases where they clarify intent. The selected grammar gives each expression a precise interpretation.", "language/"],
+    ["Checks before execution", "Static typing, explicit ownership, and checked borrowing help catch invalid operations before code runs.", "docs/"],
+    ["Offline native compilation", "Build for Windows x64 with the supported toolchain. Core execution uses no AI model, cloud API, or network connection.", "architecture/"],
+  ];
+  return '<section class="hero"><div class="hero-field" aria-hidden="true"></div><div class="wrap hero-layout">' +
+    '<div class="hero-text"><div class="preview"><i class="status-dot" aria-hidden="true"></i> Development Preview</div>' +
+    '<h1>Write what <br>you mean.<br><span>Compile it.</span></h1><p>' +
+    'Syle is a deterministic programming language for controlled English, mathematical expressions, and conventional code.</p>' +
+    '<div class="hero-actions"><a class="button primary" href="./get-started/">Get started ' + glyph("↗") +
+    '</a><a class="button secondary" href="./language/">Explore the language ' + glyph("→") + '</a></div></div>' +
+    '<div class="hero-demo">' + codeDemo() + '</div></div><div class="wrap hero-note">' +
+    '<span>Windows x64 native target</span><span>Offline compiler and runtime</span><span>Open development</span>' +
+    '</div></section><section class="light"><div class="wrap feature-section">' +
+    '<div class="section-intro"><span class="eyebrow">THE LANGUAGE</span><h2>One meaning.<br>More ways to express it.</h2>' +
+    '<p>Choose the spelling that fits the job. Where the grammar defines equivalent forms, the compiler gives them the same meaning.</p></div>' +
+    '<div class="feature-grid">' + columns.map(([heading, detail, url], index) =>
+      '<article><span class="feature-icon mark-' + index + '" aria-hidden="true"></span><h3>' + h(heading) + '</h3><p>' +
+      h(detail) + '</p><a class="text-link" href="./' + url + '">Learn more ' + glyph("→") + "</a></article>"
+    ).join("") + "</div></div></section>" +
+    '<section class="wrap home-section"><div class="section-intro"><span class="eyebrow">ARCHITECTURE</span>' +
+    '<h2>A compiler with<br>visible boundaries.</h2><p>Follow the path from source text to a native executable.</p></div>' +
+    pipelineDiagram() + '<a class="text-link" href="./architecture/">Explore the compiler ' + glyph("→") + "</a></section>" +
+    '<section class="wrap home-section progress-section"><div class="section-intro"><span class="eyebrow">PROJECT PROGRESS</span>' +
+    '<h2>Development in the open.</h2><p>Readiness follows the project’s weighted evidence ledger.</p></div>' +
+    proofCards() + '<a class="text-link" href="./progress/">Review milestones and blockers ' + glyph("→") + "</a></section>";
+}
+
+function playground() {
+  const first = examples[0];
+  const data = JSON.stringify(examples).replace(/</g, "\\u003c");
+  return '<section class="interactive-box" data-playground><h2>Example editor</h2>' +
+    '<div class="editor-controls"><label for="example-choice">Verified example</label><select id="example-choice">' +
+    examples.map(({ id, title }) => '<option value="' + h(id) + '">' + h(title) + "</option>").join("") +
+    '</select><button class="button secondary" type="button" data-reset>Reset example</button></div>' +
+    '<label for="example-source" class="sr-only">Syle source code</label><textarea id="example-source" spellcheck="false" aria-describedby="editor-note">' +
+    h(first.source) + '</textarea><p id="editor-note">Use a local Syle compiler to run edits. The output below was recorded for the exact example.</p>' +
+    '<div class="editor-result" aria-live="polite"><span data-output-title>Recorded output</span><pre data-output>' +
+    h(first.output) + '</pre><p data-edit-note hidden>The source changed. Reset or choose an example to see a recorded output.</p></div>' +
+    '<script type="application/json" data-examples>' + data + "</script></section>";
+}
+
+const key = (heading) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+function sectionPaths(page) {
+  return page.sections.map(({ heading }) => [key(heading), heading]);
+}
+function docsSearch() {
+  return '<div class="docs-search"><label for="doc-search">Search documentation</label>' +
+    '<input type="search" id="doc-search" placeholder="Try ownership, Decimal, or diagnostics" autocomplete="off">' +
+    '<p id="search-status" aria-live="polite"></p><ul id="search-results" aria-label="Search results" hidden></ul></div>';
+}
+function progressDetails() {
+  return '<section class="progress-details" aria-label="Official progress">' + proofCards() +
+    '<p class="muted">' + h(open[1] ?? open[2]) + ' weighted criteria remain open. Snapshot dated ' + h(latest[0]) +
+    ' UTC. Website publication does not change the engineering score.</p><h2>Verified engineering milestones</h2><ol class="timeline">' +
+    milestones.slice(0, 8).map((row) => '<li><span>' + h(row[1]) + '</span><strong>' +
+      h(row[7].toLowerCase().replaceAll("_", " ")) + '</strong><time datetime="' + h(row[0]) + '">' +
+      h(row[0]) + '</time></li>').join("") + "</ol></section>";
+}
+function article(page) {
+  const extras = ({ architecture: pipelineDiagram, playground, docs: docsSearch, progress: progressDetails })[page.slug];
+  const paths = sectionPaths(page);
+  const body = page.sections.map((section, index) =>
+    '<section id="' + h(paths[index][0]) + '" class="article-section"><h2>' + h(section.heading) + "</h2>" +
+    String(section.text).split(/\n\n/).map((paragraph) => "<p>" + h(paragraph) + "</p>").join("") +
+    (section.code ? '<pre class="standalone-code"><code>' + code(section.code) + "</code></pre>" : "") +
+    (section.links?.length ? '<ul class="article-links">' + section.links.map(({ label, href }) => {
+      const destination = href === originalGitHub || href.startsWith(originalGitHub + "/")
+        ? github + href.slice(originalGitHub.length) : href;
+      return "<li>" + (destination.startsWith("https:") ? external(destination, label) : link(destination, label, "text-link")) + "</li>";
+    }).join("") + "</ul>" : "") + "</section>"
+  ).join("");
+  return '<div class="wrap article"><div class="article-hero"><a class="breadcrumb" href="../">Syle</a>' +
+    '<span class="breadcrumb-separator" aria-hidden="true">/</span><span class="breadcrumb">' + h(page.kicker || "Development Preview") +
+    '</span><h1>' + h(page.heading) + '</h1><p>' + h(page.intro) + '</p></div>' + (extras ? extras() : "") +
+    '<div class="article-layout"><nav class="article-toc" aria-label="On this page"><strong>On this page</strong><ul>' +
+    paths.map(([id, name]) => '<li>' + link("#" + id, name) + "</li>").join("") + "</ul></nav><div>" + body +
+    (page.slug === "releases" ? '<p class="muted release-sha">Site source: <a href="' + github + '/commit/' + commit + '">' + commit.slice(0, 12) + "</a></p>" : "") +
+    "</div></div></div>";
+}
+
+await mkdir(join(dist, "assets"), { recursive: true });
+for (const asset of ["ui.css", "ui.js", "favicon.png", "share.png"]) {
+  await cp(join(dir, "assets", asset), join(dist, "assets", asset));
+}
+const description = "Syle is a deterministic programming language for controlled English, mathematical expressions, and conventional code.";
+await writeFile(join(dist, "index.html"), shell("", brand, description, home()));
+const search = [];
+for (const page of pages) {
+  await mkdir(join(dist, page.slug), { recursive: true });
+  await writeFile(join(dist, page.slug, "index.html"), shell(page.slug, page.title + " | Syle", page.description, article(page)));
+  for (const [index, section] of page.sections.entries()) {
+    search.push({ title: section.heading, page: page.title, text: section.text, url: "../" + page.slug + "/#" + sectionPaths(page)[index][0] });
+  }
+}
+await writeFile(join(dist, "search.json"), JSON.stringify(search) + "\n");
+await writeFile(join(dist, ".nojekyll"), "");
+await writeFile(join(dist, "robots.txt"), "User-agent: *\nAllow: /\nSitemap: " + origin + "sitemap.xml\n");
+await writeFile(join(dist, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+  ["", ...pages.map(({ slug }) => slug + "/")].map((route) => "<url><loc>" + origin + route + "</loc></url>").join("") + "</urlset>\n");
+console.log("Built " + (pages.length + 1) + " Syle pages from " + commit.slice(0, 12));

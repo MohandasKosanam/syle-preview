@@ -1,0 +1,19 @@
+Function wrap(message: Text) returns Option<Text>
+    Return Some of (message)
+End function
+
+Function absent() returns Option<Text>
+    Return None of Text
+End function
+
+message = "first"
+original = wrap(message)
+current = original
+Display Match option current with
+    Some value then value
+    None then "absent"
+End match
+Set current to wrap("discarded")
+Set current to absent()
+Display Match option current with Some value then value None then "empty" End match
+Yield 0

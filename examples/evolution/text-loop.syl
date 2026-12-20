@@ -1,0 +1,7 @@
+i = 0
+While i < 5 do
+    temporary = "Iteration"
+    Display temporary
+    Set i to i + 1
+End while
+Yield 0

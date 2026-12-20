@@ -1,0 +1,27 @@
+Import "record-rules.syl" as rules
+
+Display "Record summary"
+Read title as Text
+response = Read line as Text End read
+needle = Match result response with
+    Ok text then text
+    Error code then rules::fallback(code)
+End match
+Read cutoff as Int
+Read includeDrafts as Bool
+
+Display "Scalars ", scalarLength(title)
+Display "Palindrome ", isPalindrome(title)
+first = textIndexOf(title, needle)
+position = Match option first with Some offset then offset None then -1 End match
+Display "First match ", position
+
+lengths = [2, 5, 8, 13]
+selected = Collect of score for score at index in lengths
+    where score >= cutoff and (includeDrafts or index < 3)
+End collect
+selectedCount = Count elements for score in selected where score > 0 End count
+Display "Selected ", selectedCount
+total = Sum of score for score in selected End sum
+Display "Score ", total
+Yield total

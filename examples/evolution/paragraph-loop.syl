@@ -1,0 +1,1 @@
+x = 0 While x < 10 do Set x to x + 1 End while Yield x

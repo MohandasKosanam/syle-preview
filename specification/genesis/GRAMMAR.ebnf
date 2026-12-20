@@ -1,0 +1,21 @@
+(* Syle Genesis v0.0.1 frozen token grammar. Start at unit.
+   ISO-style EBNF: comma concatenates, | selects, { } repeats zero or more,
+   [ ] is optional, ( ) groups, ; ends a production. Quoted literals are
+   whole tokens. Special sequences denote scanner tokens from LEXICAL-SPECIFICATION.md.
+   EOF is a single token after trailing trivia. Repetitions fold left in expressions.
+   Error-specific recognition does not enlarge the accepted language. *)
+
+unit = { binding }, result, eof ;
+binding = explicit_binding | implicit_binding ;
+explicit_binding = "Let", identifier, ( "be" | "=" ), expression, [ "." ] ;
+implicit_binding = identifier, "=", expression, [ "." ] ;
+result = "Yield", expression, [ "." ] ;
+expression = conditional | comparison ;
+conditional = "if", comparison, "then", expression, "else", expression ;
+comparison = sum, [ ( ">" | "exceeds" | "==" ), sum ] ;
+sum = product, { ( "+" | "plus" ), product } ;
+product = atom, { "/", atom } ;
+atom = integer | identifier | "true" | "false" | "(", expression, ")" ;
+identifier = ? IDENT ? ;
+integer = ? INTEGER ? ;
+eof = ? EOF ? ;

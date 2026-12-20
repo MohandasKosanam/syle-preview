@@ -1,0 +1,174 @@
+Import "source-pages.syl" as pages
+
+Function isLetter(value: Int) returns Bool
+    Return (value >= 65 and value <= 90) or (value >= 97 and value <= 122)
+End function
+
+Export Function equalSpan(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    start: Int, finish: Int, other: Int, otherEnd: Int) returns Bool
+    If finish - start != otherEnd - other then Return false End if
+    While start < finish do
+        If pages::get(first, second, third, start) != pages::get(first, second, third, other) then Return false End if
+        Increase start by 1
+        Increase other by 1
+    End while
+    Return true
+End function
+
+Function reservedShortFixed(head: Int) returns Bool
+    If head == 69 or head == 537267 or head == 294 or head == 663726 or head == 176741 or head == 674469 then Return true End if
+    If head == 6337125 or head == 308 or head == 51 or head == 83446263 or head == 143 or head == 24388997 then Return true End if
+    If head == 164968 or head == 302 or head == 6642 or head == 24385093 or head == 20141 or head == 52 then Return true End if
+    If head == 609336900 or head == 14726308 or head == 520758766 or head == 609867156 or head == 13684840 or head == 655 then Return true End if
+    If head == 13941427 or head == 21279923 or head == 89 or head == 452089231 or head == 186287507 or head == 14836 then Return true End if
+    If head == 1476 or head == 498 or head == 307 or head == 609752116 or head == 188724 or head == 139666885 then Return true End if
+    If head == 22117 then Return true End if
+    Return false
+End function
+
+Function reservedFixed(head: Int, tail: Int) returns Bool
+    If tail == 0 then Return reservedShortFixed(head) End if
+    If head == 193041572 and tail == 19 then Return true End if
+    If head == 609900110 and tail == 19 then Return true End if
+    If head == 223809161 and tail == 494 then Return true End if
+    If head == 458884172 and tail == 5 then Return true End if
+    If head == 144385157 and tail == 4 then Return true End if
+    If head == 123291822 and tail == 20 then Return true End if
+    If head == 780325125 and tail == 18 then Return true End if
+    If head == 116834996 and tail == 5 then Return true End if
+    If head == 316786849 and tail == 613 then Return true End if
+    If head == 139577505 and tail == 613 then Return true End if
+    If head == 116871470 and tail == 677 then Return true End if
+    Return false
+End function
+
+Function reservedShortSlot(head: Int) returns Bool
+    If head == 69 or head == 537267 or head == 294 or head == 663726 or head == 176741 or head == 674469 then Return true End if
+    If head == 6337125 or head == 308 or head == 655 or head == 13941427 or head == 21279923 or head == 89 then Return true End if
+    If head == 452089231 or head == 186287507 or head == 14836 or head == 1476 or head == 498 then Return true End if
+    Return false
+End function
+
+Function uppercaseReserved(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int, finish: Int) returns Bool
+    a = pages::get(first, second, third, start)
+    If a != 76 and a != 83 and a != 89 then Return false End if
+    b = pages::get(first, second, third, start + 1)
+    c = pages::get(first, second, third, start + 2)
+    If finish - start == 3 then Return (a == 76 or a == 83) and b == 101 and c == 116 End if
+    Return finish - start == 5 and a == 89 and b == 105 and c == 101
+        and pages::get(first, second, third, start + 3) == 108 and pages::get(first, second, third, start + 4) == 100
+End function
+
+Function wordClass(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    start: Int, finish: Int, slot: Bool) returns Int
+    cursor = start
+    head = 0
+    tail = 0
+    lowercase = true
+    While cursor < finish do
+        value = pages::get(first, second, third, cursor)
+        If value < 97 or value > 122 then
+            If not slot or (not isLetter(value) and value != 95
+                and (cursor == start or value < 48 or value > 57)) then Return 0 End if
+            Set lowercase to false
+        End if
+        If lowercase and cursor - start < 9 then
+            If cursor - start < 6 then
+                Set head to 32 * head + value - 96
+            else
+                Set tail to 32 * tail + value - 96
+            End if
+        End if
+        Increase cursor by 1
+    End while
+    size = finish - start
+    If size == 0 then Return 0 End if
+    If slot then
+        If lowercase then
+            If size <= 6 and reservedShortSlot(head) then Return 0 End if
+            If size == 7 and head == 193041572 and tail == 19 then Return 0 End if
+            If size == 7 and head == 144385157 and tail == 4 then Return 0 End if
+        else
+            If uppercaseReserved(first, second, third, start, finish) then Return 0 End if
+        End if
+        Return 1
+    End if
+    If size > 9 then Return 1 End if
+    If size <= 6 and (head == 486 or head == 763528) then Return 2 End if
+    If reservedFixed(head, tail) then Return 3 End if
+    Return 1
+End function
+
+Export Function parsePattern(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    start: Int, finish: Int, output: borrow mutable Array<Int>) returns Int
+    If length(output) != 52 or start < 0 or finish <= start + 1
+        or pages::get(first, second, third, start) != 34 or pages::get(first, second, third, finish - 1) != 34 then Return 18 End if
+    If finish - start - 2 > 160 then Return 1001 End if
+    parts = newIntArray(240, 0)
+    index = 0
+    cursor = start + 1
+    limit = finish - 1
+    prefix = 0
+    words = 0
+    holes = 0
+    priorHole = true
+    While true do
+        ending = cursor
+        While ending < limit and pages::get(first, second, third, ending) != 32 do Increase ending by 1 End while
+        If ending == cursor then Return 18 End if
+        isHole = pages::get(first, second, third, cursor) == 123 and pages::get(first, second, third, ending - 1) == 125
+        kind = if isHole then wordClass(first, second, third, cursor + 1, ending - 1, true)
+            else wordClass(first, second, third, cursor, ending, false)
+        If kind == 0 then Return 18 End if
+        If not isHole and kind == 3 then Return 3 End if
+        at = 3 * index
+        If isHole then
+            If priorHole then Return 18 End if
+            prior = 0
+            Repeat index do
+                If parts[prior + 2] == 0 and equalSpan(first, second, third, cursor + 1, ending - 1, parts[prior], parts[prior + 1]) then Return 18 End if
+                Increase prior by 3
+            End repeat
+            Set parts[at] to cursor + 1
+            Set parts[at + 1] to ending - 1
+            Increase holes by 1
+        else
+            Set parts[at] to cursor
+            Set parts[at + 1] to ending
+            Set parts[at + 2] to kind
+            If holes == 0 then Increase prefix by 1 End if
+            Increase words by 1
+        End if
+        Set priorHole to isHole
+        Increase index by 1
+        If ending == limit then Exit loop End if
+        Set cursor to ending + 1
+    End while
+    If prefix < 2 or prefix > 8 or parts[2] != 1 or parts[5] != 1
+        or holes < 1 or holes > 4 or words > 12 or not priorHole then Return 18 End if
+    Set output[0] to index
+    Set output[1] to prefix
+    Set output[2] to holes
+    Set output[3] to words
+    item = 0
+    Repeat 3 * index do
+        Set output[4 + item] to parts[item]
+        Increase item by 1
+    End repeat
+    Return 0
+End function
+
+Export Function overlaps(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    left: borrow Array<Int>, right: borrow Array<Int>) returns Bool
+    prefix = if left[1] < right[1] then left[1] else right[1]
+    item = 4
+    Repeat prefix do
+        If not equalSpan(first, second, third, left[item], left[item + 1], right[item], right[item + 1]) then Return false End if
+        Increase item by 3
+    End repeat
+    Return true
+End function
+
+Export Function isIdentifier(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>, start: Int, finish: Int) returns Bool
+    Return wordClass(first, second, third, start, finish, true) == 1
+End function

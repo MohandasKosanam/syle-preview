@@ -1,0 +1,83 @@
+Import "source-pages.syl" as pages
+
+Function nameStart(byte: Int) returns Bool
+    Return (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122) or byte == 95
+End function
+
+Function namePart(byte: Int) returns Bool
+    Return nameStart(byte) or (byte >= 48 and byte <= 57)
+End function
+
+Function trivia(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    at: Int, limit: Int) returns Int
+    If at < 0 then Return -1 End if
+    While at < limit do
+        byte = pages::get(first, second, third, at)
+        If byte == 32 or byte == 9 or byte == 10 then
+            Increase at by 1
+        else
+            If byte != 13 or at + 1 >= limit or pages::get(first, second, third, at + 1) != 10 then Return at End if
+            Increase at by 2
+        End if
+    End while
+    Return at
+End function
+
+Function word(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    at: Int, limit: Int, spelling: borrow Array<Int>) returns Int
+    If at < 0 or at + length(spelling) > limit or namePart(pages::get(first, second, third, at - 1)) then Return -1 End if
+    index = 0
+    For each byte in spelling do
+        If pages::get(first, second, third, at + index) != byte then Return -1 End if
+        Increase index by 1
+    End for
+    finish = at + length(spelling)
+    Return if namePart(pages::get(first, second, third, finish)) then -1 else finish
+End function
+
+Function nameEnd(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    at: Int, limit: Int) returns Int
+    If at < 0 or at >= limit or not nameStart(pages::get(first, second, third, at)) then Return -1 End if
+    Increase at by 1
+    While at < limit and namePart(pages::get(first, second, third, at)) do Increase at by 1 End while
+    Return at
+End function
+
+Export Function matches(first: borrow Array<Int>, second: borrow Array<Int>, third: borrow Array<Int>,
+    start: Int, limit: Int, intrinsic: Int, inputStart: Int, inputEnd: Int, patternStart: Int, patternEnd: Int) returns Bool
+    If start < 0 or start >= limit then Return false End if
+    If intrinsic == 8 then
+        whether = [119, 104, 101, 116, 104, 101, 114]
+        isWord = [105, 115]
+        article = [97]
+        palindrome = [112, 97, 108, 105, 110, 100, 114, 111, 109, 101]
+        at = word(first, second, third, start, limit, whether)
+        operandFirst = trivia(first, second, third, at, limit)
+        operandLast = nameEnd(first, second, third, operandFirst, limit)
+        Set at to word(first, second, third, trivia(first, second, third, operandLast, limit), limit, isWord)
+        Set at to word(first, second, third, trivia(first, second, third, at, limit), limit, article)
+        Set at to word(first, second, third, trivia(first, second, third, at, limit), limit, palindrome)
+        Return at == limit and operandFirst == inputStart and operandLast == inputEnd
+    End if
+    If intrinsic != 7 then Return false End if
+    findWord = [70, 105, 110, 100]
+    firstWord = [102, 105, 114, 115, 116]
+    occurrence = [111, 99, 99, 117, 114, 114, 101, 110, 99, 101]
+    ofWord = [111, 102]
+    inWord = [105, 110]
+    endWord = [69, 110, 100]
+    close = [102, 105, 110, 100]
+    at = word(first, second, third, start, limit, findWord)
+    Set at to word(first, second, third, trivia(first, second, third, at, limit), limit, firstWord)
+    Set at to word(first, second, third, trivia(first, second, third, at, limit), limit, occurrence)
+    Set at to word(first, second, third, trivia(first, second, third, at, limit), limit, ofWord)
+    patternFirst = trivia(first, second, third, at, limit)
+    patternLast = nameEnd(first, second, third, patternFirst, limit)
+    Set at to word(first, second, third, trivia(first, second, third, patternLast, limit), limit, inWord)
+    textFirst = trivia(first, second, third, at, limit)
+    textLast = nameEnd(first, second, third, textFirst, limit)
+    Set at to word(first, second, third, trivia(first, second, third, textLast, limit), limit, endWord)
+    Set at to word(first, second, third, trivia(first, second, third, at, limit), limit, close)
+    Return at == limit and textFirst == inputStart and textLast == inputEnd
+        and patternFirst == patternStart and patternLast == patternEnd
+End function

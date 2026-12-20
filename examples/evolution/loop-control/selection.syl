@@ -1,0 +1,16 @@
+Function firstMatch(values: borrow Array<Int>, minimum: Int) returns Option<Int>
+    found = -1
+    For each candidate at position in values do
+        If the current element is less than 0 then Continue loop End if
+        If the current element is at least minimum then
+            Set found to the current index
+            Exit loop
+        End if
+    End for
+    If found is less than 0 then Return None of Int End if
+    Return Some of (found)
+End function
+
+values = [-7, 2, 8, 11]
+Display Match option firstMatch(values, 7) with Some index then index None then -1 End match
+Yield Match option firstMatch(values, 15) with Some index then index None then -1 End match

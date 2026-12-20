@@ -1,0 +1,20 @@
+marks = [85, 32, 76, 25, 91]
+offsets = [4, 8]
+Compute Count elements for mark in marks
+    where the current element is at least 35
+End count End compute
+Display the result
+
+weighted = Collect of the current element + the current index
+    for mark at position in marks where the current element >= 35
+End collect
+
+total = 0
+For each score at row in weighted do
+    Compute the current element End compute
+    Increase total by Sum of the current element + score + row + the current index
+        for offset at column in offsets
+    End sum
+    Display the result
+End for
+Yield total

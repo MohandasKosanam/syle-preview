@@ -1,0 +1,24 @@
+Import "rules.syl" as rules
+
+Record ClassSummary(passed: Int, total: Int)
+
+studentGroup = "été"
+header = "term: marks"
+pattern = "marks"
+Display whether studentGroup is a palindrome
+position = Find first occurrence of pattern in header End find
+Display Match option position with Some index then index None then -1 End match
+
+marks = [42, 75, 84, 39, 91]
+passing = rules::passing(marks, 50)
+summary = New record ClassSummary(length(passing), Match result rules::verifyTotal(passing) with Ok total then total Error code then -code End match)
+Display Field named passed of summary
+Display Field named total of summary
+
+empty = newIntArray(0, 0)
+Display Match result rules::verifyTotal(empty) with Ok total then total Error code then -code End match
+weighted = Collect of rules::score(Collect of innerMark + index for innerMark in passing End collect)
+    for mark at index in passing
+    where mark > 80
+End collect
+Yield Sum of total for total in weighted End sum

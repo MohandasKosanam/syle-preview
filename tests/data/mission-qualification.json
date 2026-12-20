@@ -1,0 +1,96 @@
+{
+  "scope": "Draft local independent-host preflight",
+  "lockSha256": "2ebf5cc1a3077026cd088ee5db663f0b1a258a19944a27a177d12b108c695f52",
+  "productionCompilerSha256": "aa4cd7e72f264d58c2e2bc48eee0b04a537c69695ad795d31065bc81571a9cdb",
+  "sources": {
+    "byte-io.syl": "da657de1294f695165a2740ee18a3e15b0891156b591cdfa1fee1bd048c7ec17",
+    "contextual.syl": "c377e8022dd145d6c21014cf2a4e30a81955fbc6aae71920b6be17f1183afb79",
+    "controlled-english.syl": "e959f2e5ce0352b825837471d1b440c4f797686a006671c90ba7c3b3cbf003b4",
+    "grammar-extensions.syl": "7a1194c954d3e755c630d736006e297772bff09caa3b4087a0cd4d66ed94ec1d",
+    "interactive.syl": "4e752d01687583f5fac62fb0d3deec91d753a4d5ca980647adc034600781e9f5",
+    "loop-control.syl": "a9e0d9b21f65ab17d0fb5093629d56755a9f484d34cd0de137e8aca7ae509059",
+    "loop-rules.syl": "09870f30b2a013c8b51f9b56e886c8bbb4685a853dbc05e7b9d052a8ec5f1fc2",
+    "main.syl": "63dc8ae9e0d21c6d86d92c88d0406163d4cb9d1368f423ad680d80e563f03145",
+    "mutable-rules.syl": "14e5bf1656de471df33e1f8bb3947aab9db2166c7cda502a5a78974e7ffc22d3",
+    "mutable-traversal.syl": "b41110625bf5f492b9626cb1166baf32478464d2a78fbab916f8180ce298b424",
+    "native-interop.syl": "dc9717eb0b31885f96c81080ed2af9209a62c86d87133d53c1880e11dc5b03d9",
+    "rules.syl": "ccf08b098541ef614518e7d2ac4220ba869fdd5df6742757ec0820e796724063",
+    "structured-returns.syl": "eb4cc9e914d553904473ab88f638328a7c20266b803ffd396772402f78a08038",
+    "structured-rules.syl": "bb6f755218a8ad10e2bb1b9bf29e0bb957d2b0aae882152b6fef57a9362e445c"
+  },
+  "fixtures": [
+    {
+      "entry": "grammar-extensions.syl",
+      "stdinHex": "",
+      "status": 0,
+      "stdoutHex": "747275650a360a330a3235300a310a320a2d31370a3230300a3337330a313036390a",
+      "stderrHex": ""
+    },
+    {
+      "entry": "mutable-traversal.syl",
+      "stdinHex": "",
+      "status": 0,
+      "stdoutHex": "747275650a360a330a3235300a310a320a2d31370a3230300a3337330a313036390a",
+      "stderrHex": ""
+    },
+    {
+      "entry": "loop-control.syl",
+      "stdinHex": "",
+      "status": 0,
+      "stdoutHex": "747275650a360a330a3235300a310a320a2d31370a3230300a3639360a",
+      "stderrHex": ""
+    },
+    {
+      "entry": "structured-returns.syl",
+      "stdinHex": "",
+      "status": 0,
+      "stdoutHex": "747275650a360a330a3235300a310a320a2d31370a3439360a",
+      "stderrHex": ""
+    },
+    {
+      "entry": "main.syl",
+      "stdinHex": "",
+      "status": 0,
+      "stdoutHex": "747275650a360a330a3235300a2d31370a3530390a",
+      "stderrHex": ""
+    },
+    {
+      "entry": "controlled-english.syl",
+      "stdinHex": "",
+      "status": 0,
+      "stdoutHex": "747275650a360a330a3235300a2d31370a3236380a",
+      "stderrHex": ""
+    },
+    {
+      "entry": "contextual.syl",
+      "stdinHex": "",
+      "status": 0,
+      "stdoutHex": "747275650a360a330a3235300a2d31370a3434360a",
+      "stderrHex": ""
+    },
+    {
+      "entry": "interactive.syl",
+      "stdinHex": "c3a974c3a90a747275650a34320a37350a38340a",
+      "status": 0,
+      "stdoutHex": "456e7465722074686520636f75727365206e616d652c206d6572697420666c61672c20616e64207468726565206d61726b730a436f7572736520c3a974c3a9202870616c696e64726f6d653a2074727565290a50617373696e673a2032206f6620333b20706f696e74733a203135390a41776172643a2031353b20736574746c656420636f73743a203138310a3335350a",
+      "stderrHex": ""
+    },
+    {
+      "entry": "native-interop.syl",
+      "stdinHex": "c3a974c3a90a747275650a34320a37350a38340a",
+      "status": 0,
+      "stdoutHex": "456e7465722074686520636f75727365206e616d652c206d6572697420666c61672c20616e64207468726565206d61726b730a436f7572736520c3a974c3a9202870616c696e64726f6d653a2074727565290a50617373696e673a2032206f6620333b20706f696e74733a203135390a41776172643a2031353b20736574746c656420636f73743a203138310a4e61746976652061646a7573746d656e743a20343b2077656967687465642073636f72653a203635320a313030370a",
+      "stderrHex": ""
+    },
+    {
+      "entry": "byte-io.syl",
+      "stdinHex": "c3a974c3a90a747275650a34320a37350a38340a",
+      "status": 0,
+      "stdoutHex": "50617373207468726573686f6c643a2035303b20706f6c6963792062797465733a20340a456e7465722074686520636f75727365206e616d652c206d6572697420666c61672c20616e64207468726565206d61726b730a436f7572736520c3a974c3a9202870616c696e64726f6d653a2074727565290a50617373696e673a2032206f6620333b20706f696e74733a203135390a41776172643a2031353b20736574746c656420636f73743a203138310a3335350a",
+      "stderrHex": ""
+    }
+  ],
+  "adapterSha256": "5294ed5204dc7fe5a2994f2f25dca2f67d45be47dca948c3dcfca6905c2f7bc3",
+  "policyHex": "3200ff0a",
+  "transcriptSha256": "1daa6ad962d07a119da56e0b45afe781a24995f7cb64475e29fefd264d40ea64"
+}

@@ -1,0 +1,9 @@
+Function accumulate(level: Int) returns Int
+    Compute level * 10 End compute
+    below = if level == 0 then 0 else accumulate(level - 1)
+    Return the result + below
+End function
+
+Compute 7 End compute
+Display accumulate(4)
+Yield the result

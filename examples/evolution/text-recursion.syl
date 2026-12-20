@@ -1,0 +1,9 @@
+Function relay(value: Text, n: Int) returns Text
+    If n > 0 then
+        Set value to relay(value, n - 1)
+    End if
+    Return value
+End function
+
+Display relay("Welcome", 5)
+Yield 0

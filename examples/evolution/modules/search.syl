@@ -1,0 +1,24 @@
+Import "sort.syl" as ordering
+
+Export Function prepare(values: borrow mutable Array<Int>) returns Int
+    count = ordering::insertionSort(values)
+    total = 0
+    For each value in values do
+        Set total to total + value
+    End for
+    Return total
+End function
+
+Export Function findFirst(values: borrow Array<Int>, target: Int) returns Int
+    left = 0
+    right = length(values)
+    While left < right do
+        mid = left + (right - left) / 2
+        If values[mid] < target then
+            Set left to mid + 1
+        else
+            Set right to mid
+        End if
+    End while
+    Return if left < length(values) and values[left] == target then left else -1
+End function

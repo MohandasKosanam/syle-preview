@@ -1,0 +1,9 @@
+Function project(value: Int) returns Int
+    Display value
+    Return value * value
+End function
+
+values = [2, 3037000500, 7]
+Display "before"
+result = Collect of project(value) for value in values End collect
+Yield length(result)

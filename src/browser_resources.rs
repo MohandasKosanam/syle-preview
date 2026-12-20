@@ -1,4 +1,4 @@
-//! Independent model. Each invocation has lexical owner stacks and a separate
+//! Canonical IR heap. Each invocation has lexical owner stacks and a separate
 //! pending expression stack. Integer handles are monotonically allocated.
 use crate::ir::{Element, Parameter, Ty};
 
@@ -16,6 +16,14 @@ enum Payload {
     },
 }
 impl Payload {
+    fn storage_bytes(&self) -> usize {
+        match self {
+            Self::Text(text) => text.capacity(),
+            Self::Array { values, .. } => values.capacity() * size_of::<i128>(),
+            Self::Builder { prefix, .. } => prefix.capacity() * size_of::<i128>(),
+        }
+    }
+
     fn allocation(&self) -> (char, i128) {
         let (kind, bytes) = match self {
             Self::Text(text) => ('t', text.len()),
@@ -81,20 +89,63 @@ pub(crate) struct Resources {
     pub fail: usize,
     pub detailed: bool,
     pub discard_trace: bool,
+    browser: bool,
+    bytes: usize,
+    open_scopes: usize,
     count: usize,
     loans: Vec<Loan>,
 }
 impl Resources {
+    pub fn for_browser() -> Self {
+        Self {
+            browser: true,
+            ..Self::default()
+        }
+    }
+
+    pub fn can_allocate(&self, bytes: usize) -> bool {
+        const MAX_LIVE_PAYLOADS: usize = 1024;
+        const MAX_LIVE_BYTES: usize = 2 * 1024 * 1024;
+        !self.browser
+            || (self.live.len() < MAX_LIVE_PAYLOADS && bytes <= MAX_LIVE_BYTES - self.bytes)
+    }
+
+    pub fn trace(&mut self, kind: char, value: i128) {
+        if !self.browser {
+            self.events.push((kind, value));
+        }
+    }
+
+    pub fn access_work(&self) -> usize {
+        1 + self.loans.len() / 16
+    }
+
+    pub fn owner_work(&self) -> usize {
+        self.access_work() + (self.live.len() + self.open_scopes + self.frames.len()) / 16
+    }
+
+    pub fn scope_cleanup_work(&self) -> usize {
+        self.frames.last().unwrap().scopes.last().unwrap().len() * self.access_work()
+    }
+
+    pub fn frame_cleanup_work(&self) -> usize {
+        let frame = self.frames.last().unwrap();
+        frame.scopes.len()
+            + (frame.pending.len() + frame.scopes.iter().map(Vec::len).sum::<usize>())
+                * self.access_work()
+    }
+
     fn active(&self, id: i128) -> bool {
         self.loans.iter().any(|loan| loan.resource == id)
     }
     fn start_access(&mut self, id: i128, kind: char, parent: Option<usize>) {
-        if let Some(origin) = parent
+        if !self.browser
+            && let Some(origin) = parent
             && !self.loans.iter().any(|child| child.parent == Some(origin))
         {
-            self.events.push(('S', id));
+            self.trace('S', id);
         }
-        self.events.push((kind, id));
+        self.trace(kind, id);
         self.loans.push(Loan {
             resource: id,
             kind,
@@ -155,7 +206,7 @@ impl Resources {
     pub fn mutable_traversal(&mut self, slot: usize, id: i128) {
         self.loan(slot, id, true);
         self.loans.last_mut().unwrap().mutable_traversal = true;
-        self.events.push(('H', id));
+        self.trace('H', id);
     }
     pub fn element_loan(&mut self, id: i128, index: usize) {
         let traversal = self.current_access(id);
@@ -163,7 +214,7 @@ impl Resources {
         assert!(index < self.elements(id).len());
         self.start_access(id, 'Q', None);
         self.loans.last_mut().unwrap().element_index = Some(index);
-        self.events.push(('j', index as i128));
+        self.trace('j', index as i128);
     }
     fn current_access(&self, id: i128) -> &Loan {
         self.loans
@@ -178,12 +229,13 @@ impl Resources {
     fn end(&mut self, n: usize, resume: bool) {
         for _ in 0..n {
             let loan = self.loans.pop().unwrap();
-            self.events.push(('E', loan.resource));
-            if let Some(origin) = loan.parent
+            self.trace('E', loan.resource);
+            if !self.browser
+                && let Some(origin) = loan.parent
                 && resume
                 && !self.loans.iter().any(|child| child.parent == Some(origin))
             {
-                self.events.push(('U', loan.resource));
+                self.trace('U', loan.resource);
             }
         }
     }
@@ -213,6 +265,9 @@ impl Resources {
         count
     }
     pub fn open(&mut self) {
+        if self.browser {
+            self.open_scopes += 1;
+        }
         self.frames.last_mut().unwrap().scopes.push(vec![])
     }
     fn allocate(&mut self, payload: Payload) -> Option<i128> {
@@ -221,9 +276,12 @@ impl Resources {
             return None;
         }
         let id = self.count as i128;
-        self.events.push(('A', id));
+        self.trace('A', id);
         if self.detailed {
             self.events.push(payload.allocation());
+        }
+        if self.browser {
+            self.bytes += payload.storage_bytes();
         }
         self.live.insert(id, payload);
         self.frames.last_mut().unwrap().pending.push(id);
@@ -258,7 +316,7 @@ impl Resources {
         assert!(prefix.len() < *capacity);
         assert!(*element == Element::Int || matches!(value, 0 | 1));
         prefix.push(value);
-        self.events.push(('J', id));
+        self.trace('J', id);
     }
     pub fn seal(&mut self, id: i128) {
         let Payload::Builder {
@@ -275,7 +333,7 @@ impl Resources {
                 values: prefix,
             },
         );
-        self.events.push(('K', id));
+        self.trace('K', id);
     }
     pub fn initialize(&mut self, id: i128, index: usize, value: i128) {
         let Payload::Array {
@@ -290,7 +348,7 @@ impl Resources {
         assert!(*element == Element::Int || matches!(value, 0 | 1));
         values[index] = value;
         *initialized += 1;
-        self.events.push(('J', id));
+        self.trace('J', id);
     }
     fn elements(&self, id: i128) -> &[i128] {
         assert!(self.active(id));
@@ -312,7 +370,7 @@ impl Resources {
     pub fn length(&mut self, id: i128) -> i128 {
         assert!(self.current_access(id).element_index.is_none());
         let count = self.elements(id).len();
-        self.events.push(('N', id));
+        self.trace('N', id);
         count as i128
     }
     pub fn bounds(&self, id: i128, index: i128) -> Option<usize> {
@@ -327,7 +385,7 @@ impl Resources {
             assert_eq!(granted, index);
         }
         let value = self.elements(id)[index];
-        self.events.push(('I', id));
+        self.trace('I', id);
         value
     }
     pub fn update(&mut self, id: i128, index: usize, value: i128) {
@@ -348,7 +406,7 @@ impl Resources {
         assert_eq!(*initialized, values.len());
         assert!(*element == Element::Int || matches!(value, 0 | 1));
         values[index] = value;
-        self.events.push(('W', id));
+        self.trace('W', id);
     }
     fn detach(&mut self, id: i128) {
         assert!(!self.active(id));
@@ -368,14 +426,14 @@ impl Resources {
             return;
         }
         self.detach(id);
-        self.events.push(('M', id));
+        self.trace('M', id);
         let index = self.frames.len() - 1 - usize::from(returning);
         self.frames[index].pending.push(id);
     }
     pub fn bind(&mut self, slot: usize, id: i128, fresh: bool) {
         if id != 0 {
             self.detach(id);
-            self.events.push(('M', id));
+            self.trace('M', id);
         }
         let f = self.frames.last_mut().unwrap();
         if fresh {
@@ -386,13 +444,23 @@ impl Resources {
         }
     }
     pub fn view(&mut self, id: i128) -> &str {
-        self.events.push(('V', id));
+        self.trace('V', id);
         self.text(id)
     }
     pub fn access_text(&mut self, id: i128) -> &str {
         assert!(self.active(id));
-        self.events.push(('T', id));
+        self.trace('T', id);
         self.text(id)
+    }
+    pub fn text_len(&self, id: i128) -> usize {
+        self.text(id).len()
+    }
+    pub fn access_text_pair(&mut self, [first, second]: [i128; 2]) -> (&str, &str) {
+        assert!(self.active(first));
+        assert!(self.active(second));
+        self.trace('T', first);
+        self.trace('T', second);
+        (self.text(first), self.text(second))
     }
     fn text(&self, id: i128) -> &str {
         let Payload::Text(text) = &self.live[&id] else {
@@ -402,8 +470,12 @@ impl Resources {
     }
     fn destroy(&mut self, id: i128) {
         assert!(!self.active(id));
-        assert!(self.live.remove(&id).is_some());
-        self.events.extend([('D', id), ('F', id)]);
+        let payload = self.live.remove(&id).expect("missing allocation");
+        if self.browser {
+            self.bytes -= payload.storage_bytes();
+        }
+        self.trace('D', id);
+        self.trace('F', id);
     }
     pub fn release(&mut self, id: i128) {
         if id != 0 {
@@ -412,6 +484,9 @@ impl Resources {
         }
     }
     pub fn close(&mut self) {
+        if self.browser {
+            self.open_scopes -= 1;
+        }
         for id in self
             .frames
             .last_mut()
@@ -427,6 +502,9 @@ impl Resources {
     }
     pub fn leave(&mut self) {
         let f = self.frames.pop().unwrap();
+        if self.browser {
+            self.open_scopes -= f.scopes.len();
+        }
         for list in std::iter::once(f.pending).chain(f.scopes.into_iter().rev()) {
             for id in list.into_iter().rev() {
                 self.destroy(id)

@@ -10,7 +10,10 @@ const base = new URL("https://local.invalid/syle-preview/");
 const routeFiles = new Map();
 const assets = new Map();
 const report = [];
-const assetNames = ["favicon.png", "share.png", "ui.css", "ui.js"];
+const assetNames = [
+  "favicon.png", "share.png", "ui.css", "ui.js",
+  "playground.css", "playground.js", "playground-worker.js", "syle-browser.wasm",
+];
 const rootNames = ["index.html", "robots.txt", "search.json", "sitemap.xml", ".nojekyll", "assets", ...pages.map(({ slug }) => slug)];
 function verify(condition, message) {
   if (!condition) throw new Error(message);
@@ -28,6 +31,9 @@ function sameFiles(actual, expected, label) {
 sameFiles(await readdir(dist), rootNames, "website root");
 sameFiles(await readdir(join(dist, "assets")), assetNames, "assets");
 for (const name of assetNames) assets.set("assets/" + name, await checked("assets/" + name));
+const wasmData = assets.get("assets/syle-browser.wasm").toString("latin1");
+const hostPath = /[A-Z]:[\\/]+(?:Users|Documents and Settings)[\\/]|\/(?:home|Users)\/[^/\0\r\n]+\/|\/root\/\.(?:rustup|cargo)\//i;
+verify(!hostPath.test(wasmData), "Browser Wasm contains a host user-profile path");
 for (const route of routes) {
   if (route) sameFiles(await readdir(join(dist, route)), ["index.html"], route);
   const file = route + "index.html";

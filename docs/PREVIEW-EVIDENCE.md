@@ -13,3 +13,11 @@ The public compiler source covers Genesis and Evolution through SYL-046. The pub
 The approved conditional M09 release scope keeps Genesis as the default and retains the existing opt-in Evolution edition. Decimal v1 may be offered as a separate opt-in after qualification. M09 qualification remains open.
 
 The attached [language specifications](../specification/STATUS.md) identify approved forms and research directions. See the [Progress page](https://mohandaskosanam.github.io/syle-preview/progress/) for the evidence-based readiness summary.
+
+## Browser playground
+
+The playground uses the Rust frontend and executes admitted typed instructions in a browser worker backed by WebAssembly. It uses P64 signed integers and supports frozen Genesis and a bounded, single-file Evolution profile. The Evolution profile covers control flow, typed functions and recursion, Text, Int and Bool arrays with read-only traversal, required Int, Bool and Text input, legacy integer `Read`, and console output. File access, imports, foreign functions, records, generic and tagged types (including recoverable `ReadLine`), Decimal and place mutation are outside this profile. The playground loads static site assets. Compilation and execution use the local browser and require no AI or remote execution service.
+
+The browser admits up to 32 KiB of source, 64 KiB of stdin, 4,096 compiled instructions and 64 functions. Each run has a budget of 100,000 fuel units for instructions and data-dependent work, up to 64 KiB of stdout, 2 MiB of live value payload and 16,384 runtime slots across active calls. The WebAssembly module has a 64 MiB memory maximum and the worker has a 10-second timeout.
+
+Local verification passed 36 WebAssembly fixtures, including 26 comparisons against the Windows P64 reference. Separate local checks in Chrome 159 and Edge 159 on Windows exercised compiled examples and mobile viewport and touch emulation. These results cover the tested browser profile. Physical mobile devices and Safari have not been tested. Full native parity, SYL-047N native acceptance and M09 qualification remain open. See the [website verification commands](../website/README.md).

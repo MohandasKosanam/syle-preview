@@ -1,6 +1,6 @@
 [workspace]
 members = ["."]
-exclude = ["experiments/backend-cranelift"]
+exclude = ["browser", "experiments/backend-cranelift"]
 resolver = "3"
 
 [package]
@@ -10,7 +10,10 @@ edition = "2024"
 license = "Apache-2.0"
 publish = false
 
-[dependencies]
+[features]
+browser = []
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 cranelift-codegen = { version = "=0.138.0", default-features = false, features = ["std", "x86"] }
 cranelift-frontend = "=0.138.0"
 cranelift-module = "=0.138.0"

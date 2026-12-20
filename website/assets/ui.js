@@ -63,33 +63,6 @@ for (const widget of document.querySelectorAll("[data-pipeline]")) {
   }
 }
 
-const playground = document.querySelector("[data-playground]");
-if (playground) {
-  const examples = new Map(JSON.parse(playground.querySelector("[data-examples]").textContent)
-    .map((example) => [example.id, example]));
-  const selector = playground.querySelector("select");
-  const field = playground.querySelector("textarea");
-  const notice = playground.querySelector("[data-edit-note]");
-  const output = playground.querySelector("[data-output]");
-  const label = playground.querySelector("[data-output-title]");
-  function reconcile() {
-    const example = examples.get(selector.value);
-    const changed = field.value !== example.source;
-    notice.hidden = !changed;
-    label.hidden = changed;
-    output.hidden = changed;
-    output.textContent = changed ? "" : example.output;
-  }
-  function load() {
-    field.value = examples.get(selector.value).source;
-    reconcile();
-  }
-  selector.addEventListener("change", load);
-  playground.querySelector("[data-reset]").addEventListener("click", load);
-  field.addEventListener("input", reconcile);
-  reconcile();
-}
-
 const search = document.getElementById("doc-search");
 if (search) {
   const status = document.getElementById("search-status");

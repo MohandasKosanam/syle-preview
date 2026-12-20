@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 'website/**'
+      - 'browser/**'
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'build.rs'
       - 'docs/progress/**'
       - '.github/workflows/website.yml'
   push:
@@ -29,10 +33,15 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - name: Build and check static pages
+      - name: Provision the pinned WebAssembly toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+      - name: Build and verify the browser compiler and website
+        env:
+          RUSTUP_TOOLCHAIN: '1.100.1'
         run: |
-          node website/build.mjs
+          node website/build-browser.mjs
           node website/verify.mjs
+          node website/verify-browser.mjs
       - name: Upload only generated website files
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !github.event.repository.private
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
@@ -61,4 +70,6 @@ jobs:
             page=$(curl --fail --silent --show-error --retry 6 --retry-all-errors --max-time 20 "$base$route")
             grep -q '<main id="main">' <<< "$page"
           done
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --max-time 20 "${base}search.json" > /dev/null
+          for asset in search.json assets/playground-worker.js assets/syle-browser.wasm; do
+            curl --fail --silent --show-error --retry 6 --retry-all-errors --max-time 20 "${base}$asset" > /dev/null
+          done

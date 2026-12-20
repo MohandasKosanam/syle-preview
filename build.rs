@@ -4,6 +4,9 @@ mod msvc;
 use std::{env, path::PathBuf, process::Command};
 
 fn main() {
+    if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32") {
+        return;
+    }
     println!("cargo:rerun-if-changed=runtime/windows.c");
     println!("cargo:rerun-if-changed=src/msvc.rs");
     for name in [

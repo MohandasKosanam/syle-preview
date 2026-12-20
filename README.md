@@ -2,7 +2,7 @@
 
 Syle is a deterministic programming language for controlled English, mathematical expressions and conventional notation. The compiler checks formally defined source forms, resolves names, verifies types and ownership, and emits native Windows x64 code through a validated intermediate representation. Core compilation and execution run offline and require no AI service.
 
-[Get started](https://mohandaskosanam.github.io/syle-preview/get-started/) · [Language](specification/STATUS.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Preview scope](docs/PREVIEW-EVIDENCE.md)
+[Get started](https://mohandaskosanam.github.io/syle-preview/get-started/) · [Playground](https://mohandaskosanam.github.io/syle-preview/playground/) · [Language](specification/STATUS.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Preview scope](docs/PREVIEW-EVIDENCE.md)
 
 ~~~syle
 Let left be 7
@@ -11,7 +11,7 @@ Let total be left plus right
 Yield if total exceeds 10 then total else 0
 ~~~
 
-The program prints 12 followed by a newline. Genesis v0.0.1 is the default edition. Evolution v0.0.2 is opt-in and adds structured control flow, typed functions, Text, arrays, records, modules and further checked ownership operations. The Development Preview includes compiler and website source. It carries no production qualification or binary release.
+The program prints 12 followed by a newline. Genesis v0.0.1 is the default edition. Evolution v0.0.2 is opt-in and adds structured control flow, typed functions, Text, arrays, records, modules and further checked ownership operations. The Development Preview includes the native compiler source and a browser playground for Genesis and a bounded single-file Evolution profile. See the [website build guide](website/README.md) and [preview evidence](docs/PREVIEW-EVIDENCE.md#browser-playground) for the scope and checks. Production qualification and a native binary release remain pending.
 
 ## Build on Windows x64
 

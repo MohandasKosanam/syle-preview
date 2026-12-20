@@ -23,6 +23,7 @@ const highlight = find("[data-highlight]");
 const lineNumbers = find("[data-line-numbers]");
 const terminal = find(".playground-terminal");
 const editable = find(".playground-editable");
+const startupTimeoutMs = 45_000;
 const timeoutMs = 10_000;
 const canRun = typeof Worker === "function" && typeof WebAssembly === "object";
 const ready = canRun ? "Ready" : "This browser needs Web Workers and WebAssembly.";
@@ -146,7 +147,16 @@ function cancel(message) {
 }
 
 function receive(result) {
-  if (result?.type !== "result" || !active || result.id !== active.id) return;
+  if (!active || result?.id !== active.id) return;
+  if (result.type === "ready") {
+    if (active.ready) return;
+    active.ready = true;
+    clearTimeout(active.timer);
+    status.textContent = active.action === "run" ? "Checking and running…" : "Checking…";
+    active.timer = setTimeout(() => cancel("Time limit reached. The browser job was stopped."), timeoutMs);
+    return;
+  }
+  if (result.type !== "result") return;
   const action = active.action;
   finish();
   if (result.status === "unavailable") {
@@ -185,16 +195,19 @@ function start(action) {
     return;
   }
   const id = ++nextId;
-  status.textContent = action === "run" ? "Checking and running…" : "Checking…";
+  status.textContent = worker
+    ? (action === "run" ? "Checking and running…" : "Checking…")
+    : "Loading browser compiler…";
   setBusy(true);
   active = {
     id,
     action,
-    timer: setTimeout(() => cancel("Time limit reached. The browser job was stopped."), timeoutMs),
+    ready: false,
+    timer: setTimeout(() => cancel("Compiler download timed out. Try running again."), startupTimeoutMs),
   };
   try {
     if (!worker) {
-      const created = new Worker(new URL("./playground-worker.js", import.meta.url), { type: "module" });
+      const created = new Worker(new URL("./playground-worker.js?protocol=2", import.meta.url), { type: "module" });
       worker = created;
       created.addEventListener("message", (event) => {
         if (worker === created) receive(event.data);

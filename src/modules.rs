@@ -4,7 +4,6 @@ use crate::source::{Diagnostic, ProjectError, Span};
 use crate::{Edition, Timings, lexer, parser, resolve};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 pub(crate) const MAX_IMPORTS: usize = 32;
 pub(crate) const MAX_DEPTH: usize = 16;
@@ -94,11 +93,11 @@ impl<'a> Graph<'a> {
         edition: Edition,
         timers: &mut Timings,
     ) -> Result<usize, ProjectError> {
-        let start = Instant::now();
+        let start = Timings::start();
         let (tokens, mut literals) =
             lexer::lex(&source.bytes, edition).map_err(|e| source.error(e))?;
         timers.record("lex", start);
-        let start = Instant::now();
+        let start = Timings::start();
         let id = self.modules.len();
         let unit =
             parser::parse(&source.bytes, &tokens, edition, id == 0).map_err(|e| source.error(e))?;

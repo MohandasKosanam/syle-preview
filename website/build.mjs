@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examples } from "./examples.mjs";
 import { pages } from "./content.mjs";
@@ -69,6 +69,8 @@ function shell(slug, title, description, inner) {
     '<meta property="og:url" content="' + origin + route + '"><meta property="og:image" content="' + origin + 'assets/share.png">' +
     '<meta name="twitter:card" content="summary_large_image">' +
     '<link rel="stylesheet" href="' + prefix + 'assets/ui.css"><script src="' + prefix + 'assets/ui.js" defer></script>' +
+    (slug === "playground" ? '<link rel="stylesheet" href="' + prefix + 'assets/playground.css">' +
+      '<script type="module" src="' + prefix + 'assets/playground.js"></script>' : "") +
     '</head><body><a class="skip" href="#main">Skip to content</a><header class="site-header">' +
     '<div class="wrap masthead"><a class="wordmark" href="' + prefix + '" aria-label="Syle home">syle.</a>' +
     '<button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false">Menu</button>' +
@@ -96,7 +98,7 @@ function codeDemo() {
     (index ? " hidden" : "") + ' tabindex="0"><div class="code-lines">' +
     '<span class="line-numbers" aria-hidden="true">' + source.trimEnd().split("\n").map((_, i) => i + 1).join("\n") +
     '</span><pre><code>' + code(source.trimEnd()) + '</code></pre></div><div class="code-output">' +
-    '<span><i class="status-dot" aria-hidden="true"></i> Recorded output</span><output>' + h(output.trimEnd()) +
+    '<span><i class="status-dot" aria-hidden="true"></i> Recorded Windows output</span><output>' + h(output.trimEnd()) +
     '</output></div></div>').join("");
   return '<div class="demo" data-tabs><div class="demo-head"><span class="file-icon" aria-hidden="true">◆</span>' +
     '<span>first-program.syl</span><span class="demo-edition">Genesis</span></div>' +
@@ -175,15 +177,47 @@ function home() {
 
 function playground() {
   const first = examples[0];
-  const data = JSON.stringify(examples).replace(/</g, "\\u003c");
-  return '<section class="interactive-box" data-playground><h2>Example editor</h2>' +
-    '<div class="editor-controls"><label for="example-choice">Verified example</label><select id="example-choice">' +
+  const data = JSON.stringify(examples.map(({ id, title, edition, source, stdin = "" }) =>
+    ({ id, title, profile: edition, source, stdin }))).replace(/</g, "\\u003c");
+  return '<section class="playground" data-playground aria-label="Browser workspace">' +
+    '<div class="playground-toolbar"><div class="playground-options">' +
+    '<label for="example-choice">Example<select id="example-choice">' +
     examples.map(({ id, title }) => '<option value="' + h(id) + '">' + h(title) + "</option>").join("") +
-    '</select><button class="button secondary" type="button" data-reset>Reset example</button></div>' +
-    '<label for="example-source" class="sr-only">Syle source code</label><textarea id="example-source" spellcheck="false" aria-describedby="editor-note">' +
-    h(first.source) + '</textarea><p id="editor-note">Use a local Syle compiler to run edits. The output below was recorded for the exact example.</p>' +
-    '<div class="editor-result" aria-live="polite"><span data-output-title>Recorded output</span><pre data-output>' +
-    h(first.output) + '</pre><p data-edit-note hidden>The source changed. Reset or choose an example to see a recorded output.</p></div>' +
+    '</select></label><label for="playground-profile">Edition<select id="playground-profile">' +
+    '<option value="genesis"' + (first.edition === "genesis" ? ' selected' : "") + '>Genesis</option>' +
+    '<option value="evolution"' + (first.edition === "evolution" ? ' selected' : "") + '>Evolution</option>' +
+    '</select></label></div><div class="playground-actions">' +
+    '<button class="button primary" type="button" data-run disabled aria-keyshortcuts="Control+Enter Meta+Enter">Run</button>' +
+    '<button class="button secondary" type="button" data-check disabled aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter">Check</button>' +
+    '<button class="button secondary" type="button" data-stop disabled aria-keyshortcuts="Escape">Stop</button>' +
+    '</div></div><div class="playground-panels">' +
+    '<section class="playground-pane source-pane" id="source-pane" aria-labelledby="source-heading">' +
+    '<div class="playground-pane-head"><h2 id="source-heading"><label for="example-source">Source</label></h2>' +
+    '<div class="playground-source-actions"><button type="button" data-reset disabled>Reset example</button>' +
+    '<button type="button" data-download disabled>Download .syl</button></div></div>' +
+    '<div class="playground-editor"><pre data-line-numbers aria-hidden="true"></pre><div class="playground-editable">' +
+    '<pre data-highlight aria-hidden="true"></pre><textarea id="example-source" spellcheck="false" autocapitalize="off" ' +
+    'autocomplete="off" autocorrect="off" wrap="off" aria-describedby="playground-shortcuts">\n' + h(first.source) +
+    '</textarea></div></div></section>' +
+    '<div class="playground-divider" data-divider role="separator" tabindex="0" aria-label="Resize source pane" ' +
+    'aria-controls="source-pane" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="56"></div>' +
+    '<section class="playground-pane console-pane" aria-labelledby="console-heading">' +
+    '<div class="playground-pane-head"><h2 id="console-heading">Console</h2>' +
+    '<p data-status role="status">Loading browser workspace…</p></div>' +
+    '<div class="playground-terminal"><div class="playground-diagnostic" data-diagnostic hidden>' +
+    '<p><code data-diagnostic-code></code> <span data-diagnostic-message></span></p>' +
+    '<button type="button" data-diagnostic-jump></button><p class="playground-byte-span" data-diagnostic-bytes></p></div>' +
+    '<div class="playground-stream"><h3 id="stdout-heading">Standard output <span>stdout</span></h3>' +
+    '<pre data-stdout aria-labelledby="stdout-heading" tabindex="0"></pre></div>' +
+    '<div class="playground-stream"><h3 id="stderr-heading">Standard error <span>stderr</span></h3>' +
+    '<pre data-stderr aria-labelledby="stderr-heading" tabindex="0"></pre></div></div>' +
+    '<div class="playground-input"><label for="playground-stdin">Standard input <span>stdin</span></label>' +
+    '<textarea id="playground-stdin" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" ' +
+    'autocorrect="off" aria-describedby="playground-input-note">\n' + h(first.stdin ?? "") + '</textarea>' +
+    '<p id="playground-input-note">Enter any input before running. Evolution supports console reads.</p></div></section></div>' +
+    '<div class="playground-footer"><p id="playground-shortcuts"><kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Enter</kbd> to run, ' +
+    'add <kbd>Shift</kbd> to check. <kbd>Esc</kbd> stops an active job.</p><p data-timings></p></div>' +
+    '<noscript><p>Enable JavaScript to check or run code in this workspace.</p></noscript>' +
     '<script type="application/json" data-examples>' + data + "</script></section>";
 }
 
@@ -226,10 +260,15 @@ function article(page) {
     "</div></div></div>";
 }
 
+const browserWasm = process.env.SYLE_BROWSER_WASM_PATH;
+if (!browserWasm || !isAbsolute(browserWasm)) {
+  throw new Error("SYLE_BROWSER_WASM_PATH must be the absolute path to the built browser compiler.");
+}
 await mkdir(join(dist, "assets"), { recursive: true });
-for (const asset of ["ui.css", "ui.js", "favicon.png", "share.png"]) {
+for (const asset of ["ui.css", "ui.js", "favicon.png", "share.png", "playground.js", "playground.css", "playground-worker.js"]) {
   await cp(join(dir, "assets", asset), join(dist, "assets", asset));
 }
+await cp(browserWasm, join(dist, "assets", "syle-browser.wasm"));
 const description = "Syle is a deterministic programming language for controlled English, mathematical expressions, and conventional code.";
 await writeFile(join(dist, "index.html"), shell("", brand, description, home()));
 const search = [];

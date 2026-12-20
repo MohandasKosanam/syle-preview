@@ -29,14 +29,14 @@ const snippet = /~~~syle\r?\n([\s\S]+?)~~~/.exec(readme);
 assert(snippet, "README example missing");
 programs.push({ id: "readme", edition: "genesis", source: snippet[1], output: "12\n" });
 const results = [];
-function check(command, args, id, expected) {
-  const outcome = spawnSync(command, args, { cwd: out, input: Buffer.alloc(0), timeout: 30000, windowsHide: true });
+function check(command, args, id, expected, stdin = "") {
+  const outcome = spawnSync(command, args, { cwd: out, input: Buffer.from(stdin), timeout: 30000, windowsHide: true });
   assert(!outcome.error, id + ": " + outcome.error?.message);
   assert.equal(outcome.status, 0, id + ": " + outcome.stderr.toString("utf8"));
   assert.deepEqual(outcome.stderr, Buffer.alloc(0), id + ": stderr");
   assert.deepEqual(outcome.stdout, Buffer.from(expected), id + ": stdout");
 }
-for (const { id, edition, source, output } of programs) {
+for (const { id, edition, source, stdin, output } of programs) {
   const bytes = Buffer.from(normalize(source) + "\n");
   const input = join(out, id + ".syl");
   const executable = join(out, id + ".exe");
@@ -45,7 +45,7 @@ for (const { id, edition, source, output } of programs) {
     check(compiler, ["check", "--edition", edition, input, "--target", profile], id + " " + profile, "");
   }
   check(compiler, ["build", "--edition", edition, input, "-o", executable, "--target", "p64"], id + " build", "");
-  check(executable, [], id + " run", output);
+  check(executable, [], id + " run", output, stdin);
   results.push({ id, edition, sourceSha256: hash(bytes), executableSha256: hash(await readFile(executable)),
     check: ["p32", "p64"], native: { stdoutHex: Buffer.from(output).toString("hex"), stderrHex: "", exit: 0 } });
 }

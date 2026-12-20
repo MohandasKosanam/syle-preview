@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
-//! Deterministic Genesis frontend and Windows x64 AOT backend.
+//! Deterministic Syle frontend and target-specific execution backends.
+#[cfg(not(target_arch = "wasm32"))]
 mod adapter_object;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod backend;
 pub mod bootstrap_evolution_wire;
 pub mod bootstrap_ir_wire;
@@ -9,24 +11,31 @@ mod bootstrap_reference;
 pub mod bootstrap_scanner_wire;
 #[cfg(test)]
 mod bootstrap_successor_reference;
+#[cfg(feature = "browser")]
+pub mod browser;
+#[cfg(any(test, feature = "browser"))]
+mod browser_runtime;
 mod grammar;
 pub mod ir;
 mod lexer;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod link;
 mod modules;
+#[cfg(not(target_arch = "wasm32"))]
 mod msvc;
 mod ownership;
 mod parser;
 mod resolve;
 pub mod source;
 #[cfg(test)]
-#[path = "../tests/support/observer.rs"]
-mod test_observer;
+use browser_runtime as test_observer;
+#[cfg(not(target_arch = "wasm32"))]
 mod toolchain;
 use ir::{Profile, Program};
 use source::{Diagnostic, ProjectError, Result, Span};
 use std::collections::BTreeMap;
 use std::path::Path;
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,9 +46,26 @@ pub enum Edition {
 
 #[derive(Default)]
 pub struct Timings(pub Vec<(&'static str, u128)>);
+#[cfg(not(target_arch = "wasm32"))]
+pub type StageStart = Instant;
+#[cfg(target_arch = "wasm32")]
+pub struct StageStart;
+
 impl Timings {
-    pub fn record(&mut self, name: &'static str, start: Instant) {
-        self.0.push((name, start.elapsed().as_nanos()));
+    pub(crate) fn start() -> StageStart {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Instant::now()
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            StageStart
+        }
+    }
+
+    pub fn record(&mut self, _name: &'static str, _start: StageStart) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.0.push((_name, _start.elapsed().as_nanos()));
     }
 }
 pub fn compile(bytes: &[u8], profile: Profile, t: &mut Timings) -> Result<Program> {
@@ -170,7 +196,7 @@ fn build_program(
     profile: Profile,
     t: &mut Timings,
 ) -> std::result::Result<Program, ProjectError> {
-    let start = Instant::now();
+    let start = Timings::start();
     let mut namespaces = Vec::new();
     let mut records = Vec::new();
     let mut signatures = Vec::new();
@@ -333,7 +359,7 @@ fn build_program(
         Default::default(),
     )?;
     t.record("resolve", start);
-    let start = Instant::now();
+    let start = Timings::start();
     let mut functions = Vec::new();
     for (module, name, exported, parameters, ops, instances, mut external) in bodies {
         let source = &graph.sources[module];
@@ -389,7 +415,7 @@ fn build_program(
     )
     .map_err(|e| entry.error(e))?;
     t.record("type_and_construct", start);
-    let start = Instant::now();
+    let start = Timings::start();
     let program = Program {
         modules: graph.modules,
         records,

@@ -51,6 +51,7 @@ pub struct Graph<'a> {
     pub modules: Vec<Module>,
     pub literals: Vec<String>,
     pub file_capabilities: Vec<FileCapability>,
+    pub editor: Option<crate::editor::SourceIndex>,
     total_bytes: usize,
     // None marks a source on the active DFS path. Cache the longest remaining
     // path so reaching a completed diamond arm at a greater depth is checked.
@@ -67,8 +68,12 @@ impl<'a> Graph<'a> {
         edition: Edition,
         timers: &mut Timings,
         mut load: Option<&mut Loader<'_>>,
+        observe: Option<usize>,
     ) -> Result<Self, ProjectError> {
-        let mut graph = Self::default();
+        let mut graph = Self {
+            editor: observe.map(crate::editor::SourceIndex::new),
+            ..Self::default()
+        };
         let name = entry
             .file_name()
             .and_then(|s| s.to_str())
@@ -99,8 +104,21 @@ impl<'a> Graph<'a> {
         timers.record("lex", start);
         let start = Timings::start();
         let id = self.modules.len();
-        let unit =
-            parser::parse(&source.bytes, &tokens, edition, id == 0).map_err(|e| source.error(e))?;
+        let unit = if let Some(index) = self.editor.as_mut().filter(|index| index.observes(id)) {
+            let unit = parser::parse_with_observations(
+                &source.bytes,
+                &tokens,
+                edition,
+                id == 0,
+                None,
+                Some(index),
+            )
+            .map_err(|e| source.error(e))?;
+            index.unit(&unit);
+            unit
+        } else {
+            parser::parse(&source.bytes, &tokens, edition, id == 0).map_err(|e| source.error(e))?
+        };
         timers.record("parse", start);
         resolve::declare(&source.bytes, unit.imports.iter().map(|i| i.alias))
             .map_err(|e| source.error(e))?;
@@ -268,6 +286,14 @@ impl<'a> Graph<'a> {
                 std::str::from_utf8(&self.sources[id].bytes[import.alias.start..import.alias.end])
                     .expect("ASCII alias")
                     .to_owned();
+            if let Some(index) = self.editor.as_mut().filter(|index| index.observes(id)) {
+                index.reference(
+                    path,
+                    target,
+                    Span::default(),
+                    crate::editor::TokenKind::String,
+                );
+            }
             self.modules[id].imports.push(Import {
                 alias,
                 target,

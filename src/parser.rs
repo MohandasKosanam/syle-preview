@@ -48,7 +48,7 @@ pub struct Generic {
     pub binder: Span,
 }
 pub fn parse(bytes: &[u8], tokens: &[Token], edition: crate::Edition, entry: bool) -> Result<Unit> {
-    parse_with_layout(bytes, tokens, edition, entry, None)
+    parse_with_observations(bytes, tokens, edition, entry, None, None)
 }
 
 /// Optional source-layout observations made by the ordinary grammar parser.
@@ -67,16 +67,17 @@ pub(crate) fn layout(
         lines: vec![None; tokens.len()],
         joins: vec![false; tokens.len()],
     };
-    parse_with_layout(bytes, tokens, edition, entry, Some(&mut layout))?;
+    parse_with_observations(bytes, tokens, edition, entry, Some(&mut layout), None)?;
     Ok(layout)
 }
 
-fn parse_with_layout(
+pub(crate) fn parse_with_observations(
     bytes: &[u8],
     tokens: &[Token],
     edition: crate::Edition,
     entry: bool,
     layout: Option<&mut Layout>,
+    navigation: Option<&mut crate::editor::SourceIndex>,
 ) -> Result<Unit> {
     Parser {
         bytes,
@@ -87,6 +88,7 @@ fn parse_with_layout(
         record_types: Names::new(),
         extensions: Registry::default(),
         layout,
+        navigation,
     }
     .unit(entry)
 }
@@ -119,6 +121,7 @@ struct Parser<'a, 'layout> {
     record_types: Names<'a>,
     extensions: Registry<'a>,
     layout: Option<&'layout mut Layout>,
+    navigation: Option<&'layout mut crate::editor::SourceIndex>,
 }
 impl<'a> Parser<'a, '_> {
     fn line(&mut self, depth: usize) {
@@ -227,8 +230,13 @@ impl<'a> Parser<'a, '_> {
             Ok(ty)
         } else if self.kind().identifier() {
             let name = self.next().span;
-            if let Some(&(id, _)) = self.record_types.get(&self.bytes[name.start..name.end]) {
+            if let Some(&(id, declaration)) =
+                self.record_types.get(&self.bytes[name.start..name.end])
+            {
                 self.bump();
+                if let Some(navigation) = self.navigation.as_deref_mut() {
+                    navigation.local(name, declaration, crate::editor::TokenKind::Type);
+                }
                 Ok(Ty::Record(id))
             } else {
                 Err(self.err(
@@ -637,8 +645,8 @@ impl<'a> Parser<'a, '_> {
     fn extension_header(&mut self) -> Result<()> {
         while self.at_text_word(0, b"Define") && self.at_text_word(1, b"expression") {
             self.line(0);
-            self.bump();
-            self.bump();
+            self.extension_keyword();
+            self.extension_keyword();
             let name = self.identifier()?;
             let (version, _) = self.extension_version()?;
             if !matches!(self.kind(), K::Text(_)) {
@@ -681,16 +689,23 @@ impl<'a> Parser<'a, '_> {
                 },
                 &mapping,
             )?;
+            if let Some(navigation) = self.navigation.as_deref_mut() {
+                navigation.symbol(name, crate::editor::SymbolKind::Vocabulary);
+            }
         }
         while self.at_text_word(0, b"Use") && self.at_text_word(1, b"expression") {
             self.line(0);
-            let start = self.bump().span.start;
-            self.bump();
+            let start = self.extension_keyword().start;
+            self.extension_keyword();
             let name = self.identifier()?;
             let (version, end) = self.extension_version()?;
             self.period()?;
-            self.extensions
-                .activate(self.bytes, name, version, Span::new(start, end))?;
+            let definition =
+                self.extensions
+                    .activate(self.bytes, name, version, Span::new(start, end))?;
+            if let Some(navigation) = self.navigation.as_deref_mut() {
+                navigation.local(name, definition, crate::editor::TokenKind::Macro);
+            }
         }
         Ok(())
     }
@@ -699,8 +714,16 @@ impl<'a> Parser<'a, '_> {
         if !self.at_text_word(0, word) {
             return Err(self.err("G018", message));
         }
-        self.bump();
+        self.extension_keyword();
         Ok(())
+    }
+
+    fn extension_keyword(&mut self) -> Span {
+        let span = self.bump().span;
+        if let Some(navigation) = self.navigation.as_deref_mut() {
+            navigation.token(span, crate::editor::TokenKind::Keyword);
+        }
+        span
     }
 
     fn extension_version(&mut self) -> Result<(u16, usize)> {
@@ -741,7 +764,10 @@ impl<'a> Parser<'a, '_> {
                         )
                         .related(rule.pattern, "expression template"));
                     }
-                    self.bump();
+                    let word = self.bump().span;
+                    if let Some(navigation) = self.navigation.as_deref_mut() {
+                        navigation.local(word, rule.name_span, crate::editor::TokenKind::Macro);
+                    }
                 }
                 Part::Hole(_) => {
                     self.check_expression_depth(depth + 1)?;

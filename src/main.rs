@@ -1,3 +1,4 @@
+mod editor_cli;
 #[cfg(windows)]
 mod file_launcher;
 mod formatter_cli;
@@ -20,6 +21,9 @@ const HELP: &str = "syle 0.0.1\nsyle fmt [--check] [--edition genesis|evolution]
 fn run(args: Vec<OsString>) -> Result<(), (u8, String)> {
     if args.first().is_some_and(|arg| arg == "fmt") {
         return formatter_cli::run(&args[1..]);
+    }
+    if args.first().is_some_and(|arg| arg == "editor") {
+        return editor_cli::run(&args[1..]);
     }
     let total = Instant::now();
     if args.as_slice() == ["--help"] {

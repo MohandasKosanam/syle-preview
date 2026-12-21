@@ -19,6 +19,7 @@ pub(crate) struct Rule<'a> {
     pub target: Callee,
     pub arity: usize,
     pub pattern: Span,
+    pub name_span: Span,
     prefix: usize,
 }
 
@@ -168,6 +169,7 @@ impl<'a> Registry<'a> {
                 target,
                 arity: holes.len(),
                 pattern,
+                name_span: name,
                 prefix,
             },
         });
@@ -180,7 +182,7 @@ impl<'a> Registry<'a> {
         name: Span,
         version: u16,
         use_span: Span,
-    ) -> Result<()> {
+    ) -> Result<Span> {
         let spelling = &bytes[name.start..name.end];
         let selected = self
             .definitions
@@ -228,7 +230,7 @@ impl<'a> Registry<'a> {
             ));
         }
         self.active.push((selected, use_span));
-        Ok(())
+        Ok(choice.rule.name_span)
     }
 
     pub fn matched(&self, bytes: &[u8], tokens: &[Token]) -> Option<&Rule<'a>> {

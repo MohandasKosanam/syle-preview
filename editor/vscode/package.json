@@ -1,0 +1,67 @@
+{
+  "name": "syle",
+  "displayName": "Syle",
+  "description": "Offline diagnostics, navigation, highlighting and formatting for Syle.",
+  "version": "0.0.1",
+  "publisher": "syle-preview",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./extension.cjs",
+  "extensionKind": ["ui"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Syle uses a local compiler and reads source dependencies from disk."
+    },
+    "virtualWorkspaces": false
+  },
+  "activationEvents": [
+    "onLanguage:syle",
+    "onCommand:syle.check",
+    "onCommand:syle.build"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "syle",
+        "aliases": ["Syle", "syle"],
+        "extensions": [".syl"]
+      }
+    ],
+    "commands": [
+      {"command": "syle.check", "title": "Syle: Check Source"},
+      {"command": "syle.build", "title": "Syle: Build Executable"}
+    ],
+    "configurationDefaults": {
+      "[syle]": {
+        "editor.semanticHighlighting.enabled": true
+      }
+    },
+    "configuration": {
+      "title": "Syle",
+      "properties": {
+        "syle.compilerPath": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Absolute local path to a trusted syle.exe containing the Syle editor protocol. Set this in User Settings."
+        },
+        "syle.edition": {
+          "type": "string",
+          "scope": "window",
+          "enum": ["genesis", "evolution"],
+          "default": "genesis",
+          "description": "Compiler edition for this window."
+        },
+        "syle.target": {
+          "type": "string",
+          "scope": "window",
+          "enum": ["p32", "p64"],
+          "default": "p64",
+          "description": "Compiler target profile. Native executable builds require P64."
+        }
+      }
+    }
+  }
+}

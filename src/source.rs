@@ -111,11 +111,20 @@ fn coordinates(bytes: &[u8]) -> impl Fn(Span) -> String + '_ {
     }
 }
 
+/// A secondary location in a project diagnostic.
+#[derive(Debug)]
+pub struct RelatedLocation {
+    pub source: PathBuf,
+    pub span: Span,
+    pub message: String,
+}
+
 /// A diagnostic rendered with its own source snapshot and any cross-file locations.
 #[derive(Debug)]
 pub struct ProjectError {
     pub diagnostic: Box<Diagnostic>,
     pub source: PathBuf,
+    pub related_locations: Vec<RelatedLocation>,
     rendered: String,
 }
 
@@ -125,6 +134,7 @@ impl ProjectError {
         Self {
             diagnostic: Box::new(diagnostic),
             source: file.to_path_buf(),
+            related_locations: Vec::new(),
             rendered,
         }
     }
@@ -137,6 +147,11 @@ impl ProjectError {
         label: &str,
     ) -> Self {
         use fmt::Write;
+        self.related_locations.push(RelatedLocation {
+            source: file.to_path_buf(),
+            span,
+            message: label.to_owned(),
+        });
         let location = coordinates(bytes)(span);
         let _ = write!(
             self.rendered,

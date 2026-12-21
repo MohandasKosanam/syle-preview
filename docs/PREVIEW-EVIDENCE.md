@@ -1,6 +1,6 @@
 # Development Preview evidence
 
-The public compiler source covers the Genesis and Evolution language profiles through SYL-046, with the SYL-WEB-002 browser compiler and SYL-048 developer tooling. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
+The public compiler source covers the Genesis and Evolution language profiles through SYL-046, with the SYL-WEB-002 browser compiler, SYL-048 formatter and SYL-049 desktop VS Code tooling. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
 
 | Capability | Evidence |
 | --- | --- |
@@ -31,3 +31,13 @@ The [transformation ledger](../tests/specification/FORMATTER-CORPUS.tsv) records
 The local browser build passed 36 execution cases and 14 formatting cases, including 26 and 11 respective Windows P64 comparisons. Chrome and Edge on Windows each passed 30 route/viewport combinations and 26 interactive groups, including responsive desktop and mobile emulation. Independent review verified the shared formatting contract, protected native staging, bounded Worker behavior and the exact local Wasm's import-free interface. The native filesystem operation requires a trusted, stable local parent. See the [verification commands](../website/README.md).
 
 All six locked offline Cargo gates passed on the exact public compiler candidate, with 249 tests in debug and 249 in release, including formatter and protected-staging regression tests. All ten historical Mission fixtures passed against the fresh ordinary Windows P64 reference. Under the original progress rubric, V41 earned its one Vision point. Product and provisional Mission scores and all remaining qualification obligations are unchanged.
+
+## Desktop VS Code tooling
+
+SYL-049 provides a source extension for Windows desktop VS Code, backed by the compiler's Genesis and opt-in Evolution analysis and canonical formatter. It supplies source-range diagnostics, Go to Definition, document symbols and semantic highlighting. It also offers explicit native Check Source and P64 Build Executable commands in a trusted local workspace. Decimal v1 and Marketplace distribution are outside the preview scope. [Setup and reproduction](DEVELOPER-TOOLING.md)
+
+Local development checks in desktop VS Code 1.151.1 on Windows passed in normal and Restricted Mode profiles. The normal profile exercised Genesis definition lookup, semantic tokens and formatting, and Evolution diagnostics, lexical resolution, scoped vocabulary navigation, import and qualified export navigation. An invalid imported private call produced a diagnostic with a related source location and withheld definition results. Navigation returned after the source was corrected. The native command checks covered Check Source, P32 build refusal, successful P64 emission to a new local path and refusal to replace the resulting executable. Restricted Mode kept navigation and native Check Source inactive. [Desktop integration cases](../editor/vscode/test/host.cjs)
+
+P08 library qualification remains open. The product gate requires approval of the exact artifact's minimal library and essential services and verification of core-only behavior and every shipped export on that artifact. [Library API](library/API.md) · [Progress methodology](progress/SYLE-PROGRESS-METHODOLOGY.md)
+
+All six final locked offline Cargo gates passed on the exact public compiler inputs, with 251 tests per configuration. Both semantic widths passed compiler and editor diagnostic comparisons. Ten historical Mission fixtures passed, and the browser continued to pass 36 execution and 14 format cases. V42 earned its existing one-point credit under the original rubric. P08 remains open for approval and exact product-artifact verification.

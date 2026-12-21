@@ -2,7 +2,7 @@
 
 Syle is a deterministic programming language for controlled English, mathematical expressions and conventional notation. The compiler checks formally defined source forms, resolves names, verifies types and ownership, and emits native Windows x64 code through a validated intermediate representation. Core compilation and execution run offline and require no AI service.
 
-[Get started](https://mohandaskosanam.github.io/syle-preview/get-started/) · [Playground](https://mohandaskosanam.github.io/syle-preview/playground/) · [Language](specification/STATUS.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Preview scope](docs/PREVIEW-EVIDENCE.md)
+[Get started](https://mohandaskosanam.github.io/syle-preview/get-started/) · [Playground](https://mohandaskosanam.github.io/syle-preview/playground/) · [Language](specification/STATUS.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [VS Code tooling](docs/DEVELOPER-TOOLING.md) · [Preview scope](docs/PREVIEW-EVIDENCE.md)
 
 ~~~syle
 Let left be 7
@@ -34,6 +34,10 @@ The fetch command provisions dependencies. An already provisioned workspace can 
 ## Format source
 
 Use `syle fmt program.syl` to format a source file, or `syle fmt --check program.syl` to check its layout. Select Evolution explicitly with `--edition evolution`. The [browser Playground](https://mohandaskosanam.github.io/syle-preview/playground/) offers the same formatter. [Formatting contract](docs/FORMATTER.md)
+
+## Edit in VS Code
+
+On Windows, the source extension provides compiler diagnostics, navigation, semantic highlighting and Format Document, plus explicit native check and build commands in trusted workspaces. [Install and verify from source](docs/DEVELOPER-TOOLING.md)
 
 ## Development status
 

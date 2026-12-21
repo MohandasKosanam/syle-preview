@@ -1,3 +1,4 @@
+use crate::editor::{SourceIndex, SymbolKind, TokenKind};
 use crate::ir::{Callee, ContextRef, FileMode, Intrinsic, Located, Op, Parsed, Resolved};
 use crate::source::{Diagnostic, Result, Span};
 use std::collections::HashMap;
@@ -78,6 +79,7 @@ pub fn resolve<'a>(
     params: Names<'a>,
     module: usize,
     namespaces: &[Namespace<'_>],
+    mut editor: Option<&mut SourceIndex>,
 ) -> std::result::Result<Resolved, ResolutionError> {
     let local = &namespaces[module];
     // Import paths and expression templates are leading compile-time text.
@@ -124,9 +126,30 @@ pub fn resolve<'a>(
         ) {
             scopes.push(Scope::default());
         }
+        if let Some(index) = editor.as_deref_mut() {
+            match &event.op {
+                Op::Bind(span) | Op::MatchStart(_, span) | Op::MatchElse(Some(span)) => {
+                    index.symbol(*span, SymbolKind::Variable)
+                }
+                Op::EachStart(span, secondary)
+                | Op::EachMutableStart(span, secondary)
+                | Op::SumStart(span, secondary)
+                | Op::CountStart(span, secondary)
+                | Op::CollectStart(span, secondary, _) => {
+                    index.symbol(*span, SymbolKind::Variable);
+                    if let Some(secondary) = secondary {
+                        index.symbol(*secondary, SymbolKind::Variable);
+                    }
+                }
+                _ => {}
+            }
+        }
         let op = match event.op {
             Op::ContextRead(reference) => {
                 let binding = contextual_binding(&scopes, reference, event.origin.span)?;
+                if let Some(index) = editor.as_deref_mut() {
+                    index.local(event.origin.span, binding.span, TokenKind::Variable);
+                }
                 event.origin.related = Some(binding.span);
                 Op::Read(binding.id)
             }
@@ -136,7 +159,7 @@ pub fn resolve<'a>(
             | Op::ReadField(s, _)
             | Op::WriteField(s, _) => {
                 let name = &bytes[s.start..s.end];
-                let (id, _) = scopes
+                let (id, declaration) = scopes
                     .iter()
                     .rev()
                     .find_map(|scope| scope.names.get(name))
@@ -157,6 +180,9 @@ pub fn resolve<'a>(
                             "no earlier binding for this identifier",
                         )
                     })?;
+                if let Some(index) = editor.as_deref_mut() {
+                    index.local(s, *declaration, TokenKind::Variable);
+                }
                 match event.op {
                     Op::Input(_) => Op::Input(*id),
                     Op::Update(_) => Op::Update(*id),
@@ -167,9 +193,12 @@ pub fn resolve<'a>(
             }
             Op::NewRecord(span, arity) => {
                 let name = &bytes[span.start..span.end];
-                let (id, _) = local.records.get(name).ok_or_else(|| {
+                let (id, declaration) = local.records.get(name).ok_or_else(|| {
                     Diagnostic::new("G001", "resolution", span, "unknown record type")
                 })?;
+                if let Some(index) = editor.as_deref_mut() {
+                    index.local(span, *declaration, TokenKind::Type);
+                }
                 Op::NewRecord(*id, arity)
             }
             Op::Bind(s) => Op::Bind(bind_local(
@@ -284,6 +313,9 @@ pub fn resolve<'a>(
                     .related(declaration, "file capability declaration")
                     .into());
                 }
+                if let Some(index) = editor.as_deref_mut() {
+                    index.local(span, declaration, TokenKind::Variable);
+                }
                 match expected {
                     FileMode::Input => Op::ReadBytes(id),
                     FileMode::Output => Op::WriteBytes(id),
@@ -324,9 +356,15 @@ pub fn resolve<'a>(
             Op::CollectFilter => Op::CollectFilter,
             Op::CollectEnd => Op::CollectEnd,
             Op::CountEnd => Op::CountEnd,
-            Op::Call(callee, n) => {
-                resolve_call(bytes, callee, n, module, namespaces, event.origin.span)?
-            }
+            Op::Call(callee, n) => resolve_call(
+                bytes,
+                callee,
+                n,
+                module,
+                namespaces,
+                event.origin.span,
+                editor.as_deref_mut(),
+            )?,
             Op::Intrinsic(intrinsic, n) => {
                 let name: &[u8] = match intrinsic {
                     Intrinsic::IsPalindrome => b"isPalindrome",
@@ -364,12 +402,16 @@ pub(crate) fn resolve_call(
     module: usize,
     namespaces: &[Namespace<'_>],
     origin: Span,
+    editor: Option<&mut SourceIndex>,
 ) -> std::result::Result<Op<usize, Span>, ResolutionError> {
+    // Lowered vocabulary calls carry their template header callee span but
+    // their occurrence is the phrase. The parser records the phrase separately.
+    let editor = editor.filter(|_| origin == callee.name);
     let local = &namespaces[module];
     let name = &bytes[callee.name.start..callee.name.end];
     if let Some(alias) = callee.alias {
         let alias_span = if origin == callee.name { alias } else { origin };
-        let &(target, _) = local
+        let &(target, import_alias) = local
             .aliases
             .get(&bytes[alias.start..alias.end])
             .ok_or_else(|| {
@@ -391,8 +433,15 @@ pub(crate) fn resolve_call(
                 declaration,
             });
         }
+        if let Some(index) = editor {
+            index.local(alias, import_alias, TokenKind::Namespace);
+            index.reference(callee.name, target, declaration, TokenKind::Function);
+        }
         Ok(Op::Call(imported.function_base + id, count))
-    } else if let Some(&(id, _)) = local.functions.get(name) {
+    } else if let Some(&(id, declaration)) = local.functions.get(name) {
+        if let Some(index) = editor {
+            index.local(callee.name, declaration, TokenKind::Function);
+        }
         Ok(Op::Call(local.function_base + id, count))
     } else if let Some(intrinsic) = Intrinsic::named(name) {
         Ok(Op::Intrinsic(intrinsic, count))

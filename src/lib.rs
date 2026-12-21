@@ -15,6 +15,10 @@ mod bootstrap_successor_reference;
 pub mod browser;
 #[cfg(any(test, feature = "browser"))]
 mod browser_runtime;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod editor;
+#[cfg(target_arch = "wasm32")]
+mod editor;
 pub mod formatter;
 mod formatter_meaning;
 pub use formatter_meaning::same_meaning;
@@ -80,8 +84,8 @@ pub fn compile_edition(
     edition: Edition,
     t: &mut Timings,
 ) -> Result<Program> {
-    modules::Graph::read(Path::new("<entry>"), bytes, edition, t, None)
-        .and_then(|graph| build_program(graph, profile, t))
+    modules::Graph::read(Path::new("<entry>"), bytes, edition, t, None, None)
+        .and_then(|graph| build_program(graph, profile, t, None))
         .map_err(|e| *e.diagnostic)
 }
 
@@ -96,8 +100,8 @@ pub fn compile_project(
     timers: &mut Timings,
     mut load: impl FnMut(&str) -> std::io::Result<Vec<u8>>,
 ) -> std::result::Result<Program, ProjectError> {
-    let graph = modules::Graph::read(entry_path, bytes, edition, timers, Some(&mut load))?;
-    build_program(graph, profile, timers)
+    let graph = modules::Graph::read(entry_path, bytes, edition, timers, Some(&mut load), None)?;
+    build_program(graph, profile, timers, None)
 }
 
 fn namespace<'a>(
@@ -198,6 +202,7 @@ fn build_program(
     mut graph: modules::Graph<'_>,
     profile: Profile,
     t: &mut Timings,
+    mut editor: Option<&mut editor::SourceIndex>,
 ) -> std::result::Result<Program, ProjectError> {
     let start = Timings::start();
     let mut namespaces = Vec::new();
@@ -322,9 +327,16 @@ fn build_program(
     for (id, unit) in graph.units.iter().enumerate() {
         let source = &graph.sources[id];
         for &(callee, count) in &unit.extension_targets {
-            let target =
-                resolve::resolve_call(&source.bytes, callee, count, id, &namespaces, callee.name)
-                    .map_err(|error| resolution_error(id, error))?;
+            let target = resolve::resolve_call(
+                &source.bytes,
+                callee,
+                count,
+                id,
+                &namespaces,
+                callee.name,
+                editor.as_deref_mut().filter(|index| index.observes(id)),
+            )
+            .map_err(|error| resolution_error(id, error))?;
             let arity = match target {
                 ir::Op::Call(function, _) => signatures[function].parameters.len(),
                 ir::Op::Intrinsic(intrinsic, _) => intrinsic.arity(),
@@ -342,10 +354,17 @@ fn build_program(
             }
         }
     }
-    let resolve_body = |id: usize, body, scope| {
+    let mut resolve_body = |id: usize, body, scope| {
         let source = &graph.sources[id];
-        resolve::resolve(&source.bytes, body, scope, id, &namespaces)
-            .map_err(|error| resolution_error(id, error))
+        resolve::resolve(
+            &source.bytes,
+            body,
+            scope,
+            id,
+            &namespaces,
+            editor.as_deref_mut().filter(|index| index.observes(id)),
+        )
+        .map_err(|error| resolution_error(id, error))
     };
     let bodies = bodies
         .into_iter()

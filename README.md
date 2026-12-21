@@ -39,6 +39,10 @@ Use `syle fmt program.syl` to format a source file, or `syle fmt --check program
 
 On Windows, the source extension provides compiler diagnostics, navigation, semantic highlighting and Format Document, plus explicit native check and build commands in trusted workspaces. [Install and verify from source](docs/DEVELOPER-TOOLING.md)
 
+## Compile repeatedly in one process
+
+On Windows x64, the optional `syle compile-session` command supports full, incremental, cached and parallel modes for Genesis and Evolution. It rereads sources on each request and can reuse parsed source within the session. [Session protocol and examples](docs/ADAPTIVE-COMPILATION.md)
+
 ## Development status
 
 The Syle-authored compiler stages cover a bounded bootstrap profile. The Rust reference compiler and trusted native backend remain part of the development pipeline. See the historical [bootstrap evidence summary](docs/PREVIEW-EVIDENCE.md) for the verified scope. Decimal is under development in SYL-047 and awaits its native qualification. The first release contract, independent conformance, packaging and clean-host qualification remain open.

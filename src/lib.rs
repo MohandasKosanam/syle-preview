@@ -2,6 +2,7 @@
 //! Deterministic Syle frontend and target-specific execution backends.
 #[cfg(not(target_arch = "wasm32"))]
 mod adapter_object;
+pub mod adaptive;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod backend;
 pub mod bootstrap_evolution_wire;
@@ -84,9 +85,16 @@ pub fn compile_edition(
     edition: Edition,
     t: &mut Timings,
 ) -> Result<Program> {
-    modules::Graph::read(Path::new("<entry>"), bytes, edition, t, None, None)
-        .and_then(|graph| build_program(graph, profile, t, None))
-        .map_err(|e| *e.diagnostic)
+    modules::Graph::read(
+        Path::new("<entry>"),
+        bytes,
+        edition,
+        t,
+        None,
+        modules::ReadOptions::default(),
+    )
+    .and_then(|graph| build_program(graph, profile, t, None, None))
+    .map_err(|e| *e.diagnostic)
 }
 
 /// Compile one immutable entry snapshot. The loader receives validated,
@@ -100,8 +108,15 @@ pub fn compile_project(
     timers: &mut Timings,
     mut load: impl FnMut(&str) -> std::io::Result<Vec<u8>>,
 ) -> std::result::Result<Program, ProjectError> {
-    let graph = modules::Graph::read(entry_path, bytes, edition, timers, Some(&mut load), None)?;
-    build_program(graph, profile, timers, None)
+    let graph = modules::Graph::read(
+        entry_path,
+        bytes,
+        edition,
+        timers,
+        Some(&mut load),
+        modules::ReadOptions::default(),
+    )?;
+    build_program(graph, profile, timers, None, None)
 }
 
 fn namespace<'a>(
@@ -198,11 +213,22 @@ fn signature(
     })
 }
 
+fn build_adaptive(
+    graph: modules::Graph<'_>,
+    profile: Profile,
+    _edition: Edition,
+    t: &mut Timings,
+    session: &mut adaptive::Session,
+) -> std::result::Result<Program, ProjectError> {
+    build_program(graph, profile, t, None, Some(session))
+}
+
 fn build_program(
     mut graph: modules::Graph<'_>,
     profile: Profile,
     t: &mut Timings,
     mut editor: Option<&mut editor::SourceIndex>,
+    adaptive: Option<&mut adaptive::Session>,
 ) -> std::result::Result<Program, ProjectError> {
     let start = Timings::start();
     let mut namespaces = Vec::new();
@@ -370,8 +396,15 @@ fn build_program(
         .into_iter()
         .map(
             |(id, name, exported, params, scope, body, instances, external)| {
-                resolve_body(id, body, scope)
-                    .map(|ops| (id, name, exported, params, ops, instances, external))
+                resolve_body(id, body, scope).map(|ops| adaptive::functions::Body {
+                    module: id,
+                    name,
+                    exported,
+                    parameters: params,
+                    ops,
+                    instances,
+                    external,
+                })
             },
         )
         .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -382,49 +415,20 @@ fn build_program(
     )?;
     t.record("resolve", start);
     let start = Timings::start();
-    let mut functions = Vec::new();
-    for (module, name, exported, parameters, ops, instances, mut external) in bodies {
-        let source = &graph.sources[module];
-        let mut remaining_parameters = Some(parameters);
-        let mut remaining_ops = Some(ops);
-        for index in instances.clone() {
-            let last = index + 1 == instances.end;
-            let body = if last {
-                remaining_ops.take().unwrap()
-            } else {
-                remaining_ops.as_ref().unwrap().clone()
-            };
-            let parameters = if last {
-                remaining_parameters.take().unwrap()
-            } else {
-                remaining_parameters.as_ref().unwrap().clone()
-            };
-            let (code, origins) = if external.is_some() {
-                (Vec::new(), Vec::new())
-            } else {
-                ir::typecheck(
-                    &source.bytes,
-                    body,
-                    profile,
-                    (&signatures, &variants),
-                    Some(&signatures[index]),
-                    &parameters,
-                    &records,
-                )
-                .map_err(|e| source.error(e))?
-            };
-            functions.push(ir::Function {
-                module,
-                exported,
-                specialization: variants[index],
-                external: external.take(),
-                name,
-                parameters,
-                code,
-                origins,
-            });
-        }
+
+    let context = adaptive::functions::Context {
+        sources: &graph.sources,
+        profile,
+        signatures: &signatures,
+        variants: &variants,
+        records: &records,
+    };
+    let parallel = adaptive.as_ref().is_some_and(|session| session.parallel());
+    let (functions, workers) = context.functions(bodies, parallel);
+    if let Some(session) = adaptive {
+        session.worker_count(workers);
     }
+    let functions = functions?;
     let entry = &graph.sources[0];
     let (code, origins) = ir::typecheck(
         &entry.bytes,

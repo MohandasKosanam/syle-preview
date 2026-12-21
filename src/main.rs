@@ -1,3 +1,4 @@
+mod adaptive_cli;
 mod editor_cli;
 #[cfg(windows)]
 mod file_launcher;
@@ -17,7 +18,7 @@ use std::{
 };
 use syle::{Edition, Timings, backend, compile_edition, ir::Profile, link, source::MAX_BYTES};
 
-const HELP: &str = "syle 0.0.1\nsyle fmt [--check] [--edition genesis|evolution] [--target p32|p64] <source.syl>\nsyle check [--edition genesis|evolution] <source.syl> [--target p32|p64]\nsyle build [--edition genesis|evolution] <source.syl> -o <output.exe> [--target p64] [--adapter name=relative/path.obj]...\nsyle run <trusted.exe> [--input key=relative/path]... [--output key=relative/path]...\nDefault target: Windows x86-64 P64. Build requires a new output path.";
+const HELP: &str = "syle 0.0.1\nsyle fmt [--check] [--edition genesis|evolution] [--target p32|p64] <source.syl>\nsyle check [--edition genesis|evolution] <source.syl> [--target p32|p64]\nsyle build [--edition genesis|evolution] <source.syl> -o <output.exe> [--target p64] [--adapter name=relative/path.obj]...\nsyle run <trusted.exe> [--input key=relative/path]... [--output key=relative/path]...\nsyle compile-session full|incremental|cached|parallel\nDefault target: Windows x86-64 P64. Build requires a new output path.";
 fn run(args: Vec<OsString>) -> Result<(), (u8, String)> {
     if args.first().is_some_and(|arg| arg == "fmt") {
         return formatter_cli::run(&args[1..]);
@@ -25,6 +26,16 @@ fn run(args: Vec<OsString>) -> Result<(), (u8, String)> {
     if args.first().is_some_and(|arg| arg == "editor") {
         return editor_cli::run(&args[1..]);
     }
+    if args.first().is_some_and(|arg| arg == "compile-session") {
+        return adaptive_cli::run(&args[1..]);
+    }
+    run_compilation(args, None)
+}
+
+fn run_compilation(
+    args: Vec<OsString>,
+    adaptive: Option<&mut syle::adaptive::Session>,
+) -> Result<(), (u8, String)> {
     let total = Instant::now();
     if args.as_slice() == ["--help"] {
         println!("{HELP}");
@@ -117,17 +128,22 @@ fn run(args: Vec<OsString>) -> Result<(), (u8, String)> {
         .read_to_end(&mut bytes)
         .map_err(|e| (1, format!("{}: {e}", src.display())))?;
     times.record("read", start);
-    let program = match edition {
-        Edition::Genesis => compile_edition(&bytes, profile, edition, &mut times)
-            .map_err(|e| (1, e.render(src, &bytes)))?,
-        Edition::Evolution => {
-            #[cfg(windows)]
-            let load = project_fs::loader(src, &entry, &bytes);
-            #[cfg(not(windows))]
-            let load = |_: &str| Err(std::io::Error::other("local imports require Windows"));
-            syle::compile_project(src, &bytes, profile, edition, &mut times, load)
-                .map_err(|e| (1, e.render().to_owned()))?
-        }
+    let in_session = adaptive.is_some();
+    let program = if in_session || edition != Edition::Genesis {
+        #[cfg(windows)]
+        let load = project_fs::loader(src, &entry, &bytes);
+        #[cfg(not(windows))]
+        let load = |_: &str| Err(std::io::Error::other("local imports require Windows"));
+        let result = match adaptive {
+            Some(session) => {
+                session.compile_project(src, &bytes, profile, edition, &mut times, load)
+            }
+            None => syle::compile_project(src, &bytes, profile, edition, &mut times, load),
+        };
+        result.map_err(|e| (1, e.render().to_owned()))?
+    } else {
+        compile_edition(&bytes, profile, edition, &mut times)
+            .map_err(|e| (1, e.render(src, &bytes)))?
     };
     if let Some(out) = output {
         #[cfg(windows)]
@@ -149,7 +165,7 @@ fn run(args: Vec<OsString>) -> Result<(), (u8, String)> {
         }
     }
     times.record("total", total);
-    if env::var_os("SYLE_TIMINGS").is_some() {
+    if !in_session && env::var_os("SYLE_TIMINGS").is_some() {
         for (stage, ns) in times.0 {
             eprintln!("{stage}_ns={ns}");
         }

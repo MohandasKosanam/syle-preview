@@ -1,6 +1,6 @@
 # Development Preview evidence
 
-The public compiler source covers the Genesis and Evolution language profiles through SYL-046, with the SYL-WEB-002 browser compiler, SYL-048 formatter and SYL-049 desktop VS Code tooling. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
+The public compiler source covers the Genesis and Evolution language profiles through SYL-046, with the SYL-WEB-002 browser compiler, SYL-048 formatter, SYL-049 desktop VS Code tooling and SYL-050 adaptive compilation sessions. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
 
 | Capability | Evidence |
 | --- | --- |
@@ -41,3 +41,9 @@ Local development checks in desktop VS Code 1.151.1 on Windows passed in normal 
 P08 library qualification remains open. The product gate requires approval of the exact artifact's minimal library and essential services and verification of core-only behavior and every shipped export on that artifact. [Library API](library/API.md) · [Progress methodology](progress/SYLE-PROGRESS-METHODOLOGY.md)
 
 All six final locked offline Cargo gates passed on the exact public compiler inputs, with 251 tests per configuration. Both semantic widths passed compiler and editor diagnostic comparisons. Ten historical Mission fixtures passed, and the browser continued to pass 36 execution and 14 format cases. V42 earned its existing one-point credit under the original rubric. P08 remains open for approval and exact product-artifact verification.
+
+## Adaptive compilation sessions
+
+SYL-050 adds the opt-in local Windows x64 `compile-session` command for Genesis and Evolution checks at P32 and P64 and native P64 builds. Full mode checks each request from source, incremental and cached modes reuse successful parses within a process, and parallel mode checks resolved function bodies with deterministic result and diagnostic ordering. Every compilation request reopens and revalidates its source inputs and project. The one-shot CLI and browser follow their existing workflows. [Session guide](ADAPTIVE-COMPILATION.md)
+
+The [audit](../tests/audit/adaptive-compilation.cjs) compares the modes with one-shot compilation across edits, dependency and vocabulary changes, first diagnostics, and Windows P64 program output and faults. The [benchmark](../benchmarks/adaptive-compilation.cjs) reports check and build request timing, separate process timing and Windows peak working set for a pinned fixture run. P08 requires its own approval and replay on the exact product artifact.

@@ -404,7 +404,7 @@ pub struct Function {
     pub code: Vec<Instruction>,
     pub origins: Vec<Origin>,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Record {
     pub name: Span,
     pub fields: Vec<(Span, Element)>,

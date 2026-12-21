@@ -1,7 +1,7 @@
 use super::TokenKind;
 use crate::lexer::{self, Kind};
 use crate::modules::{self, Graph};
-use crate::source::{Diagnostic, ProjectError, Span};
+use crate::source::{Diagnostic, ProjectError, Span, quote_json as quote};
 use crate::{Edition, Timings, formatter, ir::Profile, parser};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -62,7 +62,10 @@ pub fn inspect(
         edition,
         &mut timing,
         Some(&mut loader),
-        Some(usize::from(synthetic.is_some())),
+        modules::ReadOptions {
+            observe: Some(usize::from(synthetic.is_some())),
+            adaptive: None,
+        },
     )
     .and_then(|mut graph| {
         files = graph
@@ -71,7 +74,7 @@ pub fn inspect(
             .map(|source| source.file.clone())
             .collect();
         index = graph.editor.take();
-        crate::build_program(graph, profile, &mut timing, index.as_mut())
+        crate::build_program(graph, profile, &mut timing, index.as_mut(), None)
     });
 
     let mut diagnostic = None;
@@ -362,19 +365,6 @@ fn encode_diagnostic<'a>(
         related(&item.source, item.span, &item.message);
     }
     json.push_str("]}");
-}
-
-fn quote(json: &mut String, value: &str) {
-    json.push('"');
-    for ch in value.chars() {
-        match ch {
-            '"' => json.push_str("\\\""),
-            '\\' => json.push_str("\\\\"),
-            ch if ch <= '\u{1f}' => write!(json, "\\u{:04x}", u32::from(ch)).unwrap(),
-            ch => json.push(ch),
-        }
-    }
-    json.push('"');
 }
 
 #[cfg(test)]

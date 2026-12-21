@@ -70,7 +70,7 @@ function shell(slug, title, description, inner) {
     '<meta name="twitter:card" content="summary_large_image">' +
     '<link rel="stylesheet" href="' + prefix + 'assets/ui.css"><script src="' + prefix + 'assets/ui.js" defer></script>' +
     (slug === "playground" ? '<link rel="stylesheet" href="' + prefix + 'assets/playground.css">' +
-      '<script type="module" src="' + prefix + 'assets/playground.js?protocol=2"></script>' : "") +
+      '<script type="module" src="' + prefix + 'assets/playground.js?protocol=3"></script>' : "") +
     '</head><body><a class="skip" href="#main">Skip to content</a><header class="site-header">' +
     '<div class="wrap masthead"><a class="wordmark" href="' + prefix + '" aria-label="Syle home">syle.</a>' +
     '<button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false">Menu</button>' +
@@ -189,6 +189,7 @@ function playground() {
     '</select></label></div><div class="playground-actions">' +
     '<button class="button primary" type="button" data-run disabled aria-keyshortcuts="Control+Enter Meta+Enter">Run</button>' +
     '<button class="button secondary" type="button" data-check disabled aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter">Check</button>' +
+    '<button class="button secondary" type="button" data-format disabled aria-keyshortcuts="Control+Alt+Enter Meta+Alt+Enter">Format</button>' +
     '<button class="button secondary" type="button" data-stop disabled aria-keyshortcuts="Escape">Stop</button>' +
     '</div></div><div class="playground-panels">' +
     '<section class="playground-pane source-pane" id="source-pane" aria-labelledby="source-heading">' +
@@ -216,8 +217,8 @@ function playground() {
     'autocorrect="off" aria-describedby="playground-input-note">\n' + h(first.stdin ?? "") + '</textarea>' +
     '<p id="playground-input-note">Enter any input before running. Evolution supports console reads.</p></div></section></div>' +
     '<div class="playground-footer"><p id="playground-shortcuts"><kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Enter</kbd> to run, ' +
-    'add <kbd>Shift</kbd> to check. <kbd>Esc</kbd> stops an active job.</p><p data-timings></p></div>' +
-    '<noscript><p>Enable JavaScript to check or run code in this workspace.</p></noscript>' +
+    'add <kbd>Shift</kbd> to check or <kbd>Alt</kbd> to format. <kbd>Esc</kbd> stops an active job.</p><p data-timings></p></div>' +
+    '<noscript><p>Enable JavaScript to format, check or run code in this workspace.</p></noscript>' +
     '<script type="application/json" data-examples>' + data + "</script></section>";
 }
 

@@ -1,4 +1,4 @@
-// The Wasm module contains the Rust frontend and bounded IR evaluator. The
+// The Wasm module contains the Rust frontend, formatter and bounded IR evaluator. The
 // worker only transfers and validates bytes. User source never leaves the page.
 const SOURCE_BYTES = 32 * 1024;
 const INPUT_BYTES = 64 * 1024;
@@ -11,7 +11,7 @@ let modulePromise;
 let busy = false;
 
 async function load() {
-  const url = new URL("./syle-browser.wasm", self.location.href);
+  const url = new URL("./syle-browser.wasm?abi=2", self.location.href);
   if (url.origin !== self.location.origin) throw new Error("Unexpected compiler origin.");
   const response = await fetch(url, { credentials: "same-origin", redirect: "error" });
   if (!response.ok) throw new Error("Compiler download failed.");
@@ -43,9 +43,9 @@ async function load() {
   if (WebAssembly.Module.imports(module).length !== 0) throw new Error("Unexpected compiler imports.");
   const instance = await WebAssembly.instantiate(module);
   const exports = instance.exports;
-  const names = ["syle_abi_version", "syle_alloc", "syle_compile", "syle_execute", "syle_response_ptr", "syle_response_len"];
+  const names = ["syle_abi_version", "syle_alloc", "syle_compile", "syle_execute", "syle_format", "syle_response_ptr", "syle_response_len"];
   if (!(exports.memory instanceof WebAssembly.Memory) ||
-      names.some(name => typeof exports[name] !== "function") || exports.syle_abi_version() !== 1) {
+      names.some(name => typeof exports[name] !== "function") || exports.syle_abi_version() !== 2) {
     throw new Error("Unexpected compiler interface.");
   }
   return exports;
@@ -61,12 +61,24 @@ function view(memory, address, length, maximum) {
   return new Uint8Array(bytes, address, length);
 }
 
-function readReply(wasm, source) {
+function readReply(wasm, source, action) {
   const bytes = view(wasm.memory, wasm.syle_response_ptr(), wasm.syle_response_len(), RESPONSE_BYTES);
   const result = JSON.parse(decoder.decode(bytes));
   if (!result || !statuses.has(result.status) || typeof result.stdout !== "string" ||
       typeof result.stderr !== "string" || ![null, 0, 1].includes(result.exit)) {
     throw new Error("Invalid compiler response.");
+  }
+  if (action === "format" && result.status === "ok") {
+    if (typeof result.formatted !== "string" || result.formatted.length > SOURCE_BYTES ||
+        result.stdout !== "" || result.stderr !== "" || result.diagnostic !== null || result.exit !== null) {
+      throw new Error("Invalid formatter response.");
+    }
+    const formatted = encoder.encode(result.formatted);
+    if (formatted.length > SOURCE_BYTES || decoder.decode(formatted) !== result.formatted) {
+      throw new Error("Invalid formatted source.");
+    }
+  } else if (result.formatted !== null) {
+    throw new Error("Unexpected formatted source.");
   }
   const error = result.diagnostic;
   if (error !== null) {
@@ -82,6 +94,7 @@ function readReply(wasm, source) {
   }
   return {
     status: result.status, stdout: result.stdout, stderr: result.stderr, exit: result.exit,
+    formatted: result.formatted,
     diagnostic: error === null ? null : {
       code: error.code, message: error.message, line: error.line, column: error.column,
       start: error.start, end: error.end,
@@ -92,14 +105,14 @@ function readReply(wasm, source) {
 function failure(id, status, message) {
   self.postMessage({
     id, type: "result", status, stdout: "", stderr: message, diagnostic: null,
-    compileMs: null, runMs: null, exit: null,
+    compileMs: null, runMs: null, exit: null, formatted: null,
   });
 }
 
 self.addEventListener("message", async ({ data: request }) => {
   if (!request || !Number.isSafeInteger(request.id) || request.id < 0 || busy) return;
   const { id, action, source, profile, stdin } = request;
-  if ((action !== "check" && action !== "run") ||
+  if ((action !== "check" && action !== "run" && action !== "format") ||
       (profile !== "genesis" && profile !== "evolution") ||
       typeof source !== "string" || typeof stdin !== "string") {
     failure(id, "unavailable", "Invalid browser compiler request.");
@@ -109,10 +122,14 @@ self.addEventListener("message", async ({ data: request }) => {
     failure(id, "limit", "Browser source or console input limit exceeded.");
     return;
   }
-  const input = encoder.encode(action === "check" ? "" : stdin);
+  const input = encoder.encode(action === "run" ? stdin : "");
   const text = encoder.encode(source);
   if (text.length > SOURCE_BYTES || input.length > INPUT_BYTES) {
     failure(id, "limit", "Browser source or console input UTF-8 limit exceeded.");
+    return;
+  }
+  if (decoder.decode(text) !== source) {
+    failure(id, "compile-error", "Browser source contains an invalid Unicode character.");
     return;
   }
   busy = true;
@@ -128,15 +145,21 @@ self.addEventListener("message", async ({ data: request }) => {
     buffer.set(input, text.length);
 
     const compileStarted = performance.now();
-    const compiled = wasm.syle_compile(profile === "genesis" ? 0 : 1, text.length);
+    const edition = profile === "genesis" ? 0 : 1;
+    const compiled = action === "format"
+      ? wasm.syle_format(edition, text.length)
+      : wasm.syle_compile(edition, text.length);
     const compileMs = performance.now() - compileStarted;
-    let result = readReply(wasm, text);
+    let result = readReply(wasm, text, action);
+    if (action === "format" && compiled !== (result.status === "ok" ? 1 : 0)) {
+      throw new Error("Unexpected formatter status.");
+    }
     let runMs = null;
     if (compiled === 1 && result.status === "ok" && action === "run") {
       const runStarted = performance.now();
       wasm.syle_execute();
       runMs = performance.now() - runStarted;
-      result = readReply(wasm, text);
+      result = readReply(wasm, text, action);
     }
     self.postMessage({ id, type: "result", ...result, compileMs, runMs });
   } catch {

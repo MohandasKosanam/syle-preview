@@ -3,9 +3,9 @@ use std::cell::RefCell;
 use std::fmt::Write;
 use std::path::Path;
 
-use syle::Edition;
 use syle::browser::{self, BrowserProgram, CompileError, MAX_INPUT_BYTES, MAX_SOURCE_BYTES};
-use syle::source::Diagnostic;
+use syle::source::{Diagnostic, Span};
+use syle::{Edition, Timings, compile_edition, formatter, ir::Profile};
 
 #[derive(Default)]
 struct State {
@@ -22,7 +22,7 @@ thread_local! {
 // these owned buffers. Rust never dereferences a caller-supplied pointer.
 #[unsafe(no_mangle)]
 pub extern "C" fn syle_abi_version() -> u32 {
-    1
+    2
 }
 
 #[unsafe(no_mangle)]
@@ -59,6 +59,7 @@ pub extern "C" fn syle_compile(profile: u32, source_size: u32) -> u32 {
                 "Browser source or input limit exceeded.\n",
                 None,
                 None,
+                None,
             );
             return 0;
         }
@@ -69,7 +70,7 @@ pub extern "C" fn syle_compile(profile: u32, source_size: u32) -> u32 {
         match browser::compile(source, edition) {
             Ok(program) => {
                 state.prepared = Some((program, input.to_vec()));
-                state.respond("ok", "", "", None, None);
+                state.respond("ok", "", "", None, None, None);
                 1
             }
             Err(CompileError::Diagnostic(diag)) => {
@@ -81,7 +82,84 @@ pub extern "C" fn syle_compile(profile: u32, source_size: u32) -> u32 {
                 0
             }
             Err(CompileError::Limit(message)) => {
-                state.respond("limit", "", message, None, None);
+                state.respond("limit", "", message, None, None, None);
+                0
+            }
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn syle_format(profile: u32, source_size: u32) -> u32 {
+    STATE.with_borrow_mut(|state| {
+        state.prepared = None;
+        let request = std::mem::take(&mut state.request);
+        let source_size = source_size as usize;
+        if request.len() != source_size {
+            return state.failed_request();
+        }
+        let edition = match profile {
+            0 => Edition::Genesis,
+            1 => Edition::Evolution,
+            _ => return state.failed_request(),
+        };
+        if source_size > MAX_SOURCE_BYTES {
+            state.respond(
+                "limit",
+                "",
+                "Browser source limit exceeded.\n",
+                None,
+                None,
+                None,
+            );
+            return 0;
+        }
+        let Ok(source) = std::str::from_utf8(&request) else {
+            return state.failed_request();
+        };
+        let program =
+            match compile_edition(&request, Profile::P64, edition, &mut Timings::default()) {
+                Ok(program) => program,
+                Err(error) => {
+                    state.diagnostic("compile-error", source, &error);
+                    return 0;
+                }
+            };
+        match formatter::format_unit(&request, edition, true) {
+            Ok(formatted) if formatted.len() <= MAX_SOURCE_BYTES => {
+                let verified = compile_edition(
+                    formatted.as_bytes(),
+                    Profile::P64,
+                    edition,
+                    &mut Timings::default(),
+                )
+                .is_ok_and(|candidate| syle::same_meaning(&program, &candidate));
+                if !verified {
+                    let error = Diagnostic::new(
+                        "G006",
+                        "formatter",
+                        Span::default(),
+                        "Formatted source failed semantic validation.",
+                    );
+                    state.diagnostic("compile-error", source, &error);
+                    return 0;
+                }
+                state.respond("ok", "", "", None, None, Some(&formatted));
+                1
+            }
+            Ok(_) => {
+                state.respond(
+                    "limit",
+                    "",
+                    "Formatted source exceeds the 32 KiB browser limit.\n",
+                    None,
+                    None,
+                    None,
+                );
+                0
+            }
+            Err(error) => {
+                state.diagnostic("compile-error", source, &error);
                 0
             }
         }
@@ -98,7 +176,7 @@ pub extern "C" fn syle_execute() {
         let outcome = match program.run(&input) {
             Ok(outcome) => outcome,
             Err(message) => {
-                state.respond("limit", "", message, None, None);
+                state.respond("limit", "", message, None, None, None);
                 return;
             }
         };
@@ -113,6 +191,7 @@ pub extern "C" fn syle_execute() {
                 "Browser execution stopped at a resource limit.\n",
                 None,
                 None,
+                None,
             );
         } else if let Some(fault) = outcome.fault {
             state.respond(
@@ -121,9 +200,10 @@ pub extern "C" fn syle_execute() {
                 &format!("{fault}\n"),
                 Some(1),
                 None,
+                None,
             );
         } else {
-            state.respond("ok", stdout, "", Some(0), None);
+            state.respond("ok", stdout, "", Some(0), None, None);
         }
     });
 }
@@ -146,13 +226,14 @@ impl State {
             "Invalid browser compiler request.\n",
             None,
             None,
+            None,
         );
         0
     }
 
     fn diagnostic(&mut self, status: &str, source: &str, error: &Diagnostic) {
         let stderr = error.render(Path::new("playground.syl"), source.as_bytes());
-        self.respond(status, "", &stderr, None, Some((source, error)));
+        self.respond(status, "", &stderr, None, Some((source, error)), None);
     }
 
     fn respond(
@@ -162,6 +243,7 @@ impl State {
         stderr: &str,
         exit: Option<u8>,
         diagnostic: Option<(&str, &Diagnostic)>,
+        formatted: Option<&str>,
     ) {
         let mut json = String::new();
         json.push_str("{\"status\":");
@@ -178,6 +260,11 @@ impl State {
         json.push_str(",\"diagnostic\":");
         match diagnostic {
             Some((source, error)) => json_diagnostic(&mut json, source, error),
+            None => json.push_str("null"),
+        }
+        json.push_str(",\"formatted\":");
+        match formatted {
+            Some(source) => json_string(&mut json, source),
             None => json.push_str("null"),
         }
         json.push('}');

@@ -32,6 +32,8 @@ node website/verify-examples.mjs "<absolute path to syle.exe>"
 
 This check records evidence in a temporary directory.
 
+The playground Format action uses the shared Rust edition-aware formatter through ABI v2. The browser verification command covers format, idempotence, invalid-source preservation and optional native CLI comparisons. [Formatting contract](../docs/FORMATTER.md)
+
 ## Publication workflow
 
 1. Complete the engineering milestone and independent verification. Attach exact source, toolchain and output evidence to the private engineering record.

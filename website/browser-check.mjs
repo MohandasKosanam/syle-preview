@@ -139,6 +139,16 @@ try {
     return result;
   }
   const runs = {};
+  const formatting = {};
+  const sourceValue = () => js(`document.querySelector("#example-source").value`);
+  async function recordFormat(label, expected) {
+    const result = await outcome(label, "Format complete");
+    assert.equal(await sourceValue(), expected, label + " exact source");
+    assert.equal(result.stdout, "", label);
+    assert.equal(result.stderr, "", label);
+    assert.match(result.timings, /^Format \d+\.\d+ ms$/, label);
+    formatting[label] = { ...result, source: expected };
+  }
   async function recordRun(label, stdout) {
     const result = await outcome(label, "Run complete");
     assert.equal(result.stdout, stdout, label);
@@ -202,6 +212,22 @@ try {
   await tap("[data-run]");
   await waitFor("the emulated mobile tap to submit a run", () => js(`document.querySelector("[data-status]").textContent !== "Ready"`));
   await recordRun("mobileGenesisEnglish", "12\n");
+  assert(await js(`{
+    const button = document.querySelector("[data-format]");
+    button.scrollIntoView({ block: "center" });
+    const { left, top, right, bottom } = button.getBoundingClientRect();
+    left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight &&
+      document.elementFromPoint((left + right) / 2, (top + bottom) / 2) === button;
+  }`));
+  const mobileEdited = "Let   left be 9 Let right be 5 Let total be left plus right Yield if total exceeds 10 then total else 0";
+  const mobileFormatted = "Let left be 9\nLet right be 5\nLet total be left plus right\nYield if total exceeds 10 then total else 0\n";
+  await fill("#example-source", mobileEdited);
+  await tap("[data-format]");
+  await recordFormat("mobileTouchFormat", mobileFormatted);
+  await js(`document.querySelector("[data-playground]").scrollIntoView({ block: "start" })`);
+  await screenshot("playground-mobile-formatted");
+  await tap("[data-run]");
+  await recordRun("mobileAfterFormat", "14\n");
   await js(`document.querySelector("[data-playground]").scrollIntoView({ block: "start" })`);
   await screenshot("playground-mobile");
   await js(`document.querySelector(".console-pane").scrollIntoView({ block: "center" })`);
@@ -212,11 +238,20 @@ try {
   await navigate("playground/");
   const english = examples.find(({ id }) => id === "english").source;
   assert.equal(await js(`document.querySelector("#example-source").value`), english);
+  assert.equal(await js(`document.querySelector("[data-format]").getAttribute("aria-keyshortcuts")`), "Control+Alt+Enter Meta+Alt+Enter");
   await click("[data-run]");
   await recordRun("desktopGenesisEnglish", "12\n");
+  await click("[data-format]");
+  await recordFormat("bundled:english", english);
+  await click("[data-run]");
+  await recordRun("formatted:english", "12\n");
   await select("#example-choice", "symbolic");
   await click("[data-run]");
   await recordRun("desktopGenesisSymbolic", "12\n");
+  await click("[data-format]");
+  await recordFormat("bundled:symbolic", examples.find(({ id }) => id === "symbolic").source);
+  await click("[data-run]");
+  await recordRun("formatted:symbolic", "12\n");
 
   await fill("#example-source", english.replace("be 7", "be 9"));
   assert.equal(await js(`document.querySelector("[data-stdout]").textContent`), "");
@@ -230,6 +265,33 @@ try {
   assert.equal(await js(`document.querySelector("#example-source").value`), examples.find(({ id }) => id === "symbolic").source);
   assert.equal(await js(`document.querySelector("[data-stdout]").textContent`), "");
 
+  const editedEnglish = " Let   x be 7\n  y=5 Yield x plus y ";
+  const formattedEnglish = "Let x be 7\ny = 5\nYield x plus y\n";
+  await fill("#example-source", editedEnglish);
+  await click("[data-run]");
+  await recordRun("mixedBeforeFormat", "12\n");
+  await focus("#example-source");
+  await js(`document.querySelector("#example-source").setSelectionRange(1, 4)`);
+  await press("Enter", 13, 2 | 1);
+  await recordFormat("desktopKeyboardFormat", formattedEnglish);
+  assert(await active("#example-source"));
+  assert.deepEqual(await js(`{
+    const field = document.querySelector("#example-source");
+    [field.selectionStart, field.selectionEnd];
+  }`), [1, 4]);
+  assert.equal(await js(`document.querySelector("[data-highlight]").textContent`), formattedEnglish + "\n");
+  // The exact expected spelling preserves both English and symbolic tokens,
+  // omits periods, and has no inserted punctuation.
+  await click("[data-format]");
+  await recordFormat("desktopFormatIdempotence", formattedEnglish);
+  await click("[data-run]");
+  await recordRun("mixedAfterFormat", "12\n");
+  await screenshot("playground-desktop-formatted");
+
+  await fill("#example-source", "x=7 y=5.Yield x+y.");
+  await click("[data-format]");
+  await recordFormat("desktopPeriodsPreserved", "x = 7\ny = 5.\nYield x + y.\n");
+
   await select("#example-choice", "function");
   assert.equal(await js(`document.querySelector("#playground-profile").value`), "evolution");
   await focus("#example-source");
@@ -240,12 +302,20 @@ try {
   assert.match(runs.desktopKeyboardCheck.timings, /^Compile \d+\.\d+ ms$/);
   await click("[data-run]");
   await recordRun("desktopEvolutionFunction", "30\n");
+  await click("[data-format]");
+  await recordFormat("bundled:function", examples.find(({ id }) => id === "function").source);
+  await click("[data-run]");
+  await recordRun("formatted:function", "30\n");
   for (const example of examples.filter(({ id }) => !["english", "symbolic", "function"].includes(id))) {
     await select("#example-choice", example.id);
     assert.equal(await js(`document.querySelector("#playground-profile").value`), example.edition);
     assert.equal(await js(`document.querySelector("#playground-stdin").value`), example.stdin ?? "");
     await click("[data-run]");
     await recordRun("example:" + example.id, example.output);
+    await click("[data-format]");
+    await recordFormat("bundled:" + example.id, example.source);
+    await click("[data-run]");
+    await recordRun("formatted:" + example.id, example.output);
   }
 
   await fill("#example-source", "Function add(a: Int, b: Int) returns Int\n    Return a + b\nEnd function\n\nfirst = 0\nRead first\nYield add(first, 7)\n");
@@ -274,6 +344,64 @@ try {
   await press("Enter", 13);
   assert.equal(await js(`document.activeElement.value.slice(document.activeElement.selectionStart, document.activeElement.selectionEnd)`), "missing");
   await screenshot("playground-desktop-diagnostic");
+  await click("[data-format]");
+  formatting.desktopInvalidFormat = await outcome("Format unknown name after UTF-8 text", "Format failed (G001)");
+  assert.equal(await sourceValue(), invalidSource);
+  assert.equal(await js(`document.querySelector("[data-diagnostic-code]").textContent`), "G001");
+  assert.equal(await js(`document.querySelector("[data-diagnostic-bytes]").textContent`), `UTF-8 byte span [${startByte}, ${startByte + 7})`);
+  await focus("[data-diagnostic-jump]");
+  await press("Enter", 13);
+  assert.equal(await js(`document.activeElement.value.slice(document.activeElement.selectionStart, document.activeElement.selectionEnd)`), "missing");
+  await screenshot("playground-desktop-format-diagnostic");
+
+  const expansion = "If true then ".repeat(48) + "Display 0 ".repeat(200) + "End if ".repeat(48) + "Yield 0";
+  await fill("#example-source", expansion);
+  await click("[data-format]");
+  formatting.desktopFormatOutputLimit = await outcome("Formatter expansion limit", "Browser limit reached");
+  assert.match(formatting.desktopFormatOutputLimit.stderr, /Formatted source exceeds the 32 KiB browser limit/);
+  assert.equal(await sourceValue(), expansion);
+  const oversized = " ".repeat(32 * 1024) + "Yield 0";
+  await fill("#example-source", oversized);
+  await click("[data-format]");
+  formatting.desktopFormatSourceLimit = await outcome("Formatter source limit", "Browser source or console input limit exceeded.");
+  assert.equal(await sourceValue(), oversized);
+
+  // Trigger each invalidation in the same browser event as Format, ensuring
+  // the active worker result cannot reach the UI before the competing action.
+  await fill("#example-source", editedEnglish);
+  await js(`{
+    document.querySelector("[data-format]").click();
+    const source = document.querySelector("#example-source");
+    source.value = "Yield 99";
+    source.dispatchEvent(new Event("input", { bubbles: true }));
+  }`);
+  formatting.desktopFormatStaleSource = await outcome("Format cancelled by edit", "Input changed. The previous job was stopped.");
+  assert.equal(await sourceValue(), "Yield 99");
+  await click("[data-run]");
+  await recordRun("desktopAfterFormatEdit", "99\n");
+  assert.equal(await sourceValue(), "Yield 99");
+
+  await fill("#example-source", editedEnglish);
+  await js(`{
+    document.querySelector("[data-format]").click();
+    const profile = document.querySelector("#playground-profile");
+    profile.value = "genesis";
+    profile.dispatchEvent(new Event("change", { bubbles: true }));
+  }`);
+  formatting.desktopFormatStaleEdition = await outcome("Format cancelled by edition change", "Input changed. The previous job was stopped.");
+  assert.equal(await sourceValue(), editedEnglish);
+  await js(`{
+    document.querySelector("[data-format]").click();
+    const idle = ["[data-run]", "[data-check]", "[data-format]"].every(selector =>
+      document.querySelector(selector).getAttribute("aria-disabled") === "true");
+    if (!idle) throw Error("Run, Check and Format must be disabled while formatting");
+    document.querySelector("[data-stop]").click();
+  }`);
+  formatting.desktopFormatStopped = await outcome("Stop formatter", "Stopped.");
+  assert.equal(await sourceValue(), editedEnglish);
+  await click("[data-format]");
+  await recordFormat("desktopAfterFormatStop", formattedEnglish);
+  await select("#playground-profile", "evolution");
 
   await fill("#example-source", 'denominator = 0\nRead denominator\nDisplay "Before division"\nYield 10 / denominator\n');
   await fill("#playground-stdin", "0\n");
@@ -320,8 +448,11 @@ try {
     mobile: "390×844 viewport and touch emulation in the desktop browser",
     checked: ["mobile navigation", "keyboard tabs", "token and native pipeline details", "successive generation transitions",
       "documentation search", "reduced motion", "touch Run", "all bundled examples", "edited source and reset", "keyboard Run and Check", "source download",
-      "keyboard separator and console focus", "UTF-8 diagnostic jump", "runtime fault", "loop work limit", "Stop and rerun"],
-    screenshots, metrics, runs, requests, errors };
+      "keyboard separator and console focus", "UTF-8 diagnostic jump", "runtime fault", "loop work limit", "Stop and rerun",
+      "touch Format and Run", "keyboard Format and source selection", "exact bundled canonical source and before/after output",
+      "mixed spelling without periods", "existing periods preserved", "idempotent Format", "invalid source and diagnostic preserved",
+      "Format input and output limits preserve source", "Format cancelled by edits and edition changes", "Stop Format and recover"],
+    screenshots, metrics, runs, formatting, requests, errors };
   await writeFile(join(output, "browser-receipt.json"), JSON.stringify(receipt, null, 2) + "\n");
   console.log("Verified " + metrics.length + " route/viewport combinations and " + receipt.checked.length + " interactive checks.");
 } finally {

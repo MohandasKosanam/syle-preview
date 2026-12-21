@@ -16,6 +16,7 @@ const diagnosticMessage = find("[data-diagnostic-message]");
 const diagnosticBytes = find("[data-diagnostic-bytes]");
 const runButton = find("[data-run]");
 const checkButton = find("[data-check]");
+const formatButton = find("[data-format]");
 const stopButton = find("[data-stop]");
 const resetButton = find("[data-reset]");
 const downloadButton = find("[data-download]");
@@ -27,6 +28,7 @@ const startupTimeoutMs = 45_000;
 const timeoutMs = 10_000;
 const canRun = typeof Worker === "function" && typeof WebAssembly === "object";
 const ready = canRun ? "Ready" : "This browser needs Web Workers and WebAssembly.";
+const working = { run: "Checking and running…", check: "Checking…", format: "Formatting…" };
 let worker;
 let active;
 let nextId = 0;
@@ -128,6 +130,7 @@ function clearResult() {
 function setBusy(busy) {
   runButton.setAttribute("aria-disabled", String(!canRun || busy));
   checkButton.setAttribute("aria-disabled", String(!canRun || busy));
+  formatButton.setAttribute("aria-disabled", String(!canRun || busy));
   stopButton.setAttribute("aria-disabled", String(!busy));
 }
 
@@ -146,38 +149,68 @@ function cancel(message) {
   status.textContent = message;
 }
 
+function applyFormattedSource(formatted) {
+  if (sourceField.value === formatted) return;
+  const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = sourceField;
+  sourceField.value = formatted;
+  const source = sourceField.value;
+  const clampSelection = (offset) => {
+    const at = Math.min(offset, source.length);
+    const previous = source.charCodeAt(at - 1);
+    const next = source.charCodeAt(at);
+    // Keep selection endpoints on UTF-16 scalar boundaries.
+    return previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? at - 1 : at;
+  };
+  sourceField.setSelectionRange(clampSelection(selectionStart), clampSelection(selectionEnd), selectionDirection);
+  sourceField.scrollTop = scrollTop;
+  sourceField.scrollLeft = scrollLeft;
+  refreshEditor();
+}
+
 function receive(result) {
   if (!active || result?.id !== active.id) return;
   if (result.type === "ready") {
     if (active.ready) return;
     active.ready = true;
     clearTimeout(active.timer);
-    status.textContent = active.action === "run" ? "Checking and running…" : "Checking…";
+    status.textContent = working[active.action];
     active.timer = setTimeout(() => cancel("Time limit reached. The browser job was stopped."), timeoutMs);
     return;
   }
   if (result.type !== "result") return;
   const action = active.action;
+  if (action === "format" && (active.source !== sourceField.value || active.profile !== profileChoice.value ||
+      editable.hasAttribute("data-composing"))) {
+    invalidate();
+    return;
+  }
   finish();
   if (result.status === "unavailable") {
     worker?.terminate();
     worker = undefined;
   }
   const labels = {
-    ok: action === "run" ? "Run complete" : "Check passed",
-    "compile-error": "Check failed",
+    ok: { run: "Run complete", check: "Check passed", format: "Format complete" }[action],
+    "compile-error": action === "format" ? "Format failed" : "Check failed",
     "runtime-error": "Runtime error",
     unsupported: "Outside the browser profile",
     limit: "Browser limit reached",
     unavailable: "Browser compiler unavailable",
   };
+  if (action === "format" && result.status === "ok") {
+    if (typeof result.formatted !== "string" || result.formatted.length > 32 * 1024) {
+      status.textContent = "Unexpected formatter response";
+      return;
+    }
+    applyFormattedSource(result.formatted);
+  }
   status.textContent = labels[result.status] ?? "Unexpected browser compiler response";
   if (result.diagnostic?.code) status.textContent += " (" + result.diagnostic.code + ")";
   stdout.textContent = result.stdout ?? "";
   stderr.textContent = result.stderr ?? "";
   showDiagnostic(result.diagnostic);
   const details = [];
-  if (Number.isFinite(result.compileMs)) details.push("Compile " + result.compileMs.toFixed(2) + " ms");
+  if (Number.isFinite(result.compileMs)) details.push((action === "format" ? "Format " : "Compile ") + result.compileMs.toFixed(2) + " ms");
   if (Number.isFinite(result.runMs)) details.push("Run " + result.runMs.toFixed(2) + " ms");
   if (Number.isInteger(result.exit)) details.push("Exit " + result.exit);
   timings.textContent = details.join(" · ");
@@ -195,19 +228,22 @@ function start(action) {
     return;
   }
   const id = ++nextId;
+  const profile = profileChoice.value;
   status.textContent = worker
-    ? (action === "run" ? "Checking and running…" : "Checking…")
+    ? working[action]
     : "Loading browser compiler…";
   setBusy(true);
   active = {
     id,
     action,
+    source,
+    profile,
     ready: false,
-    timer: setTimeout(() => cancel("Compiler download timed out. Try running again."), startupTimeoutMs),
+    timer: setTimeout(() => cancel("Compiler download timed out. Try again."), startupTimeoutMs),
   };
   try {
     if (!worker) {
-      const created = new Worker(new URL("./playground-worker.js?protocol=2", import.meta.url), { type: "module" });
+      const created = new Worker(new URL("./playground-worker.js?protocol=3", import.meta.url), { type: "module" });
       worker = created;
       created.addEventListener("message", (event) => {
         if (worker === created) receive(event.data);
@@ -221,7 +257,7 @@ function start(action) {
       created.addEventListener("error", unavailable);
       created.addEventListener("messageerror", unavailable);
     }
-    worker.postMessage({ id, action, source, profile: profileChoice.value, stdin });
+    worker.postMessage({ id, action, source, profile, stdin });
   } catch {
     cancel("Browser compiler unavailable.");
   }
@@ -257,6 +293,7 @@ inputField.addEventListener("input", invalidate);
 profileChoice.addEventListener("change", invalidate);
 runButton.addEventListener("click", () => start("run"));
 checkButton.addEventListener("click", () => start("check"));
+formatButton.addEventListener("click", () => start("format"));
 stopButton.addEventListener("click", () => {
   if (active) cancel("Stopped.");
 });
@@ -285,9 +322,10 @@ playground.addEventListener("keydown", (event) => {
     event.preventDefault();
     cancel("Stopped.");
   }
-  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey && canRun) {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && canRun) {
+    if (event.altKey && event.shiftKey) return;
     event.preventDefault();
-    start(event.shiftKey ? "check" : "run");
+    start(event.altKey ? "format" : event.shiftKey ? "check" : "run");
   }
 });
 
@@ -350,7 +388,7 @@ divider.addEventListener("keydown", (event) => {
 });
 mobile.addEventListener("change", () => resizeSource(mobile.matches ? sourceHeight : sourceShare));
 
-for (const button of [runButton, checkButton, stopButton, resetButton, downloadButton]) button.disabled = false;
+for (const button of [runButton, checkButton, formatButton, stopButton, resetButton, downloadButton]) button.disabled = false;
 setBusy(false);
 refreshEditor();
 resizeSource(mobile.matches ? sourceHeight : sourceShare);

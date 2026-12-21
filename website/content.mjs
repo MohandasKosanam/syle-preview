@@ -118,6 +118,7 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
           source('Evolution grammar', 'specification/evolution/GRAMMAR.ebnf'),
           { label: 'Source-build tutorial', href: '../get-started/' },
           source('Repository walkthroughs', 'README.md'),
+          source('Canonical formatter', 'docs/FORMATTER.md'),
         ],
       },
       {
@@ -161,10 +162,10 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
   {
     slug: 'playground',
     title: 'Playground',
-    description: 'Edit, check and run Syle programs locally in a browser workspace.',
+    description: 'Edit, format, check and run Syle programs locally in a browser workspace.',
     kicker: 'Browser workspace',
     heading: 'Syle Playground',
-    intro: 'Write Syle, check it, and see what it does. The WebAssembly-powered compiler and execution stay in this browser.',
+    intro: 'Write, format and check Syle, then see what it does. The WebAssembly-powered compiler, formatter and execution stay in this browser.',
     sections: [
       {
         heading: 'Browser and Windows execution',
@@ -173,7 +174,7 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
       },
       {
         heading: 'Browser limits',
-        text: 'The workspace accepts up to 32 KiB of source and 64 KiB of console input. Runs have bounded execution and output. File capabilities and calls to native functions are outside the browser profile.',
+        text: 'The workspace accepts up to 32 KiB of source and 64 KiB of console input. Formatting validates a single source file in the selected edition. Runs have bounded execution and output. File capabilities and calls to native functions are outside the browser execution profile.',
       },
     ],
   },
@@ -197,6 +198,11 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
         heading: 'Browser compiler and playground',
         text: 'The local Rust frontend compiles Genesis and the bounded Evolution browser profile into validated typed instructions. A WebAssembly worker runs those instructions with local console input, output and explicit resource limits. The browser profile has independent execution checks; native qualification remains separate.',
         links: [{ label: 'Open the executable Playground', href: '../playground/' }],
+      },
+      {
+        heading: 'Canonical source formatter',
+        text: 'SYL-048 provides a shared edition-aware formatter for the Windows CLI and browser playground. It preserves English, symbolic and mixed source forms, checks canonical typed meaning and retains approved language restrictions.',
+        links: [source('Formatting contract', 'docs/FORMATTER.md'), source('Transformation ledger', 'tests/specification/FORMATTER-CORPUS.tsv')],
       },
       {
         heading: 'SYL-047 engineering verified',
@@ -254,7 +260,7 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
     sections: [
       {
         heading: 'Development Preview changelog',
-        text: 'Genesis v0.0.1 supplies the frozen scalar edition and the Windows x64 P64 native baseline. Opt-in Evolution v0.0.2 includes scoped language additions and bounded self-hosting evidence. The public compiler source covers Genesis and Evolution through SYL-046. The preview records SYL-047 engineering verification for Decimal and V23. Native acceptance is deferred to SYL-047N.',
+        text: 'Genesis v0.0.1 supplies the frozen scalar edition and the Windows x64 P64 native baseline. Opt-in Evolution v0.0.2 includes scoped language additions and bounded self-hosting evidence. The public compiler source covers Genesis and Evolution through SYL-046 with browser compilation and canonical formatting tooling. The preview records SYL-047 engineering verification for Decimal and V23. Native acceptance is deferred to SYL-047N.',
         links: [
           source('Development Preview evidence', 'docs/PREVIEW-EVIDENCE.md'),
           { label: 'Read the language overview', href: '../language/' },

@@ -48,6 +48,36 @@ pub struct Generic {
     pub binder: Span,
 }
 pub fn parse(bytes: &[u8], tokens: &[Token], edition: crate::Edition, entry: bool) -> Result<Unit> {
+    parse_with_layout(bytes, tokens, edition, entry, None)
+}
+
+/// Optional source-layout observations made by the ordinary grammar parser.
+pub(crate) struct Layout {
+    pub lines: Vec<Option<usize>>,
+    pub joins: Vec<bool>,
+}
+
+pub(crate) fn layout(
+    bytes: &[u8],
+    tokens: &[Token],
+    edition: crate::Edition,
+    entry: bool,
+) -> Result<Layout> {
+    let mut layout = Layout {
+        lines: vec![None; tokens.len()],
+        joins: vec![false; tokens.len()],
+    };
+    parse_with_layout(bytes, tokens, edition, entry, Some(&mut layout))?;
+    Ok(layout)
+}
+
+fn parse_with_layout(
+    bytes: &[u8],
+    tokens: &[Token],
+    edition: crate::Edition,
+    entry: bool,
+    layout: Option<&mut Layout>,
+) -> Result<Unit> {
     Parser {
         bytes,
         tokens,
@@ -56,6 +86,7 @@ pub fn parse(bytes: &[u8], tokens: &[Token], edition: crate::Edition, entry: boo
         ops: Vec::new(),
         record_types: Names::new(),
         extensions: Registry::default(),
+        layout,
     }
     .unit(entry)
 }
@@ -79,7 +110,7 @@ enum LoopTransfer {
     Exit,
     Continue,
 }
-struct Parser<'a> {
+struct Parser<'a, 'layout> {
     bytes: &'a [u8],
     tokens: &'a [Token],
     edition: crate::Edition,
@@ -87,8 +118,26 @@ struct Parser<'a> {
     ops: Parsed,
     record_types: Names<'a>,
     extensions: Registry<'a>,
+    layout: Option<&'layout mut Layout>,
 }
-impl<'a> Parser<'a> {
+impl<'a> Parser<'a, '_> {
+    fn line(&mut self, depth: usize) {
+        if let Some(layout) = &mut self.layout {
+            layout.lines[self.at] = Some(depth);
+        }
+    }
+    fn join(&mut self) {
+        if let Some(layout) = &mut self.layout {
+            layout.joins[self.at] = true;
+            if self.tokens[self.at].kind == K::Lt {
+                layout.joins[self.at + 1] = true;
+            }
+        }
+    }
+    fn need_joined(&mut self, k: K, msg: &str) -> Result<()> {
+        self.join();
+        self.need(k, msg)
+    }
     fn next(&self) -> Token {
         self.tokens[self.at]
     }
@@ -137,9 +186,9 @@ impl<'a> Parser<'a> {
         Ok(self.bump().span)
     }
     fn array_type(&mut self) -> Result<Element> {
-        self.need(K::Lt, "expected < after Array")?;
+        self.need_joined(K::Lt, "expected < after Array")?;
         let element = self.scalar_element("array elements must be Int or Bool")?;
-        self.need(K::Gt, "expected > after the array element type")?;
+        self.need_joined(K::Gt, "expected > after the array element type")?;
         Ok(element)
     }
     fn scalar_element(&mut self, message: &str) -> Result<Element> {
@@ -167,13 +216,14 @@ impl<'a> Parser<'a> {
             } else {
                 TagKind::Result
             };
+            self.join();
             self.bump();
             let ty = if self.eat(K::TextType) {
                 Ty::OwnedTagged(kind)
             } else {
                 Ty::Tagged(kind, self.scalar_element(TAGGED_PAYLOAD_TYPE)?)
             };
-            self.need(K::Gt, "expected > after the tagged value payload type")?;
+            self.need_joined(K::Gt, "expected > after the tagged value payload type")?;
             Ok(ty)
         } else if self.kind().identifier() {
             let name = self.next().span;
@@ -204,7 +254,7 @@ impl<'a> Parser<'a> {
     }
     fn record(&mut self) -> Result<Record> {
         let name = self.record_name()?;
-        self.need(K::Open, "expected ( after record name")?;
+        self.need_joined(K::Open, "expected ( after record name")?;
         let mut fields = Vec::new();
         loop {
             let field = self.identifier()?;
@@ -226,7 +276,7 @@ impl<'a> Parser<'a> {
     fn generic(&mut self) -> Result<Generic> {
         let kind = self.kind();
         let binder = self.identifier()?;
-        self.need(K::Gt, "expected > after the type parameter")?;
+        self.need_joined(K::Gt, "expected > after the type parameter")?;
         let name = &self.bytes[binder.start..binder.end];
         if matches!(
             kind,
@@ -318,6 +368,7 @@ impl<'a> Parser<'a> {
     fn file_claims(&mut self) -> Result<Vec<FileClaim>> {
         let mut claims = Vec::new();
         while let Some(mode) = self.file_claim_mode(0) {
+            self.line(0);
             self.at += 3;
             let name = self.file_name()?;
             if matches!(self.kind(), K::Assign | K::Open | K::BracketOpen) {
@@ -365,6 +416,7 @@ impl<'a> Parser<'a> {
     }
 
     fn foreign_declaration(&mut self) -> Result<Declaration> {
+        self.line(0);
         let exported = self.eat(K::Export);
         self.bump(); // External
         self.bump(); // Function, confirmed by at_external.
@@ -374,6 +426,7 @@ impl<'a> Parser<'a> {
         if self.kind() == K::Lt {
             return Err(self.err("F002", "external functions cannot have type parameters"));
         }
+        self.join();
         self.foreign_need(K::Open, "expected ( after external function name")?;
         let mut params = Vec::new();
         if self.kind() != K::Close {
@@ -435,7 +488,9 @@ impl<'a> Parser<'a> {
 
     fn unit(mut self, entry: bool) -> Result<Unit> {
         let mut imports = Vec::new();
-        while self.eat(K::Import) {
+        while self.kind() == K::Import {
+            self.line(0);
+            self.bump();
             if !matches!(self.kind(), K::Text(_)) {
                 return Err(self.err("G006", "expected a quoted local source path"));
             }
@@ -456,21 +511,26 @@ impl<'a> Parser<'a> {
         }
         let metadata_literals = imports.len() + extension_targets.len() + 3 * functions.len();
         let mut records = Vec::new();
-        while self.eat(K::Record) {
+        while self.kind() == K::Record {
+            self.line(0);
+            self.bump();
             records.push(self.record()?);
         }
         self.record_types = declare(self.bytes, records.iter().map(|r| r.name))?;
         while matches!(self.kind(), K::Function | K::Export) && !self.at_external() {
+            self.line(0);
             self.misplaced_file_claim()?;
             let exported = self.eat(K::Export);
             self.need(K::Function, "expected Function after Export")?;
             let name = self.identifier()?;
-            let mut generic = if self.edition == crate::Edition::Evolution && self.eat(K::Lt) {
+            let mut generic = if self.edition == crate::Edition::Evolution && self.kind() == K::Lt {
+                self.join();
+                self.bump();
                 Some(self.generic()?)
             } else {
                 None
             };
-            self.need(K::Open, "expected ( after function name")?;
+            self.need_joined(K::Open, "expected ( after function name")?;
             let mut params = Vec::new();
             if self.kind() != K::Close {
                 loop {
@@ -576,6 +636,7 @@ impl<'a> Parser<'a> {
 
     fn extension_header(&mut self) -> Result<()> {
         while self.at_text_word(0, b"Define") && self.at_text_word(1, b"expression") {
+            self.line(0);
             self.bump();
             self.bump();
             let name = self.identifier()?;
@@ -592,7 +653,7 @@ impl<'a> Parser<'a> {
             } else {
                 first
             };
-            self.need(K::Open, "expected ( before the template slot mapping")?;
+            self.need_joined(K::Open, "expected ( before the template slot mapping")?;
             let mut mapping = Vec::new();
             if self.kind() != K::Close {
                 loop {
@@ -622,6 +683,7 @@ impl<'a> Parser<'a> {
             )?;
         }
         while self.at_text_word(0, b"Use") && self.at_text_word(1, b"expression") {
+            self.line(0);
             let start = self.bump().span.start;
             self.bump();
             let name = self.identifier()?;
@@ -694,6 +756,12 @@ impl<'a> Parser<'a> {
     fn body(&mut self, function: bool) -> Result<Parsed> {
         let mut blocks = Vec::<Block>::new();
         loop {
+            let depth = usize::from(function) + blocks.len();
+            if matches!(self.kind(), K::Else | K::End) {
+                self.line(depth.saturating_sub(1));
+            } else {
+                self.line(depth);
+            }
             self.misplaced_file_claim()?;
             if self.kind().reserved()
                 && self
@@ -904,6 +972,7 @@ impl<'a> Parser<'a> {
                         continue;
                     }
                     self.misplaced_file_claim()?;
+                    self.line(0);
                     self.need(K::End, "expected End function after Return")?;
                     self.need(K::FunctionEnd, "expected End function")?;
                     self.period()?;
@@ -1350,6 +1419,7 @@ impl<'a> Parser<'a> {
         Ok(span)
     }
     fn subscript(&mut self, name: Span, depth: usize) -> Result<(Span, Span)> {
+        self.join();
         self.bump();
         self.emit(Op::Read(name), name);
         let index = self.expr(depth + 1)?;
@@ -1484,7 +1554,7 @@ impl<'a> Parser<'a> {
         let qualified = self.eat(K::Qualify);
         if qualified || (self.edition == crate::Edition::Evolution && self.kind() == K::Open) {
             let name = if qualified { self.identifier()? } else { span };
-            self.need(K::Open, "expected ( after qualified function name")?;
+            self.need_joined(K::Open, "expected ( after qualified function name")?;
             let (count, end) = self.arguments(depth)?;
             self.emit(
                 Op::Call(
@@ -1572,7 +1642,7 @@ impl<'a> Parser<'a> {
         let start = self.bump().span.start;
         self.bump();
         let name = self.record_name()?;
-        self.need(K::Open, "expected ( after record type")?;
+        self.need_joined(K::Open, "expected ( after record type")?;
         let (count, end) = self.arguments(depth)?;
         self.emit(Op::NewRecord(name, count), name);
         Ok(Span::new(start, end))

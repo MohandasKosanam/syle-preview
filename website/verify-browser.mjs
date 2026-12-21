@@ -19,7 +19,7 @@ const module = await WebAssembly.compile(wasmBytes);
 assert.deepEqual(WebAssembly.Module.imports(module), []);
 const exports = [
   "memory", "syle_abi_version", "syle_alloc", "syle_compile", "syle_execute",
-  "syle_response_len", "syle_response_ptr",
+  "syle_format", "syle_response_len", "syle_response_ptr",
 ];
 assert.deepEqual(WebAssembly.Module.exports(module).map((e) => e.name).sort(), exports.sort());
 
@@ -57,7 +57,7 @@ function memoryLimit(bytes) {
 
 assert.equal(memoryLimit(wasmBytes), 64 * 1024 * 1024);
 const { exports: wasm } = await WebAssembly.instantiate(module);
-assert.equal(wasm.syle_abi_version(), 1);
+assert.equal(wasm.syle_abi_version(), 2);
 
 function reply() {
   const address = wasm.syle_response_ptr();
@@ -83,7 +83,7 @@ function observe({ source, stdin = "", edition = "evolution", check = false }) {
     return compiled;
   }
   assert.equal(ready, 1);
-  assert.deepEqual(compiled, { status: "ok", stdout: "", stderr: "", exit: null, diagnostic: null });
+  assert.deepEqual(compiled, { status: "ok", stdout: "", stderr: "", exit: null, diagnostic: null, formatted: null });
   wasm.syle_execute();
   return reply();
 }
@@ -185,11 +185,97 @@ for (const test of fixtures) {
     stderr: result.stderr, diagnostic: result.diagnostic, native: usedNative,
   });
 }
+function format({ source, edition = "evolution" }) {
+  const text = Buffer.from(source);
+  const pointer = wasm.syle_alloc(text.length);
+  assert(pointer > 0);
+  new Uint8Array(wasm.memory.buffer, pointer, text.length).set(text);
+  const ready = wasm.syle_format(edition === "genesis" ? 0 : 1, text.length);
+  const result = reply();
+  assert.equal(ready, Number(result.status === "ok"));
+  assert.equal(result.exit, null);
+  assert.equal(result.stdout, "");
+  if (ready === 1) {
+    assert.equal(typeof result.formatted, "string");
+    assert.equal(result.stderr, "");
+    assert.equal(result.diagnostic, null);
+  } else {
+    assert.equal(result.formatted, null);
+  }
+  return result;
+}
+
+const formatFixtures = [
+  { id: "format-genesis-english", edition: "genesis", source: " Let   x be 7\r\n   y=5 Yield x plus y ", expected: "Let x be 7\ny = 5\nYield x plus y\n" },
+  { id: "format-genesis-symbolic", edition: "genesis", source: "x=7 y=5.Yield x+y.", expected: "x = 7\ny = 5.\nYield x + y.\n" },
+  { id: "format-function", source: "Function f(n:Int) returns Int Return n+1 End function Yield f(7)", expected: "Function f(n: Int) returns Int\n    Return n + 1\nEnd function\nYield f(7)\n" },
+  { id: "format-blocks", source: "x=0 While x<3 do If x==1 then Set x to x plus 1 else Set x to x+1 End if End while Yield x",
+    expected: "x = 0\nWhile x < 3 do\n    If x == 1 then\n        Set x to x plus 1\n    else\n        Set x to x + 1\n    End if\nEnd while\nYield x\n" },
+  { id: "format-text", source: 'message="é // # /* \\"quoted\\" \\\\"  Display message Yield 0',
+    expected: 'message = "é // # /* \\"quoted\\" \\\\"\nDisplay message\nYield 0\n' },
+  { id: "format-sign", source: "x=-9223372036854775808  y=- 7 Yield x", expected: "x = -9223372036854775808\ny = - 7\nYield x\n" },
+  { id: "format-fault", edition: "genesis", source: "Yield 1/0", expected: "Yield 1 / 0\n" },
+  { id: "format-native-only", source: "Require input file source  Yield 0", expected: "Require input file source\nYield 0\n" },
+  { id: "format-invalid", edition: "genesis", source: "Yield (1 + )", status: "compile-error" },
+  { id: "format-unknown", edition: "genesis", source: "Yield missing", status: "compile-error", code: "G001" },
+  { id: "format-comment", source: "Yield 0 # unsupported comment", status: "compile-error", code: "G006" },
+  { id: "format-import", source: 'Import "rules.syl" as rules Yield 0', status: "compile-error", code: "M002", native: false },
+  { id: "format-expansion", source: "If true then ".repeat(48) + "Display 0 ".repeat(200) + "End if ".repeat(48) + "Yield 0",
+    status: "limit", native: false },
+  { id: "format-source-limit", edition: "genesis", source: " ".repeat(32 * 1024) + "Yield 0", status: "limit", native: false },
+];
+const formatting = [];
+for (const test of formatFixtures) {
+  const result = format(test);
+  assert.equal(result.status, test.status ?? "ok", test.id + ": " + result.stderr);
+  if (result.status === "ok") {
+    assert.equal(result.formatted, test.expected, test.id + " canonical spelling");
+    assert.equal(format({ ...test, source: result.formatted }).formatted, result.formatted, test.id + " idempotence");
+    const before = observe(test);
+    const after = observe({ ...test, source: result.formatted });
+    if (before.status === "unsupported") {
+      assert.equal(after.status, before.status);
+      assert.equal(after.diagnostic.code, before.diagnostic.code);
+    } else {
+      assert.deepEqual([after.status, after.stdout, after.stderr, after.exit], [before.status, before.stdout, before.stderr, before.exit], test.id + " execution");
+    }
+  }
+  if (test.code) assert.equal(result.diagnostic?.code, test.code, test.id);
+  const usedNative = Boolean(native && test.native !== false);
+  if (usedNative) {
+    const path = join(temp, test.id + ".syl");
+    await writeFile(path, test.source, { flag: "wx" });
+    const invoke = (...options) => {
+      const r = spawnSync(native, ["fmt", "--edition", test.edition ?? "evolution", path, ...options],
+        { cwd: temp, timeout: 30000, windowsHide: true });
+      assert(!r.error && r.signal === null, test.id);
+      return r;
+    };
+    const changed = await readFile(path, "utf8");
+    const checked = invoke("--check");
+    assert.equal(await readFile(path, "utf8"), changed);
+    const formatted = invoke();
+    if (result.status === "ok") {
+      assert.equal(checked.status, Number(changed !== result.formatted), test.id);
+      assert.equal(formatted.status, 0, formatted.stderr.toString("utf8"));
+      assert.equal(await readFile(path, "utf8"), result.formatted);
+      assert.equal(invoke("--check").status, 0);
+    } else {
+      assert.equal(checked.status, 1, test.id);
+      assert.equal(formatted.status, 1, test.id);
+      assert.equal(await readFile(path, "utf8"), changed);
+      if (result.diagnostic) assert(formatted.stderr.toString("utf8").includes(result.diagnostic.code), test.id);
+    }
+  }
+  formatting.push({ id: test.id, sourceSha256: hash(test.source), status: result.status, diagnostic: result.diagnostic,
+    formattedSha256: result.formatted === null ? null : hash(result.formatted), native: usedNative });
+}
+
 if (native) assert.equal(hash(await readFile(native)), compilerHash);
-const provenance = { wasmSha256: hash(wasmBytes), memoryBytes: memoryLimit(wasmBytes), compilerHash, fixtures: receipts };
+const provenance = { wasmSha256: hash(wasmBytes), memoryBytes: memoryLimit(wasmBytes), compilerHash, fixtures: receipts, formatting };
 await writeFile(join(temp, "receipt.json"), JSON.stringify(provenance, null, 2) + "\n", { flag: "wx" });
 console.log(JSON.stringify({
-  browserCases: receipts.length, nativeComparisons: receipts.filter(({ native }) => native).length,
+  browserCases: receipts.length, formatterCases: formatting.length, formatterNativeComparisons: formatting.filter(row => row.native).length, nativeComparisons: receipts.filter(({ native }) => native).length,
   wasmBytes: wasmBytes.length, memoryBytes: provenance.memoryBytes, wasmSha256: provenance.wasmSha256,
   receipt: join(temp, "receipt.json"),
 }, null, 2));

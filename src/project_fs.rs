@@ -17,6 +17,51 @@ use std::{
 };
 use syle::source::MAX_BYTES;
 
+/// Open the explicitly selected formatter source without following its final link.
+pub(super) fn formatter_input(path: &Path) -> io::Result<File> {
+    let absolute = std::path::absolute(path)?;
+    let Some(Component::Prefix(prefix)) = absolute.components().next() else {
+        return Err(invalid("expected a Windows disk source"));
+    };
+    let drive = match prefix.kind() {
+        Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => letter,
+        _ => return Err(invalid("expected a Windows disk source")),
+    };
+    check_drive(drive)?;
+    if path
+        .file_name()
+        .is_none_or(|name| name.as_encoded_bytes().contains(&b':'))
+    {
+        return Err(invalid("alternate data streams cannot be formatted"));
+    }
+    let file = open_existing(path, false, true)?;
+    identity(&file)?;
+    let physical = final_path(&file)?;
+    require_local(&physical)?;
+    if [path, physical.as_path()].iter().any(|path| {
+        path.file_name()
+            .is_none_or(|name| name.as_encoded_bytes().contains(&b':'))
+    }) {
+        return Err(invalid("alternate data streams cannot be formatted"));
+    }
+    Ok(file)
+}
+
+pub(super) fn formatter_unchanged(path: &Path, entry: &File, bytes: &[u8]) -> io::Result<()> {
+    let mut current = formatter_input(path)?;
+    if identity(&current)? != identity(entry)? || final_path(&current)? != final_path(entry)? {
+        return Err(invalid("source identity changed during formatting"));
+    }
+    let mut observed = Vec::new();
+    (&mut current)
+        .take(MAX_BYTES as u64 + 1)
+        .read_to_end(&mut observed)?;
+    if observed != bytes {
+        return Err(invalid("source content changed during formatting"));
+    }
+    Ok(())
+}
+
 pub(super) fn loader<'a>(
     path: &'a Path,
     entry: &'a File,

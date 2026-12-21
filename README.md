@@ -31,6 +31,10 @@ if ($LASTEXITCODE -eq 0) { & $exe }
 
 The fetch command provisions dependencies. An already provisioned workspace can start with the locked offline build. P32 supports semantic checking. Native generation uses Windows x64 P64. See the [Windows development guide](docs/distribution/GENESIS-DISTRIBUTION.md) and [compiler test suite](tests).
 
+## Format source
+
+Use `syle fmt program.syl` to format a source file, or `syle fmt --check program.syl` to check its layout. Select Evolution explicitly with `--edition evolution`. The [browser Playground](https://mohandaskosanam.github.io/syle-preview/playground/) offers the same formatter. [Formatting contract](docs/FORMATTER.md)
+
 ## Development status
 
 The Syle-authored compiler stages cover a bounded bootstrap profile. The Rust reference compiler and trusted native backend remain part of the development pipeline. See the historical [bootstrap evidence summary](docs/PREVIEW-EVIDENCE.md) for the verified scope. Decimal is under development in SYL-047 and awaits its native qualification. The first release contract, independent conformance, packaging and clean-host qualification remain open.

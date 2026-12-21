@@ -15,6 +15,9 @@ mod bootstrap_successor_reference;
 pub mod browser;
 #[cfg(any(test, feature = "browser"))]
 mod browser_runtime;
+pub mod formatter;
+mod formatter_meaning;
+pub use formatter_meaning::same_meaning;
 mod grammar;
 pub mod ir;
 mod lexer;

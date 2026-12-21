@@ -1,5 +1,6 @@
 #[cfg(windows)]
 mod file_launcher;
+mod formatter_cli;
 mod native_adapter;
 #[cfg(windows)]
 mod project_fs;
@@ -15,8 +16,11 @@ use std::{
 };
 use syle::{Edition, Timings, backend, compile_edition, ir::Profile, link, source::MAX_BYTES};
 
-const HELP: &str = "syle 0.0.1\nsyle check [--edition genesis|evolution] <source.syl> [--target p32|p64]\nsyle build [--edition genesis|evolution] <source.syl> -o <output.exe> [--target p64] [--adapter name=relative/path.obj]...\nsyle run <trusted.exe> [--input key=relative/path]... [--output key=relative/path]...\nDefault target: Windows x86-64 P64. Build requires a new output path.";
+const HELP: &str = "syle 0.0.1\nsyle fmt [--check] [--edition genesis|evolution] [--target p32|p64] <source.syl>\nsyle check [--edition genesis|evolution] <source.syl> [--target p32|p64]\nsyle build [--edition genesis|evolution] <source.syl> -o <output.exe> [--target p64] [--adapter name=relative/path.obj]...\nsyle run <trusted.exe> [--input key=relative/path]... [--output key=relative/path]...\nDefault target: Windows x86-64 P64. Build requires a new output path.";
 fn run(args: Vec<OsString>) -> Result<(), (u8, String)> {
+    if args.first().is_some_and(|arg| arg == "fmt") {
+        return formatter_cli::run(&args[1..]);
+    }
     let total = Instant::now();
     if args.as_slice() == ["--help"] {
         println!("{HELP}");

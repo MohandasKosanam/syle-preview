@@ -1,6 +1,6 @@
 # Development Preview evidence
 
-The public compiler source covers Genesis and Evolution through SYL-046. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
+The public compiler source covers the Genesis and Evolution language profiles through SYL-046, with the SYL-WEB-002 browser compiler and SYL-048 developer tooling. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
 
 | Capability | Evidence |
 | --- | --- |
@@ -21,3 +21,13 @@ The playground uses the Rust frontend and executes admitted typed instructions i
 The browser admits up to 32 KiB of source, 64 KiB of stdin, 4,096 compiled instructions and 64 functions. Each run has a budget of 100,000 fuel units for instructions and data-dependent work, up to 64 KiB of stdout, 2 MiB of live value payload and 16,384 runtime slots across active calls. The WebAssembly module has a 64 MiB memory maximum and the worker has a 10-second compilation/execution timeout after initialization. Initial loading has a separate 45-second bound.
 
 Local verification passed 36 WebAssembly fixtures, including 26 comparisons against the Windows P64 reference. Separate local checks in Chrome 159 and Edge 159 on Windows exercised compiled examples and mobile viewport and touch emulation. These results cover the tested browser profile. Physical mobile devices and Safari have not been tested. Full native parity, SYL-047N native acceptance and M09 qualification remain open. See the [website verification commands](../website/README.md).
+
+## Canonical formatter
+
+SYL-048 adds `syle fmt` and `syle fmt --check` for frozen Genesis and opt-in Evolution, and a Format action in the executable browser playground. The production lexer and parser preserve token spelling, order, structurally significant gaps, quoted text, paragraph breaks and continuation structure. Before accepting a validated transformation, the tooling compiles both sources and compares canonical typed meaning and effect metadata. The approved grammar has no comment productions. See the [formatting contract](FORMATTER.md).
+
+The [transformation ledger](../tests/specification/FORMATTER-CORPUS.tsv) records SHA-256 identities for 1,642 source and formatted pairs. The retained corpus checks compare 565 accepted and 101 rejected example profile observations, plus 3,010 historical fixture/width observations (1,886 accepted, 1,124 rejected). Native before/after tests exercise arithmetic, control flow, output, input, ownership, faults and a module import case. The repeated corpus export reproduced all 3,284 input/output files byte for byte.
+
+The local browser build passed 36 execution cases and 14 formatting cases, including 26 and 11 respective Windows P64 comparisons. Chrome and Edge on Windows each passed 30 route/viewport combinations and 26 interactive groups, including responsive desktop and mobile emulation. Independent review verified the shared formatting contract, protected native staging, bounded Worker behavior and the exact local Wasm's import-free interface. The native filesystem operation requires a trusted, stable local parent. See the [verification commands](../website/README.md).
+
+All six locked offline Cargo gates passed on the exact public compiler candidate, with 249 tests in debug and 249 in release, including formatter and protected-staging regression tests. All ten historical Mission fixtures passed against the fresh ordinary Windows P64 reference. Under the original progress rubric, V41 earned its one Vision point. Product and provisional Mission scores and all remaining qualification obligations are unchanged.

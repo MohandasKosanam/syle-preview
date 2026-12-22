@@ -198,6 +198,21 @@ pub fn limit(span: Span) -> Diagnostic {
     )
 }
 
+/// Append one JSON string without altering Unicode scalar values.
+pub fn quote_json(json: &mut String, value: &str) {
+    use std::fmt::Write as _;
+    json.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => json.push_str("\\\""),
+            '\\' => json.push_str("\\\\"),
+            ch if ch <= '\u{1f}' => write!(json, "\\u{:04x}", u32::from(ch)).unwrap(),
+            ch => json.push(ch),
+        }
+    }
+    json.push('"');
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

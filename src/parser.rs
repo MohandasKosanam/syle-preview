@@ -15,6 +15,7 @@ pub struct Import {
     pub path: Span,
     pub alias: Span,
 }
+#[derive(Clone)]
 pub struct Unit {
     pub imports: Vec<Import>,
     pub extension_targets: Vec<(Callee, usize)>,
@@ -24,10 +25,42 @@ pub struct Unit {
     pub functions: Vec<Declaration>,
     pub root: Parsed,
 }
+impl Unit {
+    pub(crate) fn cache_bytes(&self) -> usize {
+        fn vector<T>(items: &Vec<T>) -> usize {
+            items.capacity() * size_of::<T>()
+        }
+        vector(&self.imports)
+            + vector(&self.extension_targets)
+            + vector(&self.file_claims)
+            + vector(&self.records)
+            + self
+                .records
+                .iter()
+                .map(|r| vector(&r.fields))
+                .sum::<usize>()
+            + vector(&self.functions)
+            + self
+                .functions
+                .iter()
+                .map(|f| {
+                    vector(&f.params)
+                        + vector(&f.body)
+                        + f.external.as_ref().map_or(0, |external| {
+                            external.binding.adapter.capacity() + external.binding.symbol.capacity()
+                        })
+                })
+                .sum::<usize>()
+            + vector(&self.root)
+    }
+}
+
+#[derive(Clone)]
 pub struct FileClaim {
     pub name: Span,
     pub mode: FileMode,
 }
+#[derive(Clone)]
 pub struct Declaration {
     pub exported: bool,
     pub name: Span,
@@ -37,6 +70,7 @@ pub struct Declaration {
     pub external: Option<External>,
     pub body: Parsed,
 }
+#[derive(Clone)]
 pub struct External {
     pub binding: ForeignFunction,
     pub symbol_span: Span,

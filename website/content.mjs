@@ -120,6 +120,7 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
           source('Repository walkthroughs', 'README.md'),
           source('Canonical formatter', 'docs/FORMATTER.md'),
           source('VS Code developer tooling', 'docs/DEVELOPER-TOOLING.md'),
+          source('Adaptive compilation sessions', 'docs/ADAPTIVE-COMPILATION.md'),
         ],
       },
       {
@@ -211,6 +212,11 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
         links: [source('Source installation and verification', 'docs/DEVELOPER-TOOLING.md')],
       },
       {
+        heading: 'Adaptive compilation sessions',
+        text: 'The Windows CLI offers full, incremental, cached and parallel compilation in a local session. Each request rereads the project. Reuse stays in the session, and parallel function checking reports results in source order.',
+        links: [source('Session protocol and examples', 'docs/ADAPTIVE-COMPILATION.md')],
+      },
+      {
         heading: 'SYL-047 engineering verified',
         text: 'The engineering checkpoint matched 504 parser comparisons, 904 V23 observations, and 1,280 seeded Decimal arithmetic observations. All four compiler stages reproduced their typed IR at both semantic widths. All six offline gates passed, with 306 tests each in debug and release, and all ten Mission fixtures passed. Native Decimal and V23 ownership acceptance are deferred to SYL-047N. Independent Windows qualification remains open.',
         links: [
@@ -266,7 +272,7 @@ if ($LASTEXITCODE -eq 0) { & $exe }`,
     sections: [
       {
         heading: 'Development Preview changelog',
-        text: 'Genesis v0.0.1 supplies the frozen scalar edition and the Windows x64 P64 native baseline. Opt-in Evolution v0.0.2 includes scoped language additions and bounded self-hosting evidence. The public compiler source covers Genesis and Evolution through SYL-046 with browser compilation, canonical formatting and a Windows desktop VS Code source extension. The preview records SYL-047 engineering verification for Decimal and V23. Native acceptance is deferred to SYL-047N.',
+        text: 'Genesis v0.0.1 supplies the frozen scalar edition and the Windows x64 P64 native baseline. Opt-in Evolution v0.0.2 includes scoped language additions and bounded self-hosting evidence. The public compiler source covers Genesis and Evolution through SYL-046 with browser compilation, canonical formatting, a Windows desktop VS Code source extension and adaptive compilation sessions. The preview records SYL-047 engineering verification for Decimal and V23. Native acceptance is deferred to SYL-047N.',
         links: [
           source('Development Preview evidence', 'docs/PREVIEW-EVIDENCE.md'),
           { label: 'Read the language overview', href: '../language/' },

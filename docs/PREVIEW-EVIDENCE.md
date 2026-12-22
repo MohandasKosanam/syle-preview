@@ -1,6 +1,6 @@
 # Development Preview evidence
 
-The public compiler source covers the Genesis and Evolution language profiles through SYL-046, with the SYL-WEB-002 browser compiler, SYL-048 formatter and SYL-049 desktop VS Code tooling. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
+The public compiler source covers the Genesis and Evolution language profiles through SYL-046, with the SYL-WEB-002 browser compiler, SYL-048 formatter, SYL-049 desktop VS Code tooling and SYL-050 adaptive compilation sessions. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
 
 | Capability | Evidence |
 | --- | --- |
@@ -41,3 +41,24 @@ Local development checks in desktop VS Code 1.151.1 on Windows passed in normal 
 P08 library qualification remains open. The product gate requires approval of the exact artifact's minimal library and essential services and verification of core-only behavior and every shipped export on that artifact. [Library API](library/API.md) · [Progress methodology](progress/SYLE-PROGRESS-METHODOLOGY.md)
 
 All six final locked offline Cargo gates passed on the exact public compiler inputs, with 251 tests per configuration. Both semantic widths passed compiler and editor diagnostic comparisons. Ten historical Mission fixtures passed, and the browser continued to pass 36 execution and 14 format cases. V42 earned its existing one-point credit under the original rubric. P08 remains open for approval and exact product-artifact verification.
+
+## Adaptive compilation sessions
+
+SYL-050 adds the opt-in local Windows x64 `compile-session` command for Genesis and Evolution checks at P32 and P64 and native P64 builds. Full mode checks each request from source, incremental and cached modes reuse successful parses within a process, and parallel mode checks resolved function bodies with deterministic result and diagnostic ordering. Every compilation request reopens and revalidates its source inputs and project. The one-shot CLI and browser follow their existing workflows. [Session guide](ADAPTIVE-COMPILATION.md)
+
+The [audit](../tests/audit/adaptive-compilation.cjs) compares the modes with one-shot compilation across edits, dependency and vocabulary changes, first diagnostics, and Windows P64 program output and faults. The [benchmark](../benchmarks/adaptive-compilation.cjs) reports check and build request timing, separate process timing and Windows peak working set for a pinned fixture run. P08 requires its own approval and replay on the exact product artifact.
+
+### Windows measurements
+
+Seven trials replayed an Evolution P64 project with eight imported modules and 392 functions on Windows x64. The table shows median compiler request time and median session peak working set. Every native test program matched its expected output.
+
+| Mode | Cold check | Unchanged check | Entry edit | Imported vocabulary edit | Native build | Peak working set |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full | 18.24 ms | 8.35 ms | 8.58 ms | 8.83 ms | 139.00 ms | 9.27 MiB |
+| Incremental | 17.61 ms | 6.96 ms | 7.39 ms | 7.50 ms | 137.78 ms | 10.07 MiB |
+| Cached | 17.06 ms | 7.39 ms | 8.17 ms | 7.50 ms | 139.12 ms | 10.05 MiB |
+| Parallel | 18.43 ms | 8.34 ms | 10.62 ms | 9.32 ms | 143.50 ms | 9.75 MiB |
+
+A cold check starts with an empty session cache. The operating system file cache was unmanaged. Request times exclude process startup and edits. Working set covers the compiler session and excludes linker children. These observations describe one local workload, with variation among trials and no general performance or release-budget claim. [Benchmark reproduction](ADAPTIVE-COMPILATION.md#reproduce-on-windows)
+
+The corrected public compiler passed all six locked offline Cargo gates with 255 tests in each configuration, all ten historical Mission fixtures, and the 16-case four-mode edit audit. The audit reproduced seven native outcomes, four denied native builds and 16 concurrent requests. Independent review confirmed exact-source reuse, the source-size guard and ordered diagnostics. The original V05 gate earns one Vision point. P08 awaits approval and verification on the exact product artifact.

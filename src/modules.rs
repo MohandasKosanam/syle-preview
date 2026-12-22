@@ -1,5 +1,6 @@
 //! Portable module discovery. The caller owns physical containment and file identity.
-use crate::ir::{FileCapability, Import, MAX_FILE_CAPABILITIES, Module};
+use crate::adaptive::{ParsedSource, Session};
+use crate::ir::{FileCapability, Import, MAX_FILE_CAPABILITIES, Module, Profile};
 use crate::source::{Diagnostic, ProjectError, Span};
 use crate::{Edition, Timings, lexer, parser, resolve};
 use std::borrow::Cow;
@@ -61,6 +62,12 @@ pub struct Graph<'a> {
 
 type Loader<'a> = dyn FnMut(&str) -> std::io::Result<Vec<u8>> + 'a;
 
+#[derive(Default)]
+pub(crate) struct ReadOptions<'a> {
+    pub observe: Option<usize>,
+    pub adaptive: Option<(&'a mut Session, Profile)>,
+}
+
 impl<'a> Graph<'a> {
     pub fn read(
         entry: &Path,
@@ -68,10 +75,10 @@ impl<'a> Graph<'a> {
         edition: Edition,
         timers: &mut Timings,
         mut load: Option<&mut Loader<'_>>,
-        observe: Option<usize>,
+        mut options: ReadOptions<'_>,
     ) -> Result<Self, ProjectError> {
         let mut graph = Self {
-            editor: observe.map(crate::editor::SourceIndex::new),
+            editor: options.observe.map(crate::editor::SourceIndex::new),
             ..Self::default()
         };
         let name = entry
@@ -86,8 +93,9 @@ impl<'a> Graph<'a> {
             },
             edition,
             timers,
+            &mut options.adaptive,
         )?;
-        graph.visit(0, timers, &mut load)?;
+        graph.visit(0, timers, &mut load, &mut options.adaptive)?;
         Ok(graph)
     }
 
@@ -97,29 +105,39 @@ impl<'a> Graph<'a> {
         source: Source<'a>,
         edition: Edition,
         timers: &mut Timings,
+        adaptive: &mut Option<(&mut Session, Profile)>,
     ) -> Result<usize, ProjectError> {
-        let start = Timings::start();
-        let (tokens, mut literals) =
-            lexer::lex(&source.bytes, edition).map_err(|e| source.error(e))?;
-        timers.record("lex", start);
-        let start = Timings::start();
         let id = self.modules.len();
-        let unit = if let Some(index) = self.editor.as_mut().filter(|index| index.observes(id)) {
-            let unit = parser::parse_with_observations(
-                &source.bytes,
-                &tokens,
-                edition,
-                id == 0,
-                None,
-                Some(index),
-            )
-            .map_err(|e| source.error(e))?;
-            index.unit(&unit);
-            unit
-        } else {
-            parser::parse(&source.bytes, &tokens, edition, id == 0).map_err(|e| source.error(e))?
+        let mut run = || {
+            let start = Timings::start();
+            let (tokens, literals) = lexer::lex(&source.bytes, edition)?;
+            timers.record("lex", start);
+            let start = Timings::start();
+            let unit = if let Some(index) = self.editor.as_mut().filter(|index| index.observes(id))
+            {
+                let unit = parser::parse_with_observations(
+                    &source.bytes,
+                    &tokens,
+                    edition,
+                    id == 0,
+                    None,
+                    Some(index),
+                )?;
+                index.unit(&unit);
+                unit
+            } else {
+                parser::parse(&source.bytes, &tokens, edition, id == 0)?
+            };
+            timers.record("parse", start);
+            Ok(ParsedSource { unit, literals })
         };
-        timers.record("parse", start);
+        let ParsedSource { unit, mut literals } =
+            if let Some((session, profile)) = adaptive.as_mut() {
+                session.parse(&source.file, &source.bytes, edition, *profile, id == 0, run)
+            } else {
+                run()
+            }
+            .map_err(|error| source.error(error))?;
         resolve::declare(&source.bytes, unit.imports.iter().map(|i| i.alias))
             .map_err(|e| source.error(e))?;
         let first_capability = self.file_capabilities.len();
@@ -208,6 +226,7 @@ impl<'a> Graph<'a> {
         id: usize,
         timers: &mut Timings,
         load: &mut Option<&mut Loader<'_>>,
+        adaptive: &mut Option<(&mut Session, Profile)>,
     ) -> Result<(), ProjectError> {
         self.active.push(id);
         let mut height = 0;
@@ -266,8 +285,9 @@ impl<'a> Graph<'a> {
                     },
                     Edition::Evolution,
                     timers,
+                    adaptive,
                 )?;
-                self.visit(target, timers, load).map_err(|e| {
+                self.visit(target, timers, load, adaptive).map_err(|e| {
                     if e.diagnostic.code == "M003" {
                         let parent = &self.sources[id];
                         e.with_location(&parent.file, &parent.bytes, path, "imported here")

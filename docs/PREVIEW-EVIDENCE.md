@@ -72,3 +72,9 @@ The 50-case [qualification corpus](../tests/audit/package-qualification.cjs) com
 The founder approved the exact 22-export library selection. P08 still requires the exact approved product artifact, service and authority inventory, and replay of core-only behavior and every shipped export on that artifact. Qualification of package v1 for a first public release remains a product-scope decision.
 
 The public candidate passed all six locked offline Cargo gates with 262 tests per configuration and all ten historical Mission fixtures. Local Wasm and desktop editor regressions passed. V33 earns its original two Vision points. Product and provisional Mission readiness retain their existing scores.
+
+## Integrated reference workflow
+
+The SYL-052 rehearsal uses a manifest-pinned Windows x64 reference built from the published SYL-051 compiler source. A separately authored replay on the development Windows host passed 68 installation, programming, diagnostic, formatting and package checks, plus the staged VS Code extension checks. The library replay covered all 22 approved exports, with 184 native program executions. The staged CLI matched 374 Genesis, 7,800 other Evolution and 374 library frontend observations across both widths. Four library observations check compilation of cases whose allocation faults require a separate instrumented runner. [Versioned Windows reference guide](distribution/SYL-052-REFERENCE-GUIDE.md)
+
+M09 approval and the exact product artifact remain open. P08, P09, P11 and P17 retain their original acceptance requirements. The site publishes the reference guide and existing source preview. [Project progress](progress/SYLE-PROJECT-PROGRESS.md)

@@ -32,6 +32,7 @@ mod modules;
 #[cfg(not(target_arch = "wasm32"))]
 mod msvc;
 mod ownership;
+pub mod package;
 mod parser;
 mod resolve;
 pub mod source;
@@ -116,6 +117,22 @@ pub fn compile_project(
         Some(&mut load),
         modules::ReadOptions::default(),
     )?;
+    build_program(graph, profile, timers, None, None)
+}
+
+/// Compile an Evolution project from a verified locked package selection.
+/// The caller supplies the checked project entry and its ordinary local loader.
+/// Dependency sources come only from the locked selection's verified snapshots.
+#[cfg(any(windows, test))]
+pub(crate) fn compile_locked_package(
+    root: &Path,
+    locked: &package::Locked<'_>,
+    bytes: &[u8],
+    profile: Profile,
+    timers: &mut Timings,
+    mut load: impl FnMut(&str) -> std::io::Result<Vec<u8>>,
+) -> std::result::Result<Program, ProjectError> {
+    let graph = modules::Graph::read_locked(root, locked.plan(), bytes, timers, &mut load, None)?;
     build_program(graph, profile, timers, None, None)
 }
 
@@ -442,6 +459,9 @@ fn build_program(
     .map_err(|e| entry.error(e))?;
     t.record("type_and_construct", start);
     let start = Timings::start();
+    let package = graph
+        .package
+        .map(|policy| ir::PackageContext::new(policy, &graph.modules));
     let program = Program {
         modules: graph.modules,
         records,
@@ -452,16 +472,162 @@ fn build_program(
         profile,
         code,
         origins,
+        package,
     };
     program
-        .validate()
+        .validate_structure()
         .map_err(|e| entry.error(Diagnostic::new("C002", "IR", Span::default(), e)))?;
+    program.validate_package_authority().map_err(|denial| {
+        graph.sources[denial.module].error(Diagnostic::new(
+            "K007",
+            "packages",
+            denial.span,
+            denial.message,
+        ))
+    })?;
     t.record("validate_ir", start);
     Ok(program)
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A fixture digest provider isolates frontend and IR tests from the host's
+    // SHA-256 implementation, which is covered by package qualification.
+    fn locked_fixture(a: &str, b: &str, grants: &[&str]) -> package::Plan {
+        let digest = "a".repeat(64);
+        let mut root = format!(
+            "syle-package 1\nkind project\nname demo\nversion 1.0.0\nedition evolution\nentry app/main.syl\nrequires a 1.0.0 {digest}\n"
+        );
+        for name in grants {
+            root.push_str(&format!("grant {name} 1.0.0 {digest} stdout\n"));
+        }
+        let a_manifest = format!(
+            "syle-package 1\nkind library\nname a\nversion 1.0.0\nedition evolution\nentry lib.syl\nauthority stdout\nrequires b 1.0.0 {digest}\nsource lib.syl {digest}\n"
+        );
+        let b_manifest = format!(
+            "syle-package 1\nkind library\nname b\nversion 1.0.0\nedition evolution\nentry lib.syl\nauthority stdout\nsource lib.syl {digest}\n"
+        );
+        let files = BTreeMap::from([
+            ("Syle.package", root.as_bytes()),
+            ("packages/a/Syle.package", a_manifest.as_bytes()),
+            ("packages/a/src/lib.syl", a.as_bytes()),
+            ("packages/b/Syle.package", b_manifest.as_bytes()),
+            ("packages/b/src/lib.syl", b.as_bytes()),
+        ]);
+        package::resolve(|name, _| Ok(files[name].to_vec()), |_| Ok(digest.clone())).unwrap()
+    }
+
+    #[test]
+    fn locked_graph_checks_each_import_and_seals_provenance() {
+        let a = r#"Import "packages/b/lib.syl" as b Export Function value() returns Int Return b::value() End function"#;
+        let b = "Export Function value() returns Int Return 1 End function";
+        let plan = locked_fixture(a, b, &[]);
+        let locked = plan.verify_lock(plan.lock()).unwrap();
+        let source =
+            br#"Import "own.syl" as own Import "packages/a/lib.syl" as a Yield a::value()"#;
+        let load = |name: &str| {
+            assert_eq!(name, "app/own.syl");
+            Ok(Vec::new())
+        };
+        for profile in [Profile::P32, Profile::P64] {
+            let compile = |bytes| {
+                compile_locked_package(
+                    Path::new("root"),
+                    &locked,
+                    bytes,
+                    profile,
+                    &mut Timings::default(),
+                    load,
+                )
+            };
+            let mut program = compile(source).unwrap();
+            let names: Vec<_> = program.modules.iter().map(|m| m.source.as_str()).collect();
+            assert_eq!(
+                names,
+                [
+                    "app/main.syl",
+                    "app/own.syl",
+                    "packages/a/lib.syl",
+                    "packages/b/lib.syl"
+                ]
+            );
+            program.modules[3].source = "app/b.syl".to_owned();
+            assert!(program.validate().is_err());
+            let mut program = compile(source).unwrap();
+            program.modules[2].imports[0].target = 1;
+            assert!(program.validate().is_err());
+            let forbidden =
+                br#"Import "packages/a/lib.syl" as a Import "packages/b/lib.syl" as b Yield 0"#;
+            let error = compile(forbidden).unwrap_err();
+            assert_eq!(error.diagnostic.code, "K006");
+            assert_eq!(error.source, Path::new("root").join("app/main.syl"));
+        }
+    }
+
+    #[test]
+    fn locked_authority_covers_recursive_private_functions_and_revalidates_ir() {
+        use ir::{Instruction, Op, Ty};
+        let a = r#"Import "packages/b/lib.syl" as b
+            Export Function value() returns Int Return 1 End function
+            Function first() returns Int Return second() End function
+            Function second() returns Int Return if false then first() else b::value() End function"#;
+        let b = "Export Function value() returns Int Display 1 Return 1 End function";
+        let source = br#"Import "packages/a/lib.syl" as a Yield 0"#;
+        let compile = |plan: &package::Plan| {
+            let locked = plan.verify_lock(plan.lock()).unwrap();
+            compile_locked_package(
+                Path::new("root"),
+                &locked,
+                source,
+                Profile::P64,
+                &mut Timings::default(),
+                |_| unreachable!("all imports are vendored"),
+            )
+        };
+        let error = compile(&locked_fixture(a, b, &["b"])).unwrap_err();
+        assert_eq!(error.diagnostic.code, "K007");
+        assert!(error.diagnostic.message.contains("package a"));
+        assert_eq!(
+            error.source,
+            Path::new("root").join("packages/a/src/lib.syl")
+        );
+        let error = compile(&locked_fixture(a, b, &["a"])).unwrap_err();
+        assert_eq!(error.diagnostic.code, "K007");
+        assert!(error.diagnostic.message.contains("package b"));
+        compile(&locked_fixture(a, b, &["a", "b"]))
+            .unwrap()
+            .validate()
+            .unwrap();
+
+        let pure = "Export Function value() returns Int Return 1 End function";
+        let mut program = compile(&locked_fixture(a, pure, &[])).unwrap();
+        let target = program.functions.last_mut().unwrap();
+        let origin = target.origins[0];
+        target.origins.splice(0..0, [origin, origin]);
+        target.code.splice(
+            0..0,
+            [
+                Instruction {
+                    op: Op::Int(1),
+                    ty: Some(Ty::Int),
+                },
+                Instruction {
+                    op: Op::Display,
+                    ty: None,
+                },
+            ],
+        );
+        program.validate_structure().unwrap();
+        assert!(
+            program
+                .validate()
+                .unwrap_err()
+                .contains("requires a root grant")
+        );
+        assert!(backend::object(&program, &mut Timings::default()).is_err());
+    }
+
     fn front(s: &str) -> Result<Program> {
         compile(s.as_bytes(), Profile::P64, &mut Timings::default())
     }

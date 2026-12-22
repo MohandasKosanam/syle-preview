@@ -1,6 +1,6 @@
 use crate::source::{Diagnostic, Result, Span};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     ops::Range,
 };
 
@@ -448,6 +448,34 @@ enum Visit {
     Complete(usize),
 }
 
+/// Compiler-owned package provenance. Only a verified selection and its
+/// discovered graph can construct this context; historical decoders omit it.
+#[derive(Debug)]
+pub(crate) struct PackageContext {
+    policy: crate::package::Policy,
+    sources: Vec<String>,
+    targets: Vec<Vec<usize>>,
+}
+
+impl PackageContext {
+    pub(crate) fn new(policy: crate::package::Policy, modules: &[Module]) -> Self {
+        Self {
+            policy,
+            sources: modules.iter().map(|m| m.source.clone()).collect(),
+            targets: modules
+                .iter()
+                .map(|m| m.imports.iter().map(|edge| edge.target).collect())
+                .collect(),
+        }
+    }
+}
+
+pub(crate) struct AuthorityDenial {
+    pub module: usize,
+    pub span: Span,
+    pub message: String,
+}
+
 #[derive(Debug)]
 pub struct Program {
     pub(crate) modules: Vec<Module>,
@@ -459,6 +487,7 @@ pub struct Program {
     pub(crate) profile: Profile,
     pub(crate) code: Vec<Instruction>,
     pub(crate) origins: Vec<Origin>,
+    pub(crate) package: Option<PackageContext>,
 }
 impl Program {
     pub fn modules(&self) -> &[Module] {
@@ -498,6 +527,12 @@ impl Program {
         &self.origins
     }
     pub fn validate(&self) -> std::result::Result<(), String> {
+        self.validate_structure()?;
+        self.validate_package_authority()
+            .map_err(|denial| denial.message)
+    }
+
+    pub(crate) fn validate_structure(&self) -> std::result::Result<(), String> {
         self.validate_modules()?;
         if self.literals.iter().any(|s| {
             s.len() > crate::lexer::MAX_LITERAL_BYTES
@@ -554,6 +589,96 @@ impl Program {
             }
         }
         self.validate_body(0, &self.code, &self.origins, None)
+    }
+
+    // This follows successful structural and typed-body validation. Every
+    // operation counts, even in unused functions or dormant control-flow arms.
+    pub(crate) fn validate_package_authority(&self) -> std::result::Result<(), AuthorityDenial> {
+        let Some(context) = &self.package else {
+            return Ok(());
+        };
+        let policy = &context.policy;
+        let owner = |module: usize| policy.owner(&self.modules[module].source);
+        if let Some(capability) = self.file_capabilities.first() {
+            return Err(AuthorityDenial {
+                module: capability.module,
+                span: capability.declaration,
+                message: format!(
+                    "{} cannot declare file capabilities in package mode",
+                    owner(capability.module).unwrap_or("project")
+                ),
+            });
+        }
+        if let Some(function) = self.functions.iter().find(|f| f.external.is_some()) {
+            return Err(AuthorityDenial {
+                module: function.module,
+                span: function.name,
+                message: format!(
+                    "{} cannot declare foreign functions in package mode",
+                    owner(function.module).unwrap_or("project")
+                ),
+            });
+        }
+
+        let direct = |op: Code| match op.console_effect() {
+            Some(ConsoleEffect::Stdin) => 1,
+            Some(ConsoleEffect::Stdout) => 2,
+            None => 0,
+        };
+        let mut effects = vec![0u8; self.functions.len()];
+        let mut callers = vec![Vec::new(); self.functions.len()];
+        let mut pending = VecDeque::new();
+        for (id, function) in self.functions.iter().enumerate() {
+            for instruction in &function.code {
+                effects[id] |= direct(instruction.op);
+                if let Op::Call(target, _) = instruction.op {
+                    callers[target].push(id);
+                }
+            }
+            if effects[id] != 0 {
+                pending.push_back(id);
+            }
+        }
+        // Each bit can enter a function only once. Propagate it along reverse
+        // call edges, including cycles, without recursive traversal.
+        while let Some(target) = pending.pop_front() {
+            for &caller in &callers[target] {
+                let inherited = effects[caller] | effects[target];
+                if inherited != effects[caller] {
+                    effects[caller] = inherited;
+                    pending.push_back(caller);
+                }
+            }
+        }
+
+        for (id, function) in self.functions.iter().enumerate() {
+            let Some(owner) = owner(function.module) else {
+                continue;
+            };
+            let denied = effects[id] & !policy.grant(owner);
+            if denied == 0 {
+                continue;
+            }
+            for (instruction, origin) in function.code.iter().zip(&function.origins) {
+                let mask = match instruction.op {
+                    Op::Call(target, _) => effects[target],
+                    op => direct(op),
+                } & denied;
+                let channels = match mask {
+                    1 => "stdin",
+                    2 => "stdout",
+                    3 => "stdin+stdout",
+                    _ => continue,
+                };
+                return Err(AuthorityDenial {
+                    module: function.module,
+                    span: origin.span,
+                    message: format!("package {owner} requires a root grant for {channels}"),
+                });
+            }
+            unreachable!("computed effects have an originating operation or call");
+        }
+        Ok(())
     }
 
     fn validate_specializations(&self) -> std::result::Result<(), String> {
@@ -644,6 +769,13 @@ impl Program {
         if self.modules.is_empty() || self.modules.len() > MAX_IMPORTS + 1 {
             return Err("invalid module count".into());
         }
+        if let Some(context) = &self.package
+            && (context.sources.len() != self.modules.len()
+                || context.targets.len() != self.modules.len()
+                || self.modules[0].source != context.policy.entry())
+        {
+            return Err("invalid package graph identity".into());
+        }
         if self.file_capabilities.len() > MAX_FILE_CAPABILITIES {
             return Err("too many file capability declarations".into());
         }
@@ -651,8 +783,18 @@ impl Program {
         let mut bytes = 0;
         let (mut functions, mut records, mut literals, mut capabilities) = (0, 0, 0, 0);
         for (id, module) in self.modules.iter().enumerate() {
+            let valid_source = if let Some(context) = &self.package {
+                context.sources[id] == module.source
+                    && context.policy.valid_source(&module.source)
+                    && context.targets[id]
+                        .iter()
+                        .copied()
+                        .eq(module.imports.iter().map(|edge| edge.target))
+            } else {
+                id == 0 || portable_path(&module.source)
+            };
             if module.source.is_empty()
-                || (id != 0 && !portable_path(&module.source))
+                || !valid_source
                 || !sources.insert(module.source.as_str())
                 || module.source_len > crate::source::MAX_BYTES
             {
@@ -715,13 +857,17 @@ impl Program {
                 let Some(target) = self.modules.get(edge.target) else {
                     return Err("unknown imported module identity".into());
                 };
-                let below_parent = module.source.rsplit_once('/').is_none_or(|(parent, _)| {
-                    target
-                        .source
-                        .strip_prefix(parent)
-                        .is_some_and(|rest| rest.starts_with('/'))
-                });
-                if !below_parent
+                let allowed = if let Some(context) = &self.package {
+                    context.policy.allows_edge(&module.source, &target.source)
+                } else {
+                    module.source.rsplit_once('/').is_none_or(|(parent, _)| {
+                        target
+                            .source
+                            .strip_prefix(parent)
+                            .is_some_and(|rest| rest.starts_with('/'))
+                    })
+                };
+                if !allowed
                     || !aliases.insert(edge.alias.as_str())
                     || !targets.insert(edge.target)
                     || !identifier(&edge.alias)

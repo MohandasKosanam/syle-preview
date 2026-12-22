@@ -629,6 +629,7 @@ fn decode_frame(bytes: &[u8], version: u8, max_source: usize) -> Result<Program,
         profile,
         code,
         origins,
+        package: None,
     };
     program.validate()?;
     Ok(program)

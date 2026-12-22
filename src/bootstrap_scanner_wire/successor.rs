@@ -563,6 +563,7 @@ fn decode_project(mut bytes: &[u8], version: u8) -> Result<Program, String> {
             file_capabilities: vec![],
             code: vec![],
             origins: vec![],
+            package: None,
         },
         version,
         width,

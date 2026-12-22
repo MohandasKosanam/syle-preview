@@ -1,6 +1,6 @@
 # Development Preview evidence
 
-The public compiler source covers the Genesis and Evolution language profiles through SYL-046, with the SYL-WEB-002 browser compiler, SYL-048 formatter, SYL-049 desktop VS Code tooling and SYL-050 adaptive compilation sessions. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
+The public compiler source covers the Genesis and Evolution language profiles through SYL-046, with browser compilation, canonical formatting, Windows desktop VS Code tooling, adaptive compilation sessions and SYL-051 offline packages. The public command-line interface includes check, build and run, including scoped file and optional trusted-object interoperability support. Private bootstrap publication drivers and authorization records stay in the engineering environment. The corresponding public commands fail closed. Semantic bootstrap validation and supported source replays remain in the public source.
 
 | Capability | Evidence |
 | --- | --- |
@@ -62,3 +62,13 @@ Seven trials replayed an Evolution P64 project with eight imported modules and 3
 A cold check starts with an empty session cache. The operating system file cache was unmanaged. Request times exclude process startup and edits. Working set covers the compiler session and excludes linker children. These observations describe one local workload, with variation among trials and no general performance or release-budget claim. [Benchmark reproduction](ADAPTIVE-COMPILATION.md#reproduce-on-windows)
 
 The corrected public compiler passed all six locked offline Cargo gates with 255 tests in each configuration, all ten historical Mission fixtures, and the 16-case four-mode edit audit. The audit reproduced seven native outcomes, four denied native builds and 16 concurrent requests. Independent review confirmed exact-source reuse, the source-size guard and ordered diagnostics. The original V05 gate earns one Vision point. P08 awaits approval and verification on the exact product artifact.
+
+## Offline packages
+
+SYL-051 verifies exact-pin Evolution package projects with local vendoring, canonical locks and explicit default-deny console grants on Windows x64. Check supports P32 and P64. Build uses the validated typed IR and the existing Windows P64 backend. All four session modes revalidate declared manifests, lock and source bytes before applying parse reuse. [Offline package guide](OFFLINE-PACKAGES.md)
+
+The 50-case [qualification corpus](../tests/audit/package-qualification.cjs) compared exact locks and byte-identical native executables across relocated copies, checked declared dependency and private helper behavior, and exercised refusal of altered sources, inaccessible imports, missing console grants and invalid locks. The two relocated executables printed the same four lines, `c`, `13`, `20` and `45`, with empty stderr and exit status 0. A separate test compares complete typed IR and source spans at both widths and exact P64 object bytes. Independent review verified the sealed Windows snapshot and native emission boundaries.
+
+The founder approved the exact 22-export library selection. P08 still requires the exact approved product artifact, service and authority inventory, and replay of core-only behavior and every shipped export on that artifact. Qualification of package v1 for a first public release remains a product-scope decision.
+
+The public candidate passed all six locked offline Cargo gates with 262 tests per configuration and all ten historical Mission fixtures. Local Wasm and desktop editor regressions passed. V33 earns its original two Vision points. Product and provisional Mission readiness retain their existing scores.

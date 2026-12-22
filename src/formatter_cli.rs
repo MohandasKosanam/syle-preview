@@ -14,8 +14,7 @@ use syle::{
 };
 
 #[cfg(windows)]
-#[path = "formatter_cli/stage.rs"]
-mod stage;
+use syle_windows_host::stage;
 
 const USAGE: &str =
     "syle fmt [--check] [--edition genesis|evolution] [--target p32|p64] <source.syl>";

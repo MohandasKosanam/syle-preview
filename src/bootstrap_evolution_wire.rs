@@ -203,6 +203,7 @@ pub fn decode(bytes: &[u8]) -> Result<Program, String> {
         profile,
         code,
         origins,
+        package: None,
     };
     program.validate()?;
     Ok(program)

@@ -77,6 +77,28 @@ fn request_args(line: &str) -> Option<Vec<OsString>> {
     let edition = fields.next()?;
     let target = fields.next()?;
     let source = fields.next()?;
+    if matches!(action, "package-check" | "package-build") {
+        if edition != "evolution" || !matches!(target, "p32" | "p64") || !local_directory(source) {
+            return None;
+        }
+        let subcommand = if action == "package-check" {
+            "check"
+        } else {
+            "build"
+        };
+        let mut args: Vec<OsString> = ["package", subcommand, source, "--target", target]
+            .into_iter()
+            .map(Into::into)
+            .collect();
+        if action == "package-build" {
+            let output = fields.next()?;
+            if !local_path(output, "exe") || target != "p64" {
+                return None;
+            }
+            args.extend([OsString::from("-o"), OsString::from(output)]);
+        }
+        return fields.next().is_none().then_some(args);
+    }
     if !matches!(edition, "genesis" | "evolution")
         || !matches!(target, "p32" | "p64")
         || !local_path(source, "syl")
@@ -103,13 +125,17 @@ fn request_args(line: &str) -> Option<Vec<OsString>> {
 }
 
 fn local_path(value: &str, extension: &str) -> bool {
+    local_directory(value)
+        && Path::new(value)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
+}
+
+fn local_directory(value: &str) -> bool {
     use std::path::Component;
     let path = Path::new(value);
     path.is_absolute()
         && !value.chars().any(char::is_control)
-        && path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
         && path.components().all(|part| match part {
             Component::Normal(name) => !name.as_encoded_bytes().contains(&b':'),
             Component::CurDir | Component::ParentDir => false,

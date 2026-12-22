@@ -1,6 +1,7 @@
 //! Portable module discovery. The caller owns physical containment and file identity.
 use crate::adaptive::{ParsedSource, Session};
 use crate::ir::{FileCapability, Import, MAX_FILE_CAPABILITIES, Module, Profile};
+use crate::package::{Plan, Policy};
 use crate::source::{Diagnostic, ProjectError, Span};
 use crate::{Edition, Timings, lexer, parser, resolve};
 use std::borrow::Cow;
@@ -53,6 +54,7 @@ pub struct Graph<'a> {
     pub literals: Vec<String>,
     pub file_capabilities: Vec<FileCapability>,
     pub editor: Option<crate::editor::SourceIndex>,
+    pub(crate) package: Option<Policy>,
     total_bytes: usize,
     // None marks a source on the active DFS path. Cache the longest remaining
     // path so reaching a completed diamond arm at a greater depth is checked.
@@ -95,7 +97,49 @@ impl<'a> Graph<'a> {
             timers,
             &mut options.adaptive,
         )?;
-        graph.visit(0, timers, &mut load, &mut options.adaptive)?;
+        graph.visit(0, timers, &mut load, &mut options.adaptive, None)?;
+        Ok(graph)
+    }
+
+    pub(crate) fn read_locked(
+        root: &Path,
+        plan: &'a Plan,
+        bytes: &'a [u8],
+        timers: &mut Timings,
+        load: &mut Loader<'_>,
+        mut adaptive: Option<(&mut Session, Profile)>,
+    ) -> Result<Self, ProjectError> {
+        let mut graph = Self {
+            package: Some(plan.policy().clone()),
+            ..Self::default()
+        };
+        let name = plan.entry();
+        let source = Source {
+            file: root.join(plan.physical(name)),
+            bytes: Cow::Borrowed(bytes),
+        };
+        if !plan.policy().valid_source(name) || plan.policy().owner(name).is_some() {
+            return Err(source.error(Diagnostic::new(
+                "K006",
+                "packages",
+                Span::default(),
+                "invalid project entry identity",
+            )));
+        }
+        graph.add(
+            name.to_owned(),
+            source,
+            Edition::Evolution,
+            timers,
+            &mut adaptive,
+        )?;
+        graph.visit(
+            0,
+            timers,
+            &mut Some(load),
+            &mut adaptive,
+            Some((root, plan)),
+        )?;
         Ok(graph)
     }
 
@@ -138,6 +182,25 @@ impl<'a> Graph<'a> {
                 run()
             }
             .map_err(|error| source.error(error))?;
+        if let Some(policy) = &self.package {
+            let owner = policy.owner(&name).unwrap_or("project");
+            if let Some(claim) = unit.file_claims.first() {
+                return Err(source.error(Diagnostic::new(
+                    "K007",
+                    "packages",
+                    claim.name,
+                    format!("{owner} cannot declare file capabilities in package mode"),
+                )));
+            }
+            if let Some(function) = unit.functions.iter().find(|f| f.external.is_some()) {
+                return Err(source.error(Diagnostic::new(
+                    "K007",
+                    "packages",
+                    function.name,
+                    format!("{owner} cannot declare foreign functions in package mode"),
+                )));
+            }
+        }
         resolve::declare(&source.bytes, unit.imports.iter().map(|i| i.alias))
             .map_err(|e| source.error(e))?;
         let first_capability = self.file_capabilities.len();
@@ -206,6 +269,15 @@ impl<'a> Graph<'a> {
         // Inspect original bytes. Text escapes cannot spell path separators.
         let raw = &self.sources[id].bytes[span.start + 1..span.end - 1];
         let path = std::str::from_utf8(raw).expect("lexer validated text");
+        if let Some(policy) = &self.package {
+            let target = policy
+                .resolve_import(&self.modules[id].source, path)
+                .map_err(|e| self.failure(id, span, e.code, e.message))?;
+            if !policy.allows_edge(&self.modules[id].source, &target) {
+                return Err(self.failure(id, span, "K006", "invalid package import identity"));
+            }
+            return Ok(target);
+        }
         let name = match self.modules[id].source.rsplit_once('/') {
             Some((directory, _)) => format!("{directory}/{path}"),
             None => path.to_owned(),
@@ -227,6 +299,7 @@ impl<'a> Graph<'a> {
         timers: &mut Timings,
         load: &mut Option<&mut Loader<'_>>,
         adaptive: &mut Option<(&mut Session, Profile)>,
+        package: Option<(&Path, &'a Plan)>,
     ) -> Result<(), ProjectError> {
         self.active.push(id);
         let mut height = 0;
@@ -266,35 +339,47 @@ impl<'a> Graph<'a> {
                 if self.active.len() > MAX_DEPTH {
                     return Err(self.failure(id, path, "C001", "dependency path exceeds 16 edges"));
                 }
-                let bytes = read(&name).map_err(|e| {
-                    self.failure(id, path, "M002", format!("cannot load {name}: {e}"))
-                })?;
+                let read_local = |read: &mut &mut Loader<'_>| {
+                    read(&name).map(Cow::Owned).map_err(|e| {
+                        self.failure(id, path, "M002", format!("cannot load {name}: {e}"))
+                    })
+                };
+                let (file, bytes) = if let Some((root, plan)) = package {
+                    let bytes = if plan.policy().owner(&name).is_some() {
+                        Cow::Borrowed(plan.member(&name).ok_or_else(|| {
+                            self.failure(id, path, "K006", format!("unlisted member {name}"))
+                        })?)
+                    } else {
+                        read_local(read)?
+                    };
+                    (root.join(plan.physical(&name)), bytes)
+                } else {
+                    let file = self.sources[0]
+                        .file
+                        .parent()
+                        .unwrap_or(Path::new(""))
+                        .join(&name);
+                    (file, read_local(read)?)
+                };
                 if bytes.len() > MAX_PROJECT_BYTES - self.total_bytes {
                     return Err(self.failure(id, path, "C001", "project exceeds 8 MiB of source"));
                 }
-                let file = self.sources[0]
-                    .file
-                    .parent()
-                    .unwrap_or(Path::new(""))
-                    .join(&name);
                 let target = self.add(
                     name,
-                    Source {
-                        file,
-                        bytes: Cow::Owned(bytes),
-                    },
+                    Source { file, bytes },
                     Edition::Evolution,
                     timers,
                     adaptive,
                 )?;
-                self.visit(target, timers, load, adaptive).map_err(|e| {
-                    if e.diagnostic.code == "M003" {
-                        let parent = &self.sources[id];
-                        e.with_location(&parent.file, &parent.bytes, path, "imported here")
-                    } else {
-                        e
-                    }
-                })?;
+                self.visit(target, timers, load, adaptive, package)
+                    .map_err(|e| {
+                        if e.diagnostic.code == "M003" {
+                            let parent = &self.sources[id];
+                            e.with_location(&parent.file, &parent.bytes, path, "imported here")
+                        } else {
+                            e
+                        }
+                    })?;
                 target
             };
             let tail = self.heights[target].expect("completed dependency");

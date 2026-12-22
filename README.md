@@ -43,6 +43,10 @@ On Windows, the source extension provides compiler diagnostics, navigation, sema
 
 On Windows x64, the optional `syle compile-session` command supports full, incremental, cached and parallel modes for Genesis and Evolution. It rereads sources on each request and can reuse parsed source within the session. [Session protocol and examples](docs/ADAPTIVE-COMPILATION.md)
 
+## Use offline packages
+
+For an explicit Evolution package project on Windows x64, use `syle package lock`, `syle package check` and `syle package build`. Dependencies are vendored locally and pinned by exact version and content. Dependency console access requires an explicit grant. [Manifest, lock and authority guide](docs/OFFLINE-PACKAGES.md)
+
 ## Development status
 
 The Syle-authored compiler stages cover a bounded bootstrap profile. The Rust reference compiler and trusted native backend remain part of the development pipeline. See the historical [bootstrap evidence summary](docs/PREVIEW-EVIDENCE.md) for the verified scope. Decimal is under development in SYL-047 and awaits its native qualification. The first release contract, independent conformance, packaging and clean-host qualification remain open.

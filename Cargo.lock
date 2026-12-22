@@ -376,7 +376,12 @@ dependencies = [
  "cranelift-frontend",
  "cranelift-module",
  "cranelift-object",
+ "syle-windows-host",
 ]
+
+[[package]]
+name = "syle-windows-host"
+version = "0.0.1"
 
 [[package]]
 name = "syn"

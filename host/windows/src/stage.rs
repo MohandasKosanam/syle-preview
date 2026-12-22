@@ -1,4 +1,4 @@
-//! Windows create-only formatter staging with a caller/SYSTEM-only DACL.
+//! Windows create-only staging with a caller/SYSTEM-only DACL.
 #![cfg(windows)]
 
 use std::{
@@ -149,11 +149,11 @@ fn user_sid() -> io::Result<String> {
 
 /// Create a fresh directory with explicit inheritable access for the current
 /// account and SYSTEM. No source bytes are written until creation succeeds.
-pub(super) fn create(path: &Path) -> io::Result<()> {
+pub fn create(path: &Path) -> io::Result<()> {
     const FILE_PERSISTENT_ACLS: u32 = 8;
     let parent = path
         .parent()
-        .ok_or_else(|| io::Error::other("missing formatter staging parent"))?;
+        .ok_or_else(|| io::Error::other("missing staging parent"))?;
     let parent: Vec<u16> = parent.as_os_str().encode_wide().chain(Some(0)).collect();
     let mut volume = vec![0u16; 32_768];
     // SAFETY: parent is a terminated path; volume has the advertised capacity.
@@ -181,7 +181,7 @@ pub(super) fn create(path: &Path) -> io::Result<()> {
     }
     if flags & FILE_PERSISTENT_ACLS == 0 {
         return Err(io::Error::other(
-            "formatter staging requires persistent filesystem ACLs",
+            "staging requires persistent filesystem ACLs",
         ));
     }
     let sid = user_sid()?;

@@ -128,6 +128,35 @@ impl Session {
                 observe: None,
             },
         );
+        self.finish_sources();
+        crate::build_adaptive(graph?, profile, edition, times, self)
+    }
+
+    /// Reuse parsing only after a caller has freshly verified the selected lock
+    /// and every declared dependency snapshot for this request.
+    #[cfg(windows)]
+    pub(crate) fn compile_locked_package(
+        &mut self,
+        root: &Path,
+        locked: &crate::package::Locked<'_>,
+        bytes: &[u8],
+        profile: Profile,
+        times: &mut Timings,
+        mut load: impl FnMut(&str) -> io::Result<Vec<u8>>,
+    ) -> std::result::Result<Program, ProjectError> {
+        let graph = Graph::read_locked(
+            root,
+            locked.plan(),
+            bytes,
+            times,
+            &mut load,
+            Some((self, profile)),
+        );
+        self.finish_sources();
+        crate::build_adaptive(graph?, profile, Edition::Evolution, times, self)
+    }
+
+    fn finish_sources(&mut self) {
         if self.mode == Mode::Incremental {
             let mut removed = 0;
             let mut reclaimed = 0;
@@ -144,8 +173,6 @@ impl Session {
             self.stats.invalidated += removed;
             self.bytes -= reclaimed;
         }
-        let graph = graph?;
-        crate::build_adaptive(graph, profile, edition, times, self)
     }
 
     pub(crate) fn worker_count(&mut self, workers: usize) {

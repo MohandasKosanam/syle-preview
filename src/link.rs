@@ -54,6 +54,24 @@ pub fn executable_for_edition(
     executable_with_adapters(bytes, output, times, edition, &[])
 }
 
+/// Link an offline package build with deterministic MSVC image metadata.
+#[cfg(windows)]
+pub(crate) fn package_executable(
+    bytes: &[u8],
+    output: &Path,
+    times: &mut Timings,
+) -> io::Result<()> {
+    link_with_inputs(
+        bytes,
+        output,
+        times,
+        crate::Edition::Evolution,
+        RUNTIME,
+        &[],
+        true,
+    )
+}
+
 /// Link structurally verified snapshots in the caller's adapter-ID order.
 /// The caller grants native execution authority to each supplied adapter.
 pub fn executable_with_adapters(
@@ -68,7 +86,7 @@ pub fn executable_with_adapters(
             "F005: adapters require the Evolution edition",
         ));
     }
-    link_with_inputs(bytes, output, times, edition, RUNTIME, adapters)
+    link_with_inputs(bytes, output, times, edition, RUNTIME, adapters, false)
 }
 
 /// Link a bootstrap object against the fixed runtime in physical scratch.
@@ -163,6 +181,7 @@ fn bootstrap_link(
             edition,
             adapters: &[],
             successor,
+            reproducible: false,
         },
         tools,
         |image| hash_file(&mut fs::File::open(image)?),
@@ -186,7 +205,7 @@ fn link_with_runtime(
     edition: crate::Edition,
     runtime: &[u8],
 ) -> io::Result<()> {
-    link_with_inputs(bytes, output, times, edition, runtime, &[])
+    link_with_inputs(bytes, output, times, edition, runtime, &[], false)
 }
 
 fn link_with_inputs(
@@ -196,6 +215,7 @@ fn link_with_inputs(
     edition: crate::Edition,
     runtime: &[u8],
     adapters: &[VerifiedAdapterObject],
+    reproducible: bool,
 ) -> io::Result<()> {
     let parent = check_destination(output)?;
     let start = Instant::now();
@@ -211,6 +231,7 @@ fn link_with_inputs(
             edition,
             adapters,
             successor: false,
+            reproducible,
         },
         tools,
         |_| Ok(()),
@@ -242,6 +263,7 @@ struct Inputs<'a> {
     edition: crate::Edition,
     adapters: &'a [VerifiedAdapterObject],
     successor: bool,
+    reproducible: bool,
 }
 
 // Stage an exact snapshot under the protected scratch root, then deny writes
@@ -316,6 +338,9 @@ fn link_using<T>(
         .env_remove("_LINK_")
         .env_remove("LIB")
         .env_remove("LIBPATH");
+    if inputs.reproducible {
+        command.arg("/Brepro");
+    }
     if inputs.successor {
         eprintln!("ADR-0038 linker in {:?}: {command:?}", stage.0);
     }

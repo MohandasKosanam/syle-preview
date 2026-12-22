@@ -17,6 +17,8 @@ Send one UTF-8 request per stdin line and separate fields with literal tabs.
 
 - Check fields in order are `check`, `genesis|evolution`, `p32|p64` and the absolute `.syl` path.
 - Build fields in order are `build`, `genesis|evolution`, `p64`, the absolute `.syl` path and a new absolute `.exe` path.
+- Package check fields are `package-check`, `evolution`, `p32|p64` and the absolute project directory.
+- Package build fields are `package-build`, `evolution`, `p64`, the absolute project directory and a new absolute `.exe` path. Both package requests revalidate the entire declared closure and canonical `Syle.lock` before parse reuse. [Offline package guide](OFFLINE-PACKAGES.md)
 
 Specify the edition and profile on each request. Use absolute drive-letter paths on Windows. Paths may contain spaces. The line limit is 32 KiB including its terminator. Native builds use the ordinary trusted Windows linker and SDK. Use ordinary `syle build` for adapter grants. Run generated executables separately. [Windows prerequisites](distribution/GENESIS-DISTRIBUTION.md)
 
@@ -54,4 +56,4 @@ node tests/audit/adaptive-compilation.cjs $syle
 node benchmarks/adaptive-compilation.cjs $syle 7 local-release
 ~~~
 
-Preview scope covers Genesis and opt-in Evolution checks at P32 and P64 and Windows x64 P64 native builds. P08 still requires approval of the exact product artifact's minimal library and essential services and replay of core-only behavior and every shipped export on that artifact. [Preview evidence](PREVIEW-EVIDENCE.md)
+Preview scope covers Genesis and opt-in Evolution checks at P32 and P64 and Windows x64 P64 native builds. The founder approved the 22-export product library selection. P08 still requires the exact product artifact and essential services ledger, along with replay of core-only behavior and every shipped export on that artifact. [Preview evidence](PREVIEW-EVIDENCE.md)
